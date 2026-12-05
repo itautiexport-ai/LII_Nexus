@@ -1,5 +1,7 @@
 import { pool } from "../../../../infrastructure/database/mysql/connection";
 
+import { buildChecklistOccurrences, istDay, officeEmPeriod } from "./OfficeEmChecklistTasks";
+
 export interface OfficeEmTaskDetail {
   id: string;
   name: string;
@@ -112,38 +114,9 @@ export class OfficeEmService {
     const myIds = Array.from(new Set([userId, empId, linkedUserId].filter(Boolean)));
     const employeeName = user.full_name;
 
-    const now = new Date();
-    let startDate: Date;
-    let endDate: Date;
-
-    if (/^\d{4}-W\d{2}$/.test(period)) {
-      const parts = period.split("-W");
-      const year = parseInt(parts[0], 10);
-      const week = parseInt(parts[1], 10);
-
-      const d = new Date(year, 0, 4);
-      const dayNum = d.getDay() || 7;
-      d.setDate(d.getDate() - dayNum + 1); // Monday of week 1
-
-      startDate = new Date(d);
-      startDate.setDate(d.getDate() + (week - 1) * 7);
-
-      endDate = new Date(startDate);
-      endDate.setDate(startDate.getDate() + 6);
-    } else if (period === 'weekly') {
-      startDate = new Date(now);
-      startDate.setDate(now.getDate() - now.getDay());
-      endDate = new Date(now);
-    } else if (period === 'yearly') {
-      startDate = new Date(now.getFullYear(), 0, 1);
-      endDate = new Date(now);
-    } else { // monthly
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      endDate = new Date(now);
-    }
-
-    const startStr = startDate.toISOString().split('T')[0] + " 00:00:00";
-    const endStr = endDate.toISOString().split('T')[0] + " 23:59:59";
+    const { startDate, endDate, startLabel, endLabel } = officeEmPeriod(period);
+    const startStr = startDate.toISOString().slice(0, 19).replace('T', ' ');
+    const endStr = endDate.toISOString().slice(0, 19).replace('T', ' ');
 
     const evaluateModule = (tasks: any[], standardWeight: number): OfficeEmModuleScore => {
       let totalDuePoints = 0;
@@ -264,54 +237,37 @@ export class OfficeEmService {
     );
     const delegationScore = evaluateModule(delTasks, delegationWeightVal);
 
-    // 2. Checklist (Combine Legacy Checklists and Standalone Checklists)
-    const [chkInstances] = await pool.query<any[]>(
-      `SELECT cii.id, sc.task_name as name, sc.priority, ci.period_end as due_date,
-              IF(cii.is_checked=1, 'completed', 'pending') as base_status,
-              cii.checked_at as completed_at
+    // 2. Checklist: one task per assigned checklist + IST scheduled day.
+    const [templates] = await pool.query<any[]>(
+      `SELECT id, task_name, priority, frequency, planned_date, skip_on_holidays
+       FROM standalone_checklists WHERE assign_to IN (?) AND deleted_at IS NULL`, [myIds]
+    );
+    const [completions] = await pool.query<any[]>(
+      `SELECT c.checklist_id, c.occurrence_date, c.completed_at
+       FROM standalone_checklist_completions c
+       JOIN standalone_checklists sc ON sc.id = c.checklist_id
+       WHERE sc.assign_to IN (?) AND sc.deleted_at IS NULL AND c.completed_by IN (?)`,
+      [myIds, myIds]
+    );
+    const [legacy] = await pool.query<any[]>(
+      `SELECT sc.id AS checklist_id, ci.period_end AS due_date,
+              IF(cii.is_checked=1, cii.checked_at, NULL) AS completed_at
        FROM checklist_instances ci
        JOIN standalone_checklists sc ON ci.template_id = sc.id
        JOIN checklist_instance_items cii ON ci.id = cii.instance_id
-       WHERE ci.employee_id IN (?)
-         AND sc.deleted_at IS NULL
-         AND (
-           (ci.period_end >= ? AND ci.period_end <= ?)
-           OR (cii.is_checked = 0)
-           OR (cii.checked_at >= ? AND cii.checked_at <= ?)
-         )`,
-      [myIds, startStr, endStr, startStr, endStr]
-    );
-
-    const [standaloneCompletions] = await pool.query<any[]>(
-      `SELECT c.id, sc.task_name as name, sc.priority, c.completed_at as due_date,
-              'completed' as base_status, c.completed_at as completed_at
-       FROM standalone_checklist_completions c
-       JOIN standalone_checklists sc ON c.checklist_id = sc.id
-       WHERE (c.completed_by IN (?) OR sc.assign_to IN (?))
-         AND sc.deleted_at IS NULL
-         AND c.completed_at >= ? AND c.completed_at <= ?`,
+       WHERE ci.employee_id IN (?) AND sc.assign_to IN (?) AND sc.deleted_at IS NULL
+         AND ci.period_end >= ? AND ci.period_end <= ?`,
       [myIds, myIds, startStr, endStr]
     );
-
-    const [standalonePending] = await pool.query<any[]>(
-      `SELECT sc.id, sc.task_name as name, sc.priority, sc.planned_date as due_date,
-              'pending' as base_status, NULL as completed_at
-       FROM standalone_checklists sc
-       WHERE sc.assign_to IN (?)
-         AND sc.deleted_at IS NULL
-         AND sc.planned_date >= ? AND sc.planned_date <= ?
-         AND sc.id NOT IN (
-           SELECT checklist_id FROM standalone_checklist_completions WHERE completed_by IN (?)
-         )`,
-      [myIds, startStr, endStr, myIds]
+    const [holidayRows] = await pool.query<any[]>(
+      `SELECT DISTINCT record_date FROM attendance_entries
+       WHERE (employee_id IN (?) OR employee_id IS NULL) AND status = 'Holiday'`, [myIds]
     );
-
-    const allChecklistTasks = [
-      ...chkInstances,
-      ...standaloneCompletions,
-      ...standalonePending
-    ];
-    const checklistScore = evaluateModule(allChecklistTasks, checklistWeightVal);
+    const holidays = new Set<string>(holidayRows.filter(h => h.record_date).map(h => istDay(h.record_date)));
+    const checklistScore = evaluateModule(
+      buildChecklistOccurrences(templates, completions, legacy, holidays, startDate, endDate),
+      checklistWeightVal
+    );
 
     // 3. FMS (Combine Flowchart Tasks and FMS Instance Steps)
     const [fmsTasks] = await pool.query<any[]>(
@@ -389,7 +345,7 @@ export class OfficeEmService {
     const fmsScore = evaluateModule(combinedFmsTasks, fmsWeightVal);
 
     // 4. Fetch HOD and HR Evaluations
-    const d = new Date(Date.UTC(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()));
+    const d = new Date(endLabel + "T00:00:00Z");
     const dayNum = d.getUTCDay() || 7;
     d.setUTCDate(d.getUTCDate() + 4 - dayNum);
     const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -573,8 +529,8 @@ export class OfficeEmService {
       employeeId: userId,
       employeeName,
       periodType: period,
-      periodStart: startDate.toISOString().split('T')[0],
-      periodEnd: endDate.toISOString().split('T')[0],
+      periodStart: startLabel,
+      periodEnd: endLabel,
       isEvaluationPending,
       pendingMessage,
       hodScore,
@@ -608,13 +564,13 @@ export class OfficeEmService {
 
     let weekString = targetPeriod;
     if (!/^\d{4}-W\d{2}$/.test(weekString)) {
-      // Calculate current week string
-      const d = new Date();
-      const dayNum = d.getDay() || 7;
-      d.setDate(d.getDate() + 4 - dayNum);
-      const yearStart = new Date(d.getFullYear(), 0, 1);
+      // Calculate the ISO week from the Indian calendar, not the host timezone.
+      const d = new Date(istDay(new Date()) + "T00:00:00Z");
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
       const weekNo = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
-      weekString = `${d.getFullYear()}-W${weekNo.toString().padStart(2, "0")}`;
+      weekString = `${d.getUTCFullYear()}-W${weekNo.toString().padStart(2, "0")}`;
     }
 
     const weeks = getPrecedingWeeks(weekString, 6);
