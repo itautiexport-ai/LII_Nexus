@@ -2,7 +2,8 @@ import { axiosInstance } from "./api/axiosInstance";
 
 export interface AiQueryResult {
   answer: string;
-  category: "fms" | "performance" | "attendance" | "checklist" | "tickets" | "general";
+  spokenText?: string;
+  category: "fms" | "performance" | "attendance" | "checklist" | "tickets" | "costing" | "general";
   data?: any;
   suggestions?: string[];
 }

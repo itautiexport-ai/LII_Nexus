@@ -4,7 +4,7 @@ import { authApi } from "../../modules/auth/api/authApi";
 import { useAuthStore } from "../../modules/auth/hooks/useAuthStore";
 import NotificationBell from "../../modules/notifications/components/NotificationBell";
 import { env } from "../../config/env";
-import { AiHelperWidget } from "./AiHelperWidget";
+import { JarvisVoiceOrb } from "../../modules/jarvis/components/JarvisVoiceOrb";
 import { getAssetUrl } from "../utils/urlHelper";
 
 export interface NavItem {
@@ -21,6 +21,14 @@ export interface NavSection {
   allowedRoles?: string[];
 }
 export const SECTIONS: NavSection[] = [
+  {
+    key: "jarvis",
+    label: "Kiki AI",
+    allowedRoles: ["System Admin", "HOD", "CEO", "HR Admin", "Merchant", "Supervisor", "Employee"],
+    items: [
+      { label: "Kiki Assistant", to: "/admin/jarvis" },
+    ],
+  },
   {
     key: "dashboard",
     label: "Dashboard",
@@ -597,7 +605,9 @@ export default function AdminLayout() {
                 className={"sidebar-section-header" + (isSectionActive ? " active" : "")}
                 onClick={() => {
                   toggleSection(section.key);
-                  if (section.key === 'task-center') {
+                  if (section.key === 'jarvis') {
+                    navigate(`/admin/jarvis`);
+                  } else if (section.key === 'task-center') {
                     navigate(`/admin/task-center`);
                   } else {
                     navigate(`/admin/modules/${section.key}`);
@@ -660,6 +670,7 @@ export default function AdminLayout() {
 
       <main className="admin-content">
         <div className="content-topbar">
+          <JarvisVoiceOrb />
           <NotificationBell />
           {/* User profile in top-right */}
           <div style={{
@@ -717,7 +728,7 @@ export default function AdminLayout() {
           <Outlet />
         </div>
       </main>
-      <AiHelperWidget />
+      {/* Milo AI hidden per user request; Kiki AI active in topbar & /admin/jarvis */}
     </div>
   );
 }
