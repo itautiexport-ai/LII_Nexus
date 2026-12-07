@@ -1,3 +1,4 @@
+import { getChecklistHolidays, isChecklistNonWorkingDay } from "../../../../shared/services/ChecklistCalendar";
 import { v4 as uuid } from "uuid";
 import { IChecklistRepository } from "../../domain/repositories/IChecklistRepository";
 import { EmployeeScopeService } from "../../../performance/application/services/EmployeeScopeService";
@@ -78,6 +79,8 @@ export class ChecklistService {
    *  "lazy generation" substitute for a cron job. */
   async getMyChecklists(actorUserId: string) {
     const actor = await this.scope.requireEmployeeForUser(actorUserId);
+    const holidays = await getChecklistHolidays([actor.id, actorUserId]);
+    if (isChecklistNonWorkingDay(new Date(), holidays)) return [];
     const templates = await this.repo.listTemplatesAssignedToEmployee(actor.id);
 
     const instances = [];

@@ -36,9 +36,9 @@ const legacy=[{checklist_id:'once',due_date:'2026-11-23 03:30:00',completed_at:'
 assert.equal(run(t,[], '2026-W48',[],legacy).length,1);
 assert.equal(run(t,[], '2026-W48',[],[{...legacy[0],due_date:'2026-11-23 18:29:59'}])[0].due_date,'2026-11-23T03:30:00.000Z');
 assert.equal(run([template('old','Daily','2020-01-01')],[],'2026-W49').length,6);
-// IST Monday midnight and Sunday end are included, adjacent weeks excluded.
+// IST Monday is included; Sunday is skipped even when an old record opted out.
 const edge=[template('monday','One-time','2026-11-23',{planned_date:'2026-11-22 18:30:00',skip_on_holidays:0}),template('sunday','One-time','2026-11-29',{planned_date:'2026-11-29 18:29:59',skip_on_holidays:0})];
-assert.equal(run(edge,[],'2026-W48').length,2);
+assert.equal(run(edge,[],'2026-W48').length,1); // Sunday skipped even for legacy opt-out records.
 for(const tz of ['UTC','Asia/Kolkata','America/Los_Angeles']){
  const modulePath=require.resolve('../dist/modules/reports/application/services/OfficeEmChecklistTasks');
  const r=spawnSync(process.execPath,['-e',`const p=require(${JSON.stringify(modulePath)}).officeEmPeriod('2026-W48');console.log(JSON.stringify([p.startLabel,p.endLabel,p.startDate.toISOString(),p.endDate.toISOString()]));`],{env:{...process.env,TZ:tz},encoding:'utf8'});
@@ -67,7 +67,7 @@ const ids=[];
   await pool.query('INSERT INTO standalone_checklist_completions(id,checklist_id,occurrence_date,completed_at,completed_by) VALUES(?,?,?,?,?)',[randomUUID(),id,'2026-11-25','2026-11-25 05:30:00',user.eid]);
   const report=await service.generateGapScoreReport(user.uid,'2026-W48');
   const found=report.modules.checklist.tasks.filter(t=>t.id.startsWith(id+':'));
-  assert.equal(found.length,4);assert.equal(found.filter(t=>t.baseStatus==='completed').length,2);
+  assert.equal(found.length,3);assert.equal(found.filter(t=>t.baseStatus==='completed').length,2);
   assert.equal(found.find(t=>t.id===id+':2026-11-25').isOnTime,true);
   const completed=found.find(t=>t.id===id+':2026-11-23');assert.equal(completed.isOnTime,false);assert.equal(completed.dueDate,'2026-11-23T03:30:00.000Z');assert.ok(new Date(completed.completedAt)>new Date(completed.dueDate));
   assert.equal(report.periodStart,'2026-11-23');assert.equal(report.periodEnd,'2026-11-29');

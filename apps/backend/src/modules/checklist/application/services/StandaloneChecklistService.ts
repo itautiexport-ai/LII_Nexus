@@ -1,3 +1,4 @@
+import { getChecklistHolidays, isChecklistNonWorkingDay } from "../../../../shared/services/ChecklistCalendar";
 import { v4 as uuidv4 } from "uuid";
 import { StandaloneChecklist } from "../../domain/entities/StandaloneChecklist";
 import { CreateStandaloneChecklistDto } from "../dto/checklist.dto";
@@ -33,7 +34,7 @@ export class StandaloneChecklistService {
       mode: dto.mode,
       frequency: dto.frequency,
       remindBeforeDays: dto.remindBeforeDays,
-      skipOnHolidays: dto.skipOnHolidays,
+      skipOnHolidays: true,
       createdAt: now,
       updatedAt: now,
     };
@@ -66,11 +67,10 @@ export class StandaloneChecklistService {
     try {
       const [empRows] = await pool.query<any[]>("SELECT user_id FROM employees WHERE id = ?", [dto.assignTo]);
       const targetUserId = empRows[0]?.user_id || dto.assignTo;
-      let effectivePlannedDate = new Date(plannedDateObj);
-      if (dto.skipOnHolidays && isIstSunday(effectivePlannedDate)) {
-        // If planned date falls on Sunday, advance notification date to Monday
-        effectivePlannedDate = getNextOccurrenceDate(effectivePlannedDate, "daily");
-      }
+      const holidays = await getChecklistHolidays([dto.assignTo, targetUserId]);
+      // Do not announce a task for a date that is skipped by the calendar.
+      if (isChecklistNonWorkingDay(plannedDateObj, holidays)) return checklist;
+      const effectivePlannedDate = new Date(plannedDateObj);
 
       const formattedDate = effectivePlannedDate.toLocaleString("en-IN", {
         timeZone: "Asia/Kolkata",
@@ -137,7 +137,7 @@ export class StandaloneChecklistService {
       mode: row.mode,
       frequency: row.frequency,
       remindBeforeDays: row.remind_before_days,
-      skipOnHolidays: !!row.skip_on_holidays,
+      skipOnHolidays: true,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
       assigner_name: row.assigner_name,
@@ -163,7 +163,7 @@ export class StandaloneChecklistService {
     if (dto.makeAttachmentMandatory !== undefined) { fields.push("make_attachment_mandatory = ?"); values.push(dto.makeAttachmentMandatory); }
     if (dto.makeNoteMandatory !== undefined) { fields.push("make_note_mandatory = ?"); values.push(dto.makeNoteMandatory); }
     if (dto.remindBeforeDays !== undefined) { fields.push("remind_before_days = ?"); values.push(dto.remindBeforeDays); }
-    if (dto.skipOnHolidays !== undefined) { fields.push("skip_on_holidays = ?"); values.push(dto.skipOnHolidays); }
+    fields.push("skip_on_holidays = ?"); values.push(true);
 
     if (fields.length === 0) return;
 
@@ -282,25 +282,8 @@ export class StandaloneChecklistService {
       completionsSet.add(`${comp.checklist_id}_${occStr}`);
     }
 
-    // Fetch registered holiday dates from attendance_entries
-    const [holidayRows] = await pool.query<any[]>(
-      `SELECT DISTINCT record_date FROM attendance_entries WHERE (employee_id = ? OR employee_id IS NULL) AND status = 'Holiday'`,
-      [employeeId]
-    );
-    const holidayDatesSet = new Set<string>();
-    for (const h of holidayRows) {
-      if (h.record_date) {
-        holidayDatesSet.add(getIstDateStr(h.record_date));
-      }
-    }
-
-    const isHolidayOrSunday = (d: Date): boolean => {
-      // Sunday (0) is always a holiday
-      if (isIstSunday(d)) return true;
-      const dStr = getIstDateStr(d);
-      if (holidayDatesSet.has(dStr)) return true;
-      return false;
-    };
+    const holidayDatesSet = await getChecklistHolidays(myIds);
+    const isHolidayOrSunday = (date: Date) => isChecklistNonWorkingDay(date, holidayDatesSet);
 
     const now = new Date();
     const todayDateStr = getIstDateStr(now);
@@ -312,7 +295,7 @@ export class StandaloneChecklistService {
     for (const row of rows) {
       const freq = (row.frequency || "one-time").toLowerCase().trim();
       const isOneTime = freq === "one-time" || freq === "once" || freq === "single";
-      const skipHolidays = Boolean(row.skip_on_holidays);
+      const skipHolidays = true;
 
       const firstPlannedDate = parseUtcDateTime(row.planned_date);
       if (!firstPlannedDate) continue;
@@ -373,7 +356,7 @@ export class StandaloneChecklistService {
             mode: row.mode,
             frequency: row.frequency,
             remindBeforeDays: row.remind_before_days,
-            skipOnHolidays: !!row.skip_on_holidays,
+            skipOnHolidays: true,
             createdAt: row.created_at,
             updatedAt: row.updated_at,
             assigner_name: row.assigner_name,
@@ -381,7 +364,7 @@ export class StandaloneChecklistService {
           };
 
           if (now >= occDate) {
-            activeList.push(item);
+            if (!isHolidayOrSunday(now)) activeList.push(item);
           } else {
             const diffTime = occDate.getTime() - now.getTime();
             const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -450,13 +433,6 @@ export class StandaloneChecklistService {
       history,
     };
   }
-}
-
-function isIstSunday(date: Date): boolean {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Kolkata",
-    weekday: "short",
-  }).format(date) === "Sun";
 }
 
 function getIstDateStr(d: Date | string): string {

@@ -11,7 +11,7 @@ export const CreateStandaloneChecklistSchema = z.object({
   mode: z.string().min(1, "Mode is required"),
   frequency: z.string().min(1, "Frequency is required"),
   remindBeforeDays: z.number().int().min(0).default(0),
-  skipOnHolidays: z.boolean().default(false),
+  skipOnHolidays: z.boolean().default(true).transform(() => true),
 });
 
 export type CreateStandaloneChecklistDto = z.infer<typeof CreateStandaloneChecklistSchema>;

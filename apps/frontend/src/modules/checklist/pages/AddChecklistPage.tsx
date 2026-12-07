@@ -30,7 +30,7 @@ export function AddChecklistPage() {
     mode: "Online",
     frequency: "Daily",
     remindBeforeDays: 0,
-    skipOnHolidays: false,
+    skipOnHolidays: true,
   });
 
   const [selectedDaysOfWeek, setSelectedDaysOfWeek] = useState<number[]>([1, 3, 5]); // default Mon, Wed, Fri
@@ -199,7 +199,7 @@ export function AddChecklistPage() {
         mode: "Online",
         frequency: "Daily",
         remindBeforeDays: 0,
-        skipOnHolidays: false,
+        skipOnHolidays: true,
       });
     } catch (err) {
       console.error(err);
@@ -427,8 +427,8 @@ export function AddChecklistPage() {
 
               <div className="chk-form-group" style={{ gridColumn: '1 / -1' }}>
                 <label className="chk-checkbox-group">
-                  <input type="checkbox" name="skipOnHolidays" checked={formData.skipOnHolidays} onChange={handleChange} className="chk-checkbox" />
-                  <span className="chk-checkbox-label">Skip Checklist On Holidays</span>
+                  <input type="checkbox" name="skipOnHolidays" checked={true} disabled className="chk-checkbox" />
+                  <span className="chk-checkbox-label">Skip Sundays and registered holidays (all users)</span>
                 </label>
               </div>
             </div>

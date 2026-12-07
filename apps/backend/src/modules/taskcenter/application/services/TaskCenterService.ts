@@ -82,13 +82,19 @@ export class TaskCenterService {
          WHERE sc.deleted_at IS NULL
            AND sc.planned_date <= NOW()
            AND sc.assign_to IN (?)
-           AND NOT (sc.skip_on_holidays = 1 AND DAYOFWEEK(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)) = 1)
+           AND DAYOFWEEK(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)) <> 1
+           AND NOT EXISTS (
+             SELECT 1 FROM attendance_entries ae
+             WHERE (ae.employee_id IN (?) OR ae.employee_id IS NULL)
+               AND ae.status = 'Holiday'
+               AND ae.record_date = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE))
+           )
            AND sc.id NOT IN (
              SELECT DISTINCT checklist_id
              FROM standalone_checklist_completions
              WHERE completed_by IN (?)
            )`,
-        [myIds, myIds]
+        [myIds, myIds, myIds]
       );
       const checklistPending = Number(chkActiveRows[0]?.total || 0);
 

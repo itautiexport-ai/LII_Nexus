@@ -1,3 +1,4 @@
+import { isChecklistNonWorkingDay } from "../../../../shared/services/ChecklistCalendar";
 // Office EM reports scheduled occurrences, rather than completion-log rows.
 const IST = 330 * 60 * 1000;
 const DAY = 86400000;
@@ -53,8 +54,7 @@ export function buildChecklistOccurrences(
   const byTemplate = new Map(templates.map(t => [t.id, t]));
   const keyFor = (id: string, date: Date) => `${id}:${istDay(date)}`;
   const inPeriod = (date: Date) => date >= start && date <= end;
-  const skipped = (t: any, due: Date) => Boolean(t.skip_on_holidays) &&
-    (new Date(due.getTime() + IST).getUTCDay() === 0 || holidays.has(istDay(due)));
+  const skipped = (_t: any, due: Date) => isChecklistNonWorkingDay(due, holidays);
   const merge = (template: any, due: Date, completed: Date | null) => {
     if (!Number.isFinite(due.getTime()) || !inPeriod(due) || skipped(template, due)) return;
     const key = keyFor(template.id, due);
