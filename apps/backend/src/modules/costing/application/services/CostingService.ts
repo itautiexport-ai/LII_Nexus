@@ -377,6 +377,10 @@ export class CostingService {
     return this.repo.getCostingTracker(search, stage, merchant, dateFrom, dateTo);
   }
 
+  async listAllCostingRecords(search?: string, stage?: string, priority?: string, bunchCode?: string, merchant?: string) {
+    return this.repo.findAllCostingRecords(search, stage, priority, bunchCode, merchant);
+  }
+
   async getDashboardMetrics(): Promise<any> {
     return this.repo.getDashboardMetrics();
   }

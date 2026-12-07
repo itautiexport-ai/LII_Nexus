@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { costingApi, CostingRequestItem, isDirectorApprover, parseItemImageUrls } from "../api/costingApi";
+import { costingApi, CostingListItem, isDirectorApprover, parseItemImageUrls, costingSheetPath } from "../api/costingApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 
 export default function CostingRequestsProductsPage() {
@@ -11,7 +11,7 @@ export default function CostingRequestsProductsPage() {
   const user = useAuthStore((s) => s.user);
   const canApprove = isDirectorApprover(user);
 
-  const [items, setItems] = useState<CostingRequestItem[]>([]);
+  const [items, setItems] = useState<CostingListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState("ALL");
@@ -25,7 +25,7 @@ export default function CostingRequestsProductsPage() {
   const loadItems = async () => {
     setLoading(true);
     try {
-      const data = await costingApi.getRequestItems({
+      const data = await costingApi.getAllCostingRecords({
         search: search.trim() || undefined,
         stage: stageFilter !== "ALL" ? stageFilter : undefined,
         priority: priorityFilter !== "ALL" ? priorityFilter : undefined,
@@ -44,9 +44,11 @@ export default function CostingRequestsProductsPage() {
     loadItems();
   };
 
-  const handleDoCosting = (item: CostingRequestItem) => {
+  const handleDoCosting = (item: CostingListItem) => {
+    const existing = costingSheetPath(item);
+    if (existing) { navigate(existing); return; }
     const params = new URLSearchParams({
-      requestId: item.id,
+      requestId: item.request_item_id!,
       productCode: item.costing_code || item.product_code || "",
       buyerCode: item.buyer_code || "",
       productName: item.product_name,
@@ -60,10 +62,12 @@ export default function CostingRequestsProductsPage() {
     navigate(`/admin/costing/new?${params.toString()}`);
   };
 
-  const handleQuickApprove = async (item: CostingRequestItem) => {
+  const handleQuickApprove = async (item: CostingListItem) => {
     if (!window.confirm(`Are you sure you want to approve costing for ${item.product_code} (${item.product_name})?`)) return;
     try {
-      await costingApi.updateRequestItemStage(item.id, { stage: "Approved" });
+      if (item.record_source === 'sheet' && item.estimation_id) {
+        await costingApi.updateEstimation(item.estimation_id, { status: "Approved" });
+      } else await costingApi.updateRequestItemStage(item.request_item_id!, { stage: "Approved" });
       alert(`Costing for ${item.product_code} has been approved!`);
       loadItems();
     } catch (err: any) {
@@ -71,11 +75,13 @@ export default function CostingRequestsProductsPage() {
     }
   };
 
-  const handleQuickReject = async (item: CostingRequestItem) => {
+  const handleQuickReject = async (item: CostingListItem) => {
     const reason = window.prompt(`Enter rejection reason for ${item.product_code}:`);
     if (reason === null) return;
     try {
-      await costingApi.updateRequestItemStage(item.id, { stage: "Rejected" });
+      if (item.record_source === 'sheet' && item.estimation_id) {
+        await costingApi.updateEstimation(item.estimation_id, { status: "Rejected" });
+      } else await costingApi.updateRequestItemStage(item.request_item_id!, { stage: "Rejected" });
       alert(`Costing for ${item.product_code} has been rejected.`);
       loadItems();
     } catch (err: any) {
@@ -89,6 +95,8 @@ export default function CostingRequestsProductsPage() {
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#dcfce7", color: "#166534", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", display: "inline-block" }}>✅ Approved</span>;
       case "In Review":
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#fef3c7", color: "#92400e", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", display: "inline-block" }}>⏳ Under Review</span>;
+      case "Draft":
+        return <span style={{ padding: "4px 10px", color: "#475569", background: "#f1f5f9", borderRadius: 12 }}>Draft</span>;
       case "In Progress":
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#e0f2fe", color: "#0369a1", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", display: "inline-block" }}>🛠️ In Progress</span>;
       case "Rejected":
@@ -120,7 +128,7 @@ export default function CostingRequestsProductsPage() {
           </h1>
         </div>
         <p style={{ margin: "4px 0 0 38px", fontSize: 14, color: "#6b7280" }}>
-          List of all individual product SKUs for costing. Click "Do Costing" to start or edit estimation.
+          All saved costing sheets and requests without a sheet. Linked requests are counted once. Draft sheets appear under In Progress.
         </p>
       </div>
 
@@ -323,6 +331,8 @@ export default function CostingRequestsProductsPage() {
                     >
                       {item.costing_code || item.product_code || "—"}
                     </span>
+                    <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{item.estimation_number || "No sheet yet"}</div>
+                    <div style={{ fontSize: 11, color: "#64748b" }}>{item.record_source === 'sheet' ? item.request_item_id ? 'Request-linked sheet' : 'Standalone sheet' : 'Product request'}</div>
                   </td>
 
                   <td style={{ padding: "12px 16px" }}>
@@ -437,7 +447,7 @@ export default function CostingRequestsProductsPage() {
                   </td>
 
                   <td style={{ padding: "12px 16px" }}>
-                    {getStageBadge(item.stage)}
+                    {getStageBadge(item.sheet_status || item.stage)}
                   </td>
 
                   {/* Approved Price (Latest Buyer Quote if mentioned, else Approved USD & INR) */}
@@ -559,7 +569,7 @@ export default function CostingRequestsProductsPage() {
                           whiteSpace: "nowrap",
                         }}
                       >
-                        ⚡ Do Costing
+                        {item.estimation_id ? "Open Costing" : "⚡ Do Costing"}
                       </button>
 
                       {/* Edit Costing Action */}
@@ -568,7 +578,7 @@ export default function CostingRequestsProductsPage() {
                         disabled={!item.estimation_id}
                         onClick={() => {
                           if (item.estimation_id) {
-                            navigate(`/admin/costing/edit/${item.estimation_id}?requestId=${item.id}`);
+                            navigate(costingSheetPath(item)!);
                           }
                         }}
                         title={item.estimation_id ? "Edit saved costing sheet" : "Do Costing first to enable editing"}

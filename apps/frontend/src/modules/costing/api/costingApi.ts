@@ -536,6 +536,22 @@ export interface CostRateMaster {
   created_at?: string;
 }
 
+export interface CostingDashboardSheet {
+  id: string;
+  estimation_number: string;
+  product_code: string | null;
+  product_name: string | null;
+  title: string;
+  status: CostEstimation['status'];
+  client_name: string | null;
+  currency: string;
+  final_price: number | string;
+  created_at: string;
+  request_item_id: string | null;
+  bunch_code: string | null;
+  merchant_name: string | null;
+}
+
 export const costingApi = {
   uploadImage: async (file: Blob): Promise<string> => {
     if (file.size > 10 * 1024 * 1024) throw new Error("Product image must be 10 MB or smaller.");
@@ -689,6 +705,15 @@ export const costingApi = {
   },
 
   getDashboardMetrics: async (): Promise<{
+    sheet_metrics: {
+      total: number; draft: number; in_review: number; approved: number;
+      rejected: number; linked: number; standalone: number;
+    };
+    costing_sheets: CostingDashboardSheet[];
+    requests_without_sheet: Array<{
+      id: string; bunch_code: string; product_code: string;
+      product_name: string; merchant_name: string; stage: string;
+    }>;
     metrics: {
       total_requests: number;
       not_started_count: number;
@@ -702,6 +727,11 @@ export const costingApi = {
     merchant_breakdown: any[];
   }> => {
     const res = await axiosInstance.get("/costing/dashboard-metrics");
+    return res.data.data;
+  },
+
+  getAllCostingRecords: async (params?: { search?: string; stage?: string; priority?: string; bunchCode?: string; merchant?: string }): Promise<CostingListItem[]> => {
+    const res = await axiosInstance.get("/costing/records", { params });
     return res.data.data;
   },
 
@@ -753,6 +783,16 @@ export interface CostingRequestItem {
   created_at: string;
   updated_at: string;
 }
+
+export interface CostingListItem extends CostingRequestItem {
+  record_source: 'sheet' | 'request';
+  request_item_id?: string | null;
+  sheet_status?: CostEstimation['status'];
+  merchant_folder_key: string;
+}
+
+export const costingSheetPath = (item: CostingListItem): string | null => item.estimation_id
+  ? `/admin/costing/edit/${encodeURIComponent(item.estimation_id)}` : null;
 
 export const parseItemImageUrls = (item: Pick<CostingRequestItem, "image_url" | "image_urls">): string[] => {
   const list: string[] = [];

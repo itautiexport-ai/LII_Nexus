@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { costingApi, CostingRequestItem, FURNITURE_PRODUCT_TYPES, parseItemImageUrls } from "../api/costingApi";
+import { costingApi, CostingListItem, FURNITURE_PRODUCT_TYPES, parseItemImageUrls, costingSheetPath } from "../api/costingApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 
 const TARGET_CURRENCY_SYMBOLS: Record<string, string> = {
@@ -17,7 +17,7 @@ interface MerchantFolder {
   folderKey: string;
   userId?: string;
   merchantName: string;
-  items: CostingRequestItem[];
+  items: CostingListItem[];
   totalProducts: number;
   approvedProducts: number;
   reviewProducts: number;
@@ -34,7 +34,7 @@ export default function CostingRequestsBunchesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
 
-  const [allItems, setAllItems] = useState<CostingRequestItem[]>([]);
+  const [allItems, setAllItems] = useState<CostingListItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Folder navigation state: null = Root (All Merchant Folders), string = Inside a Merchant's Folder
@@ -48,7 +48,7 @@ export default function CostingRequestsBunchesPage() {
   const [galleryModal, setGalleryModal] = useState<{ title: string; urls: string[]; index: number } | null>(null);
 
   // Edit Request Modal State (inside Merchant Folder)
-  const [editingItem, setEditingItem] = useState<CostingRequestItem | null>(null);
+  const [editingItem, setEditingItem] = useState<CostingListItem | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState({
     product_name: "",
@@ -66,7 +66,9 @@ export default function CostingRequestsBunchesPage() {
     description: "",
   });
 
-  const openEditModal = (it: CostingRequestItem) => {
+  const openEditModal = (it: CostingListItem) => {
+    const existing = costingSheetPath(it);
+    if (existing) { navigate(existing); return; }
     setEditingItem(it);
     setEditForm({
       product_name: it.product_name || "",
@@ -94,7 +96,7 @@ export default function CostingRequestsBunchesPage() {
     }
     setEditSaving(true);
     try {
-      await costingApi.updateRequestItemDetails(editingItem.id, {
+      await costingApi.updateRequestItemDetails(editingItem.request_item_id!, {
         product_name: editForm.product_name.trim(),
         costing_code: editForm.costing_code.trim() || undefined,
         buyer_code: editForm.buyer_code.trim(),
@@ -131,7 +133,7 @@ export default function CostingRequestsBunchesPage() {
   const loadAllItems = async () => {
     setLoading(true);
     try {
-      const data = await costingApi.getRequestItems();
+      const data = await costingApi.getAllCostingRecords();
       setAllItems(data || []);
     } catch (err) {
       console.error("Failed to load merchant costing records:", err);
@@ -145,8 +147,8 @@ export default function CostingRequestsBunchesPage() {
     const map: Record<string, MerchantFolder> = {};
 
     allItems.forEach((item) => {
-      const displayName = (item.merchant_name || "Unassigned").trim();
-      const key = item.created_by ? `uid:${item.created_by}` : `name:${displayName.toLowerCase()}`;
+      const displayName = (item.merchant_name || "Unassigned merchant").trim();
+      const key = item.merchant_folder_key;
 
       if (!map[key]) {
         map[key] = {
@@ -205,10 +207,10 @@ export default function CostingRequestsBunchesPage() {
   }, [allItems]);
 
   const handleOpenFolder = (folder: MerchantFolder) => {
-    setSelectedFolderKey(folder.merchantName);
+    setSelectedFolderKey(folder.folderKey);
     setItemSearch("");
     setStageFilter("ALL");
-    setSearchParams({ merchant: folder.merchantName });
+    setSearchParams({ merchant: folder.folderKey });
   };
 
   const handleBackToFolders = () => {
@@ -242,6 +244,7 @@ export default function CostingRequestsBunchesPage() {
       if (itemSearch.trim()) {
         const q = itemSearch.trim().toLowerCase();
         const match =
+          (it.estimation_number || "").toLowerCase().includes(q) ||
           (it.costing_code || "").toLowerCase().includes(q) ||
           (it.buyer_code || "").toLowerCase().includes(q) ||
           (it.product_name || "").toLowerCase().includes(q) ||
@@ -255,7 +258,7 @@ export default function CostingRequestsBunchesPage() {
   }, [activeFolder, stageFilter, itemSearch]);
 
   const isCurrentUserFolder = (folder: MerchantFolder) => {
-    if (!user) return false;
+    if (!user || folder.folderKey === "unassigned") return false;
     if (folder.userId && user.id && folder.userId === user.id) return true;
     if (user.fullName && folder.merchantName.trim().toLowerCase() === user.fullName.trim().toLowerCase()) return true;
     return false;
@@ -267,6 +270,8 @@ export default function CostingRequestsBunchesPage() {
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#dcfce7", color: "#166534", fontSize: 12, fontWeight: 700 }}>✅ Approved</span>;
       case "In Review":
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#fef3c7", color: "#92400e", fontSize: 12, fontWeight: 700 }}>⏳ Under Review</span>;
+      case "Draft":
+        return <span style={{ padding: "4px 10px", color: "#475569", background: "#f1f5f9", borderRadius: 12 }}>Draft</span>;
       case "In Progress":
         return <span style={{ padding: "4px 10px", borderRadius: 12, background: "#e0f2fe", color: "#0369a1", fontSize: 12, fontWeight: 700 }}>🛠️ In Progress</span>;
       case "Rejected":
@@ -318,8 +323,8 @@ export default function CostingRequestsBunchesPage() {
               </h1>
               <p style={{ margin: "2px 0 0 0", fontSize: 13, color: "#6b7280" }}>
                 {activeFolder
-                  ? `All costing requests submitted by ${activeFolder.merchantName} across all dates.`
-                  : "Each user has a dedicated folder containing all costing requests they submit."}
+                  ? `Saved sheets and requests for ${activeFolder.merchantName} across all dates.`
+                  : "All saved sheets and uncosted requests grouped by merchant. Missing merchant details stay in Unassigned merchant."}
               </p>
             </div>
           </div>
@@ -489,7 +494,7 @@ export default function CostingRequestsBunchesPage() {
                             {folder.merchantName}
                           </h3>
                           <div style={{ fontSize: 12, color: "#64748b", marginTop: 2, fontWeight: 500 }}>
-                            {folder.totalProducts} {folder.totalProducts === 1 ? "Costing Request" : "Costing Requests"}
+                            {folder.totalProducts} {folder.totalProducts === 1 ? "Costing Request" : "Costing Records"}
                           </div>
                         </div>
                       </div>
@@ -560,7 +565,7 @@ export default function CostingRequestsBunchesPage() {
                     }}
                   >
                     <span style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}>
-                      {folder.lastUpdatedAt ? `Last Request: ${new Date(folder.lastUpdatedAt).toLocaleDateString()}` : ""}
+                      {folder.lastUpdatedAt ? `Last Activity: ${new Date(folder.lastUpdatedAt).toLocaleDateString()}` : ""}
                     </span>
                     <span style={{ color: "#2563eb", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 4 }}>
                       Open Folder ➔
@@ -640,7 +645,7 @@ export default function CostingRequestsBunchesPage() {
                     </span>
                   )}
                   <span style={{ fontSize: 13, color: "#64748b" }}>
-                    • <strong>{activeFolder.totalProducts}</strong> Total Costing Requests
+                    • <strong>{activeFolder.totalProducts}</strong> Total Costing Records
                   </span>
                 </div>
 
@@ -731,7 +736,7 @@ export default function CostingRequestsBunchesPage() {
                   {activeFolderItems.length === 0 ? (
                     <tr>
                       <td colSpan={10} style={{ padding: 40, textAlign: "center", color: "#94a3b8" }}>
-                        No costing requests found in {activeFolder.merchantName}'s folder.
+                        No costing records found in {activeFolder.merchantName}'s folder.
                       </td>
                     </tr>
                   ) : (
@@ -757,6 +762,8 @@ export default function CostingRequestsBunchesPage() {
                           >
                             {it.costing_code || it.product_code || "—"}
                           </span>
+                          <div style={{ fontSize: 11, color: "#64748b", marginTop: 4 }}>{it.estimation_number || "No sheet yet"}</div>
+                          <div style={{ fontSize: 11, color: "#64748b" }}>{it.record_source === 'sheet' ? it.request_item_id ? 'Request-linked sheet' : 'Standalone sheet' : 'Product request'}</div>
                         </td>
 
                         {/* Buyer Code */}
@@ -893,7 +900,7 @@ export default function CostingRequestsBunchesPage() {
 
                         {/* Stage / Status */}
                         <td style={{ padding: "12px 16px" }}>
-                          {getStageBadge(it.stage)}
+                          {getStageBadge(it.sheet_status || it.stage)}
                         </td>
 
                         {/* Approved Price (Latest Buyer Quote if mentioned, else Approved USD & INR) */}
@@ -970,7 +977,7 @@ export default function CostingRequestsBunchesPage() {
                               whiteSpace: "nowrap",
                             }}
                           >
-                            ✏️ Edit
+                            {it.estimation_id ? "✏️ Edit Costing" : "✏️ Edit Request"}
                           </button>
                         </td>
                       </tr>

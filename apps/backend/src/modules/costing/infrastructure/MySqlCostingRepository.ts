@@ -1,3 +1,4 @@
+import { buildCostingListRecords } from "./CostingListRecords";
 import { pool } from "../../../infrastructure/database/mysql/connection";
 import { CostEstimation, CostEstimationItem, CostRateMaster, CostingRequestBunch, CostingRequestItem } from "../domain/CostEstimation";
 import { v4 as uuidv4 } from "uuid";
@@ -1203,6 +1204,70 @@ export class MySqlCostingRepository {
     };
   }
 
+  private async getSavedCostingSheets(includeDetails = false): Promise<any[]> {
+    const [rows]: any = await pool.query(`
+      SELECT ce.id, ce.estimation_number, ce.product_code, ce.product_name,
+             ce.title, ce.status, ce.client_name, ce.currency, ce.final_price,
+             ce.created_at, ce.updated_at, ce.created_by, ce.product_type,
+             ce.collection_name, ce.overall_size, ce.wood_type,
+             ${includeDetails ? 'ce.form_data' : 'NULL'} AS form_data,
+             cri.id AS request_item_id, cri.bunch_code, cri.merchant_name,
+             cri.bunch_id AS request_bunch_id, cri.created_by AS request_created_by,
+             cri.costing_code AS request_costing_code, cri.buyer_code AS request_buyer_code,
+             cri.priority AS request_priority, cri.sample_availability AS request_sample_availability,
+             cri.target_price AS request_target_price, cri.target_currency AS request_target_currency,
+             ${includeDetails ? 'cri.image_urls' : 'NULL'} AS request_image_urls,
+             ${includeDetails ? 'cri.image_url' : 'NULL'} AS request_image_url
+      FROM cost_estimations ce
+      LEFT JOIN costing_request_items cri ON cri.id = (
+        SELECT link.id FROM costing_request_items link
+        WHERE link.estimation_id = ce.id
+           OR link.id = ce.costing_request_item_id
+           OR link.estimation_number = ce.estimation_number
+        ORDER BY (link.estimation_id = ce.id) DESC,
+                 (link.id = ce.costing_request_item_id) DESC,
+                 link.created_at DESC, link.id
+        LIMIT 1
+      )
+      ORDER BY ce.created_at DESC, ce.id
+    `);
+    return rows;
+  }
+
+  private async getRequestsWithoutSheet(): Promise<any[]> {
+    const [rows]: any = await pool.query(`
+      SELECT cri.*
+      FROM costing_request_items cri
+      WHERE NOT EXISTS (
+        SELECT 1 FROM cost_estimations ce
+        WHERE ce.id = cri.estimation_id
+           OR ce.costing_request_item_id = cri.id
+           OR ce.estimation_number = cri.estimation_number
+      )
+      ORDER BY cri.created_at DESC, cri.id
+    `);
+    return rows;
+  }
+
+  async findAllCostingRecords(search?: string, stage?: string, priority?: string, bunchCode?: string, merchant?: string): Promise<any[]> {
+    await this.ensureCostingSchema();
+    const sheets = await this.getSavedCostingSheets(true);
+    const snapshots = new Map(sheets.map(sheet => [sheet.id, sheet.form_data]));
+    const records = buildCostingListRecords(sheets, await this.getRequestsWithoutSheet()).map(record => ({
+      ...record, latest_buyer_quote: record.estimation_id ? this.extractLatestBuyerQuote(snapshots.get(record.estimation_id)) : null,
+    }));
+    const term = search?.trim().toLowerCase();
+    return records.filter(record =>
+      (!stage || stage === 'ALL' || record.stage === stage || record.sheet_status === stage) &&
+      (!priority || priority === 'ALL' || record.priority === priority) &&
+      (!bunchCode || record.bunch_code === bunchCode) &&
+      (!merchant || record.merchant_folder_key === merchant || record.merchant_name === merchant) &&
+      (!term || [record.product_name, record.product_code, record.costing_code, record.buyer_code,
+        record.estimation_number, record.merchant_name, record.client_name, record.bunch_code]
+        .some(value => String(value || '').toLowerCase().includes(term)))
+    );
+  }
+
   async getDashboardMetrics(): Promise<any> {
     await this.ensureCostingSchema();
     const [counts]: any = await pool.query(`
@@ -1234,7 +1299,22 @@ export class MySqlCostingRepository {
       LIMIT 10
     `);
 
+    const sheets = await this.getSavedCostingSheets();
+    const requestsWithoutSheet = await this.getRequestsWithoutSheet();
+    const sheetMetrics = {
+      total: sheets.length,
+      draft: sheets.filter((row: any) => row.status === 'Draft').length,
+      in_review: sheets.filter((row: any) => row.status === 'In Review').length,
+      approved: sheets.filter((row: any) => row.status === 'Approved').length,
+      rejected: sheets.filter((row: any) => row.status === 'Rejected').length,
+      linked: sheets.filter((row: any) => row.request_item_id).length,
+      standalone: sheets.filter((row: any) => !row.request_item_id).length,
+    };
+
     return {
+      sheet_metrics: sheetMetrics,
+      costing_sheets: sheets,
+      requests_without_sheet: requestsWithoutSheet,
       metrics: {
         total_requests: Number(counts[0]?.total_requests || 0),
         not_started_count: Number(counts[0]?.not_started_count || 0),

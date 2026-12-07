@@ -11,6 +11,7 @@ router.use(authMiddleware);
 router.use(costingImageRoutes);
 router.get('/approval-authorities', asyncHandler(controller.getApprovalAuthorities));
 
+router.get("/records", asyncHandler(controller.listAllCostingRecords));
 router.get("/summary", asyncHandler(controller.getSummary));
 router.get("/estimations", asyncHandler(controller.getAllEstimations));
 router.get("/estimations/:id", asyncHandler(controller.getEstimationById));

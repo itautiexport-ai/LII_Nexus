@@ -111,6 +111,14 @@ export class CostingController {
     return res.json({ success: true, data: bunch });
   };
 
+  listAllCostingRecords = async (req: Request, res: Response) => {
+    const { search, stage, priority, bunchCode, merchant } = req.query;
+    const items = await this.costingService.listAllCostingRecords(
+      search as string, stage as string, priority as string, bunchCode as string, merchant as string
+    );
+    return res.json({ success: true, data: items });
+  };
+
   listRequestItems = async (req: Request, res: Response) => {
     const { search, stage, priority, bunchCode, merchant } = req.query;
     const items = await this.costingService.listRequestItems(
