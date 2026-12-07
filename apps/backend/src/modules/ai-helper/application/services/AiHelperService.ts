@@ -2,7 +2,8 @@ import { pool } from "../../../../infrastructure/database/mysql/connection";
 
 export interface AiQueryResult {
   answer: string;
-  category: "fms" | "performance" | "attendance" | "checklist" | "tickets" | "general";
+  spokenText?: string;
+  category: "fms" | "performance" | "attendance" | "checklist" | "tickets" | "costing" | "general";
   data?: any;
   suggestions?: string[];
 }
@@ -30,7 +31,20 @@ export class AiHelperService {
       return specificPersonResult;
     }
 
-    // 1. Check for FMS / FM related questions (e.g. "best marks in fm", "who scored highest in fms", "top fm doer")
+    // 1. Check for Costing / Estimation / Buyer Quotes / Target Price queries
+    if (
+      p.includes("costing") ||
+      p.includes("quote") ||
+      p.includes("quotation") ||
+      p.includes("target price") ||
+      p.includes("estimation") ||
+      p.includes("merchant") ||
+      p.includes("sku")
+    ) {
+      return await this.handleCostingQuery(p);
+    }
+
+    // 2. Check for FMS / FM related questions (e.g. "best marks in fm", "who scored highest in fms", "top fm doer")
     if (p.includes("fm") || p.includes("flowchart") || p.includes("fms")) {
       return await this.handleFmsQuery(p);
     }
@@ -57,6 +71,75 @@ export class AiHelperService {
 
     // 6. Default / General query overview
     return await this.handleGeneralQuery(p);
+  }
+
+  private async handleCostingQuery(prompt: string): Promise<AiQueryResult> {
+    try {
+      const [summaryRows] = await pool.query<any[]>(`
+        SELECT
+          COUNT(*) as total,
+          SUM(CASE WHEN stage = 'Pending' THEN 1 ELSE 0 END) as not_started,
+          SUM(CASE WHEN stage = 'In Progress' THEN 1 ELSE 0 END) as in_progress,
+          SUM(CASE WHEN stage = 'In Review' THEN 1 ELSE 0 END) as in_review,
+          SUM(CASE WHEN stage = 'Approved' THEN 1 ELSE 0 END) as approved,
+          SUM(CASE WHEN stage = 'Rejected' THEN 1 ELSE 0 END) as rejected
+        FROM costing_request_items
+      `);
+      const s = summaryRows?.[0] || { total: 0, not_started: 0, in_progress: 0, in_review: 0, approved: 0, rejected: 0 };
+
+      const [recentRows] = await pool.query<any[]>(`
+        SELECT
+          COALESCE(costing_code, product_code) as code,
+          product_name,
+          merchant_name,
+          client_name,
+          stage,
+          target_price,
+          target_currency
+        FROM costing_request_items
+        ORDER BY created_at DESC
+        LIMIT 5
+      `);
+
+      let answer = `### 📊 Live Costing & Estimation Overview\n\n`;
+      answer += `- **Total Product Requests:** ${s.total || 0}\n`;
+      answer += `- **Not Started:** ${s.not_started || 0}\n`;
+      answer += `- **In Progress:** ${s.in_progress || 0}\n`;
+      answer += `- **Pending Approval (Under Review):** ${s.in_review || 0}\n`;
+      answer += `- **Approved:** ${s.approved || 0}\n`;
+      answer += `- **Rejected:** ${s.rejected || 0}\n\n`;
+
+      if (recentRows && recentRows.length > 0) {
+        answer += `### 🕒 Recent Costing Requests\n`;
+        answer += `| Code | Product | Merchant | Stage |\n`;
+        answer += `| :--- | :--- | :--- | :--- |\n`;
+        recentRows.forEach((r: any) => {
+          answer += `| ${r.code || "—"} | ${r.product_name || "—"} | ${r.merchant_name || "—"} | ${r.stage || "Pending"} |\n`;
+        });
+      }
+
+      const spokenText = `You currently have ${s.total || 0} total costing requests. ${s.approved || 0} are approved, ${s.in_review || 0} are pending approval, ${s.in_progress || 0} are in progress, and ${s.not_started || 0} have not started yet.`;
+
+      return {
+        answer,
+        spokenText,
+        category: "costing",
+        data: { summary: s, recent: recentRows || [] },
+        suggestions: [
+          "Open SKU Wise Costing",
+          "Open Merchant Folders",
+          "Open Buyer's Quote History",
+          "Open Costing Tracker",
+        ],
+      };
+    } catch (err) {
+      return {
+        answer: "I couldn't fetch live costing statistics right now. You can open the Costing Dashboard directly.",
+        spokenText: "I could not fetch live costing statistics right now.",
+        category: "costing",
+        suggestions: ["Open Costing Dashboard", "Open SKU Wise Costing"],
+      };
+    }
   }
 
   private async handleSpecificPersonQuery(prompt: string): Promise<AiQueryResult | null> {

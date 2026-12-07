@@ -225,6 +225,8 @@ import MachineBreakdownDetailsPage from "../../modules/maintenance/pages/Machine
 import AmcManagementPage from "../../modules/maintenance/pages/AmcManagementPage";
 import MaintenanceChecklistPage from "../../modules/maintenance/pages/MaintenanceChecklistPage";
 
+import JarvisAssistantPage from "../../modules/jarvis/pages/JarvisAssistantPage";
+
 export default function AppRouter() {
   return (
     <Routes>
@@ -234,6 +236,7 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<HomePage />} />
+          <Route path="jarvis" element={<JarvisAssistantPage />} />
           <Route path="resource-center/document-library" element={<DocumentLibraryPage />} />
           <Route path="resource-center/factory-documents" element={<FactoryDocumentsPage />} />
           <Route path="resource-center/important-urls" element={<ImportantUrlsPage />} />
