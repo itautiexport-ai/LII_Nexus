@@ -1,6 +1,8 @@
+import { officeEmDueDate, officeEmDeadline, officeEmOnTime } from "./OfficeEmTimeliness";
+import { buildFmsDeadlines } from "./OfficeEmFmsDeadlines";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
 
-import { buildChecklistOccurrences, istDay, officeEmPeriod } from "./OfficeEmChecklistTasks";
+import { buildChecklistOccurrences, istDay, officeEmPeriod, utcDate } from "./OfficeEmChecklistTasks";
 
 export interface OfficeEmTaskDetail {
   id: string;
@@ -10,6 +12,7 @@ export interface OfficeEmTaskDetail {
   dueDate: string;
   completedAt: string | null;
   isNotApplicable?: boolean;
+  isOnTime?: boolean;
 }
 
 export interface OfficeEmModuleScore {
@@ -138,7 +141,7 @@ export class OfficeEmService {
           t.base_status === "completed" ||
           t.base_status === "verified" ||
           t.base_status === "Skipped" ||
-          t.completed_at !== null
+          t.completed_at != null
         );
 
         if (isCompleted) {
@@ -146,17 +149,10 @@ export class OfficeEmService {
           completedPoints += points;
           totalDuePoints += points;
 
-          const dueTime = new Date(t.due_date).getTime();
-          const compTime = t.completed_at ? new Date(t.completed_at).getTime() : dueTime;
-
-          if (t.isNotApplicable) {
-            onTimePoints += points;
-          } else if (compTime <= dueTime) {
-            onTimePoints += points;
-          }
+          if (officeEmOnTime(t)) onTimePoints += points;
         } else {
           t.base_status = (t.base_status === "running" || (t.base_status === "Under Process" || t.base_status === "In Progress")) ? "running" : "pending";
-          const dueTime = new Date(t.due_date).getTime();
+          const dueTime = officeEmDeadline(t.due_date).getTime();
           if (dueTime <= endDate.getTime()) {
             totalDuePoints += points;
           }
@@ -187,9 +183,10 @@ export class OfficeEmService {
         name: t.name || t.title || "Unnamed Task",
         priority: t.priority,
         baseStatus: t.base_status,
-        dueDate: t.due_date,
-        completedAt: t.completed_at || null,
-        isNotApplicable: !!t.isNotApplicable
+        dueDate: officeEmDueDate(t.due_date).toISOString(),
+        completedAt: t.completed_at ? utcDate(t.completed_at).toISOString() : null,
+        isNotApplicable: !!t.isNotApplicable,
+        isOnTime: t.base_status === "completed" ? officeEmOnTime(t) : false
       }));
 
       return {
@@ -285,7 +282,7 @@ export class OfficeEmService {
 
     const [fmsInstanceSteps] = await pool.query<any[]>(
       `SELECT fis.id, fs.step_name as name, fis.status as base_status,
-              fis.completed_at, fis.created_at, fs.doer_employee_ids, fi.creator_id, fis.completed_by,
+              fis.completed_at, fis.created_at, fis.instance_id, fs.doer_employee_ids, fi.creator_id, fis.completed_by,
               fs.timeline_hours, fs.timeline_unit
        FROM fms_instance_steps fis
        JOIN fms_instances fi ON fis.instance_id = fi.id
@@ -296,6 +293,21 @@ export class OfficeEmService {
        )`,
       [myIds, startStr, endStr]
     );
+
+    // Use the same dependency-based deadline shown in the FMS grid. A successor's
+    // allotted time begins at its predecessor's actual completion, not creation.
+    const instanceIds = [...new Set(fmsInstanceSteps.map(row => row.instance_id))];
+    const [scheduleRows] = instanceIds.length ? await pool.query<any[]>(
+      `SELECT fi.id AS instance_id, fi.created_at AS instance_created_at,
+              fs.id AS step_id, fs.sequence_order, fs.is_sequential,
+              fs.depends_on_step_ids, fs.timeline_hours, fs.timeline_unit,
+              fis.status, fis.completed_at, fis.id AS instance_step_id
+       FROM fms_instances fi
+       JOIN fms_steps fs ON fs.fms_id = fi.fms_manager_id
+       LEFT JOIN fms_instance_steps fis ON fis.instance_id = fi.id AND fis.fms_step_id = fs.id
+       WHERE fi.id IN (?) ORDER BY fi.id, fs.sequence_order`, [instanceIds]
+    ) : [[]];
+    const fmsDeadlines = buildFmsDeadlines(scheduleRows);
 
     const mappedFmsInstanceSteps = fmsInstanceSteps.filter(fis => {
       let doers: any[] = [];
@@ -321,11 +333,8 @@ export class OfficeEmService {
         base_status = "running";
       }
 
-      const created = new Date(fis.created_at);
-      const timelineHours = parseFloat(fis.timeline_hours || 24);
-      const due = fis.timeline_unit === "days"
-        ? new Date(created.getTime() + timelineHours * 24 * 60 * 60 * 1000)
-        : new Date(created.getTime() + timelineHours * 60 * 60 * 1000);
+      const due = fmsDeadlines.get(fis.id);
+      if (!due) throw new Error("Office EM: missing FMS deadline for " + fis.id);
 
       return {
         id: fis.id,

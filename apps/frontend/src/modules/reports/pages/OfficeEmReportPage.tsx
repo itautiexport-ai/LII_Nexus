@@ -97,7 +97,7 @@ export default function OfficeEmReportPage() {
           const dueTime = new Date(t.dueDate).getTime();
           if (t.isNotApplicable) {
             acc.completedOnTime++;
-          } else if (compTime <= dueTime) {
+          } else if (t.isOnTime ?? (compTime <= dueTime)) {
             acc.completedOnTime++;
           } else {
             acc.completedLate++;
@@ -836,7 +836,7 @@ export default function OfficeEmReportPage() {
                           .map(t => {
                             const compTime = new Date(t.completedAt || t.dueDate).getTime();
                             const dueTime = new Date(t.dueDate).getTime();
-                            const isOnTime = t.isNotApplicable ? true : (compTime <= dueTime);
+                            const isOnTime = t.isNotApplicable || (t.isOnTime ?? (compTime <= dueTime));
                             return (
                               <div key={t.id} className="pending-item">
                                 <div className="pending-item-details">
@@ -875,7 +875,7 @@ export default function OfficeEmReportPage() {
                           .map(t => {
                             const compTime = new Date(t.completedAt || t.dueDate).getTime();
                             const dueTime = new Date(t.dueDate).getTime();
-                            const isOnTime = t.isNotApplicable ? true : (compTime <= dueTime);
+                            const isOnTime = t.isNotApplicable || (t.isOnTime ?? (compTime <= dueTime));
                             return (
                               <div key={t.id} className="pending-item">
                                 <div className="pending-item-details">
@@ -913,7 +913,7 @@ export default function OfficeEmReportPage() {
                           .map(t => {
                             const compTime = new Date(t.completedAt || t.dueDate).getTime();
                             const dueTime = new Date(t.dueDate).getTime();
-                            const isOnTime = t.isNotApplicable ? true : (compTime <= dueTime);
+                            const isOnTime = t.isNotApplicable || (t.isOnTime ?? (compTime <= dueTime));
                             return (
                               <div key={t.id} className="pending-item">
                                 <div className="pending-item-details">

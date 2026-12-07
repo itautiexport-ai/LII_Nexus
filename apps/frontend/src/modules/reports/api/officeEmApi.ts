@@ -8,6 +8,7 @@ export interface OfficeEmTaskDetail {
   dueDate: string;
   completedAt: string | null;
   isNotApplicable?: boolean;
+  isOnTime?: boolean;
 }
 
 export interface OfficeEmModuleScore {

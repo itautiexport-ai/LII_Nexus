@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const {buildChecklistOccurrences: build, officeEmPeriod: period} = require('../dist/modules/reports/application/services/OfficeEmChecklistTasks');
+const {officeEmOnTime}=require('../dist/modules/reports/application/services/OfficeEmTimeliness');
 const {spawnSync} = require('node:child_process');
 const {randomUUID} = require('node:crypto');
 const template = (id,frequency,day,extra={}) => ({id,task_name:id,priority:'High',frequency,planned_date:day+' 03:30:00',skip_on_holidays:1,...extra});
@@ -8,7 +9,7 @@ const run = (templates,completions,week,holidays=[],legacy=[]) => {
  const {startDate,endDate}=period(week);
  return build(templates,completions,legacy,new Set(holidays),startDate,endDate);
 };
-function counts(tasks){return {total:tasks.length,done:tasks.filter(t=>t.base_status==='completed').length,onTime:tasks.filter(t=>t.completed_at&&new Date(t.completed_at)<=new Date(t.due_date)).length};}
+function counts(tasks){return {total:tasks.length,done:tasks.filter(t=>t.base_status==='completed').length,onTime:tasks.filter(t=>t.completed_at&&officeEmOnTime(t)).length};}
 const priya = [template('priya-fortnight','Fortnightly','2026-11-17'),...Array.from({length:3},(_,i)=>template('priya-alternate-'+i,'Alternate','2026-11-05'))];
 assert.deepEqual(counts(run(priya,[],'2026-W48')),{total:9,done:0,onTime:0});
 assert.deepEqual(counts(run(priya,[],'2026-W49')),{total:10,done:0,onTime:0});
@@ -22,8 +23,8 @@ for(const day of ['01','02','02','03','04'])logs.push(completion('daily','2026-1
 for(const id of ['orders','reply'])logs.push(completion(id,'2026-11-23','2026-11-23 06:18:19'),completion(id,'2026-11-30','2026-12-04 07:37:49'),completion(id,'2026-11-30','2026-12-04 07:37:50'));
 logs.push(completion('listing','2026-12-01','2026-12-04 07:37:45'),completion('listing','2026-12-01','2026-12-04 07:37:47'),completion('restart','2026-11-20','2026-11-24 03:56:03'),completion('restart','2026-11-20','2026-11-24 03:56:09'),completion('restart','2026-11-27','2026-12-04 07:38:14'));
 const w48=run(lokesh,logs,'2026-W48'),w49=run(lokesh,logs,'2026-W49');
-assert.deepEqual(counts(w48),{total:9,done:9,onTime:0});
-assert.deepEqual(counts(w49),{total:10,done:8,onTime:0});
+assert.deepEqual(counts(w48),{total:9,done:9,onTime:5});
+assert.deepEqual(counts(w49),{total:10,done:8,onTime:1});
 assert.ok(!w49.some(t=>t.id==='restart:2026-11-27'));
 assert.ok(w49.find(t=>t.id==='restart:2026-12-04').completed_at===null);
 // Earliest successful completion wins even if a retry was late.
@@ -48,7 +49,7 @@ for(const frequency of ['Fortnightly','biweekly','bi-weekly','Monthly','Quarterl
  assert.ok(run([template('frequency',frequency,origin)],[],'2026-W49').some(t=>t.id==='frequency:2026-12-01'));
 }
 assert.equal(period('2027-W01').startLabel,'2027-01-04');
-console.log('PASS: Priya 9/10 scheduled tasks; Lokesh 9/10 tasks with 9/8 late completions; duplicates, earliest completion, holidays, one-time, legacy overlap, old schedules and timezone boundaries.');
+console.log('PASS: Priya 9/10 scheduled tasks; Lokesh 9/10 tasks with 5/1 on-time and 4/7 late completions; duplicates, earliest completion, holidays, one-time, legacy overlap, old schedules and timezone boundaries.');
 
 // Full local report path: temporary assigned checklists, cleaned by UUID only.
 const {env}=require('../dist/config/env');
@@ -63,10 +64,12 @@ const ids=[];
   const id=randomUUID();ids.push(id);
   await pool.query("INSERT INTO standalone_checklists(id,assigned_by,task_name,assign_to,planned_date,priority,mode,frequency,skip_on_holidays) VALUES(?,?,?,?,?,'High','Online','Alternate',0)",[id,user.eid,'Office EM regression '+id,user.eid,'2026-11-05 03:30:00']);
   for(const completed of ['2026-12-04 07:00:00','2026-12-04 07:00:01'])await pool.query('INSERT INTO standalone_checklist_completions(id,checklist_id,occurrence_date,completed_at,completed_by) VALUES(?,?,?,?,?)',[randomUUID(),id,'2026-11-23',completed,user.eid]);
+  await pool.query('INSERT INTO standalone_checklist_completions(id,checklist_id,occurrence_date,completed_at,completed_by) VALUES(?,?,?,?,?)',[randomUUID(),id,'2026-11-25','2026-11-25 05:30:00',user.eid]);
   const report=await service.generateGapScoreReport(user.uid,'2026-W48');
   const found=report.modules.checklist.tasks.filter(t=>t.id.startsWith(id+':'));
-  assert.equal(found.length,4);assert.equal(found.filter(t=>t.baseStatus==='completed').length,1);
-  const completed=found.find(t=>t.baseStatus==='completed');assert.equal(completed.dueDate,'2026-11-23T03:30:00.000Z');assert.ok(new Date(completed.completedAt)>new Date(completed.dueDate));
+  assert.equal(found.length,4);assert.equal(found.filter(t=>t.baseStatus==='completed').length,2);
+  assert.equal(found.find(t=>t.id===id+':2026-11-25').isOnTime,true);
+  const completed=found.find(t=>t.id===id+':2026-11-23');assert.equal(completed.isOnTime,false);assert.equal(completed.dueDate,'2026-11-23T03:30:00.000Z');assert.ok(new Date(completed.completedAt)>new Date(completed.dueDate));
   assert.equal(report.periodStart,'2026-11-23');assert.equal(report.periodEnd,'2026-11-29');
   const later=await service.generateGapScoreReport(user.uid,'2026-W49');assert.ok(!later.modules.checklist.tasks.some(t=>t.id===id+':2026-11-23'));
  }
