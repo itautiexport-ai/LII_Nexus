@@ -1,3 +1,4 @@
+import "./FinishingRecipeListPage.css";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -16,6 +17,13 @@ export default function FinishingRecipeListPage() {
   useEffect(() => {
     fetchRecipes();
   }, []);
+
+  useEffect(() => {
+    if (!selectedRecipe) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [selectedRecipe]);
 
   const fetchRecipes = async () => {
     setLoading(true);
@@ -159,7 +167,7 @@ export default function FinishingRecipeListPage() {
 
       {/* View Details Modal */}
       {selectedRecipe && (
-        <div
+        <div className="fr-dialog-overlay"
           style={{
             position: "fixed",
             inset: 0,
@@ -170,25 +178,28 @@ export default function FinishingRecipeListPage() {
             zIndex: 9999,
           }}
         >
-          <div
+          <div className="fr-dialog" role="dialog" aria-modal="true" aria-labelledby="fr-dialog-title"
             style={{
               background: "#ffffff",
               borderRadius: "10px",
               width: "90%",
               maxWidth: "1000px",
-              maxHeight: "85vh",
-              overflowY: "auto",
+              maxHeight: "calc(100dvh - 32px)",
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              boxSizing: "border-box",
               boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
               padding: "24px",
               position: "relative"
             }}
           >
             {/* Modal Header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: "12px", marginBottom: "20px" }}>
-              <h2 style={{ fontSize: "18px", fontWeight: "700", color: "#0f172a", margin: 0 }}>
+            <div className="fr-dialog-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #e2e8f0", paddingBottom: "12px", marginBottom: "20px" }}>
+              <h2 id="fr-dialog-title" style={{ fontSize: "18px", fontWeight: "700", color: "#0f172a", margin: 0 }}>
                 Recipe Details - {selectedRecipe.finish_code}
               </h2>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <div className="fr-dialog-actions" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 <button
                   onClick={() => {
                     setSelectedRecipe(null);
@@ -224,6 +235,7 @@ export default function FinishingRecipeListPage() {
                 </button>
                 <button
                   onClick={() => setSelectedRecipe(null)}
+                  aria-label="Close recipe details"
                   style={{
                     background: "transparent",
                     border: "none",
@@ -239,9 +251,9 @@ export default function FinishingRecipeListPage() {
             </div>
 
             {/* Modal Body */}
-            <div>
+            <div className="fr-dialog-body">
               {/* Header metadata grid */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", marginBottom: "24px", background: "#f8fafc", padding: "16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+              <div className="fr-dialog-meta" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px", marginBottom: "24px", background: "#f8fafc", padding: "16px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
                 <div>
                   <div style={{ fontSize: "11px", fontWeight: "600", color: "#64748b", textTransform: "uppercase", marginBottom: "4px" }}>Item Code</div>
                   <div style={{ fontSize: "14px", fontWeight: "600", color: "#0f172a" }}>{selectedRecipe.item_code}</div>
@@ -275,7 +287,7 @@ export default function FinishingRecipeListPage() {
                   <div style={{ fontSize: "14px", color: "#334155" }}>{selectedRecipe.user_name || "Unknown"}</div>
                 </div>
                 {selectedRecipe.swatch_image && (
-                  <div style={{ gridColumn: "span 2" }}>
+                  <div className="fr-dialog-swatch" style={{ gridColumn: "span 2" }}>
                     <div style={{ fontSize: "11px", fontWeight: "600", color: "#64748b", textTransform: "uppercase", marginBottom: "4px" }}>Finish Swatch Image</div>
                     <img 
                       src={getAssetUrl(selectedRecipe.swatch_image)}
@@ -287,9 +299,9 @@ export default function FinishingRecipeListPage() {
               </div>
 
               {/* Recipe Steps Sub-Table */}
-              <h3 style={{ fontSize: "14px", fontWeight: "600", color: "#1e293b", marginBottom: "12px" }}>Recipe Steps</h3>
+              <h3 className="fr-dialog-steps-title" style={{ fontSize: "14px", fontWeight: "600", color: "#1e293b", marginBottom: "12px" }}>Recipe Steps</h3>
               
-              <div style={{ overflowX: "auto" }}>
+              <div className="fr-dialog-steps" role="region" aria-label="Recipe steps" tabIndex={0}>
                 <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left" }}>
                   <thead>
                     <tr style={{ borderBottom: "2px solid #cbd5e1", background: "#f8fafc" }}>
@@ -328,7 +340,7 @@ export default function FinishingRecipeListPage() {
             </div>
             
             {/* Modal Footer */}
-            <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px", borderTop: "1px solid #cbd5e1", paddingTop: "16px" }}>
+            <div className="fr-dialog-footer no-print" style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px", borderTop: "1px solid #cbd5e1", paddingTop: "16px" }}>
               <button
                 onClick={() => {
                   setSelectedRecipe(null);
