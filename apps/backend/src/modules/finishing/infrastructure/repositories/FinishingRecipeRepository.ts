@@ -90,7 +90,7 @@ export class FinishingRecipeRepository {
           id,
           recipe.itemCode,
           recipe.finishCode,
-          recipe.itemDescription || null,
+          recipe.itemDescription || "",
           recipe.createdOn,
           recipe.buyerCode || null,
           recipe.glossLevel || null,
@@ -131,4 +131,55 @@ export class FinishingRecipeRepository {
       conn.release();
     }
   }
+  async update(id: string, recipe: {
+    itemCode: string; finishCode: string; itemDescription?: string;
+    createdOn: string; buyerCode?: string; glossLevel?: string;
+    woodType?: string; swatchImage?: string | null;
+  }, steps: {
+    stepNo: number; processMaterial?: string; toolMachine?: string;
+    gritQuantity?: string; dryingTime?: string; notes?: string; noOfCoats?: string;
+  }[]): Promise<FinishingRecipeRecord | null> {
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [existing] = await conn.query<any[]>(
+        "SELECT id FROM finishing_recipes WHERE id = ? FOR UPDATE", [id]
+      );
+      if (!existing.length) {
+        await conn.rollback();
+        return null;
+      }
+      // Editing never changes the original author or creates a new recipe.
+      const fields = [recipe.itemCode, recipe.finishCode, recipe.itemDescription || "",
+        recipe.createdOn, recipe.buyerCode || null, recipe.glossLevel || null, recipe.woodType || null];
+      let imageSql = '';
+      if (recipe.swatchImage !== undefined) {
+        imageSql = ', swatch_image = ?';
+        fields.push(recipe.swatchImage || null);
+      }
+      await conn.query(
+        `UPDATE finishing_recipes SET item_code = ?, finish_code = ?, item_description = ?,
+         created_on = ?, buyer_code = ?, gloss_level = ?, wood_type = ?${imageSql},
+         updated_at = UTC_TIMESTAMP() WHERE id = ?`, [...fields, id]
+      );
+      await conn.query("DELETE FROM finishing_recipe_steps WHERE recipe_id = ?", [id]);
+      for (const step of steps) {
+        await conn.query(
+          `INSERT INTO finishing_recipe_steps
+           (id, recipe_id, step_no, process_material, tool_machine, grit_quantity, drying_time, notes, no_of_coats)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [uuid(), id, step.stepNo, step.processMaterial || null, step.toolMachine || null,
+           step.gritQuantity || null, step.dryingTime || null, step.notes || null, step.noOfCoats || null]
+        );
+      }
+      await conn.commit();
+      return await this.findById(id);
+    } catch (err) {
+      await conn.rollback();
+      throw err;
+    } finally {
+      conn.release();
+    }
+  }
+
 }

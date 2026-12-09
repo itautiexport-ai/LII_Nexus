@@ -1,3 +1,4 @@
+import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { finishingRecipeApi, FinishingRecipeRecord } from "../api/finishingRecipeApi";
@@ -113,7 +114,7 @@ export default function FinishingRecipeListPage() {
                       <td style={{ padding: "8px 12px" }}>
                         {r.swatch_image ? (
                           <img
-                            src={r.swatch_image}
+                            src={getAssetUrl(r.swatch_image)}
                             alt={r.finish_code}
                             style={{ width: "38px", height: "38px", objectFit: "cover", borderRadius: "4px", border: "1px solid #cbd5e1" }}
                           />
@@ -191,7 +192,7 @@ export default function FinishingRecipeListPage() {
                 <button
                   onClick={() => {
                     setSelectedRecipe(null);
-                    navigate("/admin/finishing-recipe?capture=" + encodeURIComponent(selectedRecipe.finish_code));
+                    navigate("/admin/finishing-recipe?id=" + encodeURIComponent(selectedRecipe.id));
                   }}
                   style={{
                     background: "#f59e0b",
@@ -277,7 +278,7 @@ export default function FinishingRecipeListPage() {
                   <div style={{ gridColumn: "span 2" }}>
                     <div style={{ fontSize: "11px", fontWeight: "600", color: "#64748b", textTransform: "uppercase", marginBottom: "4px" }}>Finish Swatch Image</div>
                     <img 
-                      src={selectedRecipe.swatch_image} 
+                      src={getAssetUrl(selectedRecipe.swatch_image)}
                       alt="Finish Swatch" 
                       style={{ maxWidth: "200px", maxHeight: "200px", objectFit: "contain", borderRadius: "8px", border: "1px solid #cbd5e1" }} 
                     />
@@ -331,7 +332,7 @@ export default function FinishingRecipeListPage() {
               <button
                 onClick={() => {
                   setSelectedRecipe(null);
-                  navigate("/admin/finishing-recipe?capture=" + encodeURIComponent(selectedRecipe.finish_code));
+                  navigate("/admin/finishing-recipe?id=" + encodeURIComponent(selectedRecipe.id));
                 }}
                 style={{
                   background: "#f59e0b",

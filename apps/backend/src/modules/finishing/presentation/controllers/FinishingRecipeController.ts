@@ -52,4 +52,20 @@ export class FinishingRecipeController {
       res.status(500).json({ success: false, error: err.message });
     }
   }
+  static async update(req: AuthenticatedRequest, res: Response) {
+    try {
+      const { itemCode, finishCode, itemDescription, createdOn, buyerCode, glossLevel, woodType, swatchImage, steps } = req.body;
+      if (!itemCode || !finishCode || !createdOn || !Array.isArray(steps)) {
+        return res.status(400).json({ success: false, error: "Item code, finish code, date and recipe steps are required." });
+      }
+      const record = await repo.update(req.params.id, {
+        itemCode, finishCode, itemDescription, createdOn, buyerCode, glossLevel, woodType, swatchImage
+      }, steps);
+      if (!record) return res.status(404).json({ success: false, error: "Recipe not found" });
+      return res.json({ success: true, data: record });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+  }
+
 }

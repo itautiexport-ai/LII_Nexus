@@ -27,16 +27,7 @@ export interface FinishingRecipeRecord {
   steps?: RecipeStep[];
 }
 
-export const finishingRecipeApi = {
-  getAll: async (): Promise<FinishingRecipeRecord[]> => {
-    const res = await api.get("/finishing-recipes");
-    return res.data.data;
-  },
-  getById: async (id: string): Promise<FinishingRecipeRecord> => {
-    const res = await api.get(`/finishing-recipes/${id}`);
-    return res.data.data;
-  },
-  create: async (data: {
+export type FinishingRecipePayload = {
     itemCode: string;
     finishCode: string;
     itemDescription?: string;
@@ -44,7 +35,7 @@ export const finishingRecipeApi = {
     buyerCode?: string;
     glossLevel?: string;
     woodType?: string;
-    swatchImage?: string;
+    swatchImage?: string | null;
     steps: {
       stepNo: number;
       processMaterial?: string;
@@ -54,8 +45,30 @@ export const finishingRecipeApi = {
       notes?: string;
       noOfCoats?: string;
     }[];
-  }): Promise<FinishingRecipeRecord> => {
+  };
+
+export const finishingRecipeApi = {
+  getAll: async (): Promise<FinishingRecipeRecord[]> => {
+    const res = await api.get("/finishing-recipes");
+    return res.data.data;
+  },
+  getById: async (id: string): Promise<FinishingRecipeRecord> => {
+    const res = await api.get(`/finishing-recipes/${id}`);
+    return res.data.data;
+  },
+  create: async (data: FinishingRecipePayload): Promise<FinishingRecipeRecord> => {
     const res = await api.post("/finishing-recipes", data);
     return res.data.data;
+  },
+  update: async (id: string, data: FinishingRecipePayload): Promise<FinishingRecipeRecord> => {
+    const res = await api.put(`/finishing-recipes/${id}`, data);
+    return res.data.data;
+  },
+  uploadSwatch: async (file: File): Promise<string> => {
+    const body = new FormData();
+    body.append("file", file);
+    const res = await api.post("/finishing-recipes/upload-swatch", body);
+    if (!res.data?.data?.fileUrl) throw new Error("Image upload did not return a file URL.");
+    return res.data.data.fileUrl;
   }
 };

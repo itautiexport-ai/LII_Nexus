@@ -3,7 +3,8 @@ import "../../fms/pages/Fms.css";
 import { masterDataApi } from "../../admin/masterdata/api/masterDataApi";
 import { finishingRecipeApi } from "../api/finishingRecipeApi";
 import { useNavigate, useLocation } from "react-router-dom";
-import { axiosInstance } from "../../../services/api/axiosInstance";
+import { compressImage } from "../../../shared/utils/imageCompressor";
+import { getAssetUrl } from "../../../shared/utils/urlHelper";
 
 interface RecipeStep {
   id: string;
@@ -31,6 +32,25 @@ export function FinishingRecipePage() {
 
   const [swatchImage, setSwatchImage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [loadingRecipe, setLoadingRecipe] = useState(false);
+  const [recipeLoadFailed, setRecipeLoadFailed] = useState(false);
+  const recipeLoad = useRef(0);
+
+  const uploadSwatch = async (file: File) => {
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      throw new Error("Please choose a JPG, PNG, WEBP or GIF image.");
+    }
+    let prepared = file;
+    // Keep multipart requests below the existing proxy default without changing Nginx.
+    for (const [dimension, quality] of [[1600, 0.85], [1280, 0.75], [960, 0.65]]) {
+      prepared = await compressImage(prepared, dimension, quality);
+      if (prepared.size <= 800 * 1024) break;
+    }
+    if (prepared.size > 800 * 1024) throw new Error("Image is too large. Please select a smaller photo.");
+    return finishingRecipeApi.uploadSwatch(prepared);
+  };
   const [cameraActive, setCameraActive] = useState(false);
   const [videoStream, setVideoStream] = useState<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -61,25 +81,15 @@ export function FinishingRecipePage() {
     if (!file) return;
 
     setUploading(true);
-    const formDataObj = new FormData();
-    formDataObj.append("file", file);
-
+    setUploadError(null);
     try {
-      const res = await axiosInstance.post<{ success: boolean; data: { fileUrl: string } }>(
-        "/standalone-checklists/upload-attachment",
-        formDataObj,
-        {
-          headers: {
-            "Content-Type": "multipart/form-data",
-          },
-        }
-      );
-      setSwatchImage(res.data.data.fileUrl);
+      setSwatchImage(await uploadSwatch(file));
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.message || "Failed to upload image.");
+      setUploadError(err.response?.data?.error || err.message || "Failed to upload image.");
     } finally {
       setUploading(false);
+      e.target.value = "";
     }
   };
 
@@ -131,19 +141,12 @@ export function FinishingRecipePage() {
         setUploading(true);
         try {
           const file = new File([blob], `swatch-${Date.now()}.jpg`, { type: "image/jpeg" });
-          const formDataObj = new FormData();
-          formDataObj.append("file", file);
-
-          const res = await axiosInstance.post<{ success: boolean; data: { fileUrl: string } }>(
-            "/standalone-checklists/upload-attachment",
-            formDataObj,
-            { headers: { "Content-Type": "multipart/form-data" } }
-          );
-          setSwatchImage(res.data.data.fileUrl);
+          setUploadError(null);
+          setSwatchImage(await uploadSwatch(file));
           stopCamera();
         } catch (err: any) {
           console.error(err);
-          alert(err.response?.data?.message || "Failed to upload captured photo.");
+          setUploadError(err.response?.data?.error || err.message || "Failed to upload captured photo.");
         } finally {
           setUploading(false);
         }
@@ -171,105 +174,62 @@ export function FinishingRecipePage() {
       .catch(console.error);
   }, []);
 
-  // Auto-fill from ?capture= query param (when coming from Edit button on list page)
+  const loadRecipe = async (id: string) => {
+    const request = ++recipeLoad.current;
+    setEditingId(id);
+    setLoadingRecipe(true);
+    setRecipeLoadFailed(true);
+    setSubmitError(null);
+    try {
+      const recipe = await finishingRecipeApi.getById(id);
+      if (request !== recipeLoad.current) return;
+      setFormData({
+        itemCode: recipe.item_code || "", finishCode: recipe.finish_code || "",
+        itemDescription: recipe.item_description || "", createdOn: recipe.created_on.slice(0, 10),
+        buyerCode: recipe.buyer_code || "", glossLevel: recipe.gloss_level || "", woodType: recipe.wood_type || ""
+      });
+      setSwatchImage(recipe.swatch_image || null);
+      setUploadError(null);
+      setRecipeLoadFailed(false);
+      setSteps((recipe.steps || []).map((step, index) => ({
+        id: step.id || generateId(), stepNo: step.step_no || index + 1,
+        processMaterial: step.process_material || "", toolMachine: step.tool_machine || "",
+        gritQuantity: step.grit_quantity || "", dryingTime: step.drying_time || "",
+        notes: step.notes || "", noOfCoats: step.no_of_coats || ""
+      })));
+    } catch (error: any) {
+      if (request === recipeLoad.current) setSubmitError(error.response?.data?.error || "Failed to load recipe. Please retry before saving.");
+    } finally {
+      if (request === recipeLoad.current) setLoadingRecipe(false);
+    }
+  };
+
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const captureCode = params.get("capture");
-    if (!captureCode || savedRecipes.length === 0) return;
-
-    const matching = savedRecipes.find((r: any) => r.finish_code === captureCode);
-    if (!matching) return;
-
-    finishingRecipeApi.getById(matching.id).then(fullRecipe => {
-      setFormData({
-        itemCode: fullRecipe.item_code || "",
-        finishCode: fullRecipe.finish_code || "",
-        itemDescription: fullRecipe.item_description || "",
-        createdOn: new Date().toISOString().split("T")[0],
-        buyerCode: fullRecipe.buyer_code || "",
-        glossLevel: fullRecipe.gloss_level || "",
-        woodType: fullRecipe.wood_type || "",
-      });
-      setSwatchImage(fullRecipe.swatch_image || null);
-      if (fullRecipe.steps && fullRecipe.steps.length > 0) {
-        setSteps(fullRecipe.steps.map((s: any, index: number) => ({
-          id: s.id || generateId(),
-          stepNo: s.step_no || (index + 1),
-          processMaterial: s.process_material || "",
-          toolMachine: s.tool_machine || "",
-          gritQuantity: s.grit_quantity || "",
-          dryingTime: s.drying_time || "",
-          notes: s.notes || "",
-          noOfCoats: s.no_of_coats || "",
-        })));
-      }
-    }).catch(console.error);
-  }, [savedRecipes, location.search]);
+    const id = params.get("id");
+    if (id) { void loadRecipe(id); return; }
+    // Compatibility with older links. Never guess between duplicate finish codes.
+    const capture = params.get("capture");
+    if (!capture || !savedRecipes.length) return;
+    const matches = savedRecipes.filter(recipe => recipe.finish_code === capture);
+    if (matches.length === 1) void loadRecipe(matches[0].id);
+    else { setRecipeLoadFailed(true); setSubmitError("Please open the exact recipe from the recipe list."); }
+  }, [location.search, savedRecipes]);
 
   const handleCaptureCodeChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const selectedCode = e.target.value;
-
-    if (!selectedCode) {
-      // Reset form to blank when user deselects
-      setFormData({
-        itemCode: "",
-        finishCode: "",
-        itemDescription: "",
-        createdOn: new Date().toISOString().split("T")[0],
-        buyerCode: "",
-        glossLevel: "",
-        woodType: "",
-      });
-      setSwatchImage(null);
-      setSteps([{
-        id: generateId(),
-        stepNo: 1,
-        processMaterial: "",
-        toolMachine: "",
-        gritQuantity: "",
-        dryingTime: "",
-        notes: "",
-        noOfCoats: "",
-      }]);
-      return;
-    }
-
-    const matching = savedRecipes.find(r => r.finish_code === selectedCode);
-    if (!matching) {
-      alert("No saved recipe found for this finish code.");
-      return;
-    }
-
-    try {
-      const fullRecipe = await finishingRecipeApi.getById(matching.id);
-      setFormData({
-        itemCode: fullRecipe.item_code || "",
-        finishCode: fullRecipe.finish_code || "",
-        itemDescription: fullRecipe.item_description || "",
-        createdOn: new Date().toISOString().split("T")[0],
-        buyerCode: fullRecipe.buyer_code || "",
-        glossLevel: fullRecipe.gloss_level || "",
-        woodType: fullRecipe.wood_type || "",
-      });
-
-      setSwatchImage(fullRecipe.swatch_image || null);
-
-      if (fullRecipe.steps && fullRecipe.steps.length > 0) {
-        setSteps(fullRecipe.steps.map((s, index) => ({
-          id: s.id || generateId(),
-          stepNo: s.step_no || (index + 1),
-          processMaterial: s.process_material || "",
-          toolMachine: s.tool_machine || "",
-          gritQuantity: s.grit_quantity || "",
-          dryingTime: s.drying_time || "",
-          notes: s.notes || "",
-          noOfCoats: s.no_of_coats || "",
-        })));
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to load details for the selected recipe.");
-    }
+    const id = e.target.value;
+    if (id) { await loadRecipe(id); return; }
+    recipeLoad.current++;
+    setEditingId(null);
+    setLoadingRecipe(false);
+    setRecipeLoadFailed(false);
+    setSubmitError(null);
+    setUploadError(null);
+    setFormData({ itemCode: "", finishCode: "", itemDescription: "",
+      createdOn: new Date().toISOString().split("T")[0], buyerCode: "", glossLevel: "", woodType: "" });
+    setSwatchImage(null);
+    setSteps([{ id: generateId(), stepNo: 1, processMaterial: "", toolMachine: "",
+      gritQuantity: "", dryingTime: "", notes: "", noOfCoats: "" }]);
   };
 
   const generateId = () => {
@@ -330,6 +290,8 @@ export function FinishingRecipePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploading || loadingRecipe || recipeLoadFailed) return;
+    if (uploadError) { setSubmitError("Please retry or clear the failed image upload before saving."); return; }
     if (!formData.itemCode || !formData.finishCode) {
       setSubmitError("Item Code and Finish Code are required.");
       return;
@@ -338,7 +300,7 @@ export function FinishingRecipePage() {
     setSubmitError(null);
 
     try {
-      await finishingRecipeApi.create({
+      const payload = {
         itemCode: formData.itemCode,
         finishCode: formData.finishCode,
         itemDescription: formData.itemDescription,
@@ -346,7 +308,7 @@ export function FinishingRecipePage() {
         buyerCode: formData.buyerCode,
         glossLevel: formData.glossLevel,
         woodType: formData.woodType,
-        swatchImage: swatchImage || undefined,
+        swatchImage,
         steps: steps.map(s => ({
           stepNo: s.stepNo,
           processMaterial: s.processMaterial,
@@ -356,9 +318,11 @@ export function FinishingRecipePage() {
           notes: s.notes,
           noOfCoats: s.noOfCoats,
         }))
-      });
+      };
+      if (editingId) await finishingRecipeApi.update(editingId, payload);
+      else await finishingRecipeApi.create(payload);
 
-      alert("Finishing Recipe submitted successfully!");
+      alert(editingId ? "Finishing Recipe updated successfully!" : "Finishing Recipe submitted successfully!");
       navigate("/admin/finishing-recipe-list");
     } catch (err: any) {
       console.error(err);
@@ -376,6 +340,7 @@ export function FinishingRecipePage() {
         </div>
 
         <div className="fms-card-content">
+          {uploadError && <div role="alert" style={{ color: "#b91c1c", padding: 12 }}>{uploadError} <button type="button" onClick={() => setUploadError(null)}>Dismiss</button></div>}
           {submitError && (
             <div style={{ padding: "12px 16px", background: "#fef2f2", color: "#991b1b", borderRadius: "6px", marginBottom: "16px", fontSize: "14px", border: "1px solid #fee2e2" }}>
               ❌ {submitError}
@@ -387,17 +352,19 @@ export function FinishingRecipePage() {
               <div className="fms-form-group" style={{ gridColumn: isMobile ? "span 1" : "span 2" }}>
                 <label className="fms-label" style={{ color: "#2563eb", fontWeight: "bold" }}>Capture Code (Auto-Fill Recipe) <small style={{ fontWeight: "normal" }}>/ कैप्चर कोड (रेसिपी स्वतः भरें)</small></label>
                 <select
+                  value={editingId || ""}
+                  disabled={loadingRecipe || submitting}
                   onChange={handleCaptureCodeChange}
                   className="fms-input"
                   style={{ padding: "8px", border: "2px solid #2563eb", borderRadius: "4px" }}
                 >
                   <option value="">— Select Finish Code to Auto-Fill / फिनिश कोड चुनें —</option>
                   {savedRecipes.map(r => (
-                    <option key={r.id} value={r.finish_code}>{r.finish_code} — {r.item_code || "No Item Code"}</option>
+                    <option key={r.id} value={r.id}>{r.finish_code} — {r.item_code || "No Item Code"}</option>
                   ))}
                 </select>
                 <span style={{ fontSize: "12px", color: "#64748b", marginTop: "4px", display: "block" }}>
-                  Only saved recipes shown. Selecting one auto-fills all fields &amp; steps. / केवल सहेजी गई रेसिपी दिखती हैं। चुनने पर सारी जानकारी स्वतः भर जाएगी।
+                  Selecting a saved recipe edits that same recipe and keeps its original Filled By user.
                 </span>
               </div>
 
@@ -595,7 +562,7 @@ export function FinishingRecipePage() {
                   >
                     <div style={{ display: "flex", alignItems: "center", gap: "10px", overflow: "hidden" }}>
                       <img
-                        src={swatchImage}
+                        src={getAssetUrl(swatchImage)}
                         alt="Swatch Preview"
                         style={{
                           width: "32px",
@@ -611,7 +578,7 @@ export function FinishingRecipePage() {
                           Swatch Attached
                         </div>
                         <a
-                          href={swatchImage}
+                          href={getAssetUrl(swatchImage)}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ fontSize: "11px", color: "#2563eb", textDecoration: "underline" }}
@@ -974,7 +941,7 @@ export function FinishingRecipePage() {
               <div style={{ display: "flex", gap: "10px", width: isMobile ? "100%" : "auto", marginTop: isMobile ? "10px" : "30px" }}>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || uploading || loadingRecipe || recipeLoadFailed}
                   className="fms-btn-primary"
                   style={{
                     flex: isMobile ? 1 : "initial",
@@ -988,7 +955,7 @@ export function FinishingRecipePage() {
                     cursor: submitting ? "not-allowed" : "pointer"
                   }}
                 >
-                  {submitting ? "Submitting..." : "Submit Recipe"}
+                  {submitting ? "Saving..." : loadingRecipe ? "Loading..." : editingId ? "Update Recipe" : "Submit Recipe"}
                 </button>
                 <button
                   type="button"
