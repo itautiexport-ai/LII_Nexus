@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { fmsApi, FmsStep } from "../api/fmsApi";
 import { employeesApi, EmployeeRecord } from "../../admin/organization/employees/api/employeesApi";
@@ -8,6 +8,10 @@ import { axiosInstance } from "../../../services/api/axiosInstance";
 import { useTableFreeze } from "../../../shared/hooks/useTableFreeze";
 import { formatIndianShortDateTime, parseUtcDateTime } from "../../../shared/utils/dateUtils";
 import "./Fms.css";
+
+const isTaskOwnerMerchant = (employee: EmployeeRecord) =>
+  employee.status === "active" && !!employee.userId &&
+  /\bmerchant\b/i.test(employee.designationTitle || "");
 
 export function FmsGridViewPage() {
   const { fmsId } = useParams();
@@ -19,6 +23,31 @@ export function FmsGridViewPage() {
   const [fmsName, setFmsName] = useState<string>("");
   const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
   const [selectedInstances, setSelectedInstances] = useState<string[]>([]);
+  const gridTableRef = useRef<HTMLTableElement>(null);
+
+  const isOwnerAssignable = (instance: any) => instance.status === "In Progress" &&
+    (instance.steps || []).some((instanceStep: any) => {
+      const definition = steps.find(step => step.id === instanceStep.fmsStepId);
+      return definition && (!definition.doerEmployeeIds || definition.doerEmployeeIds.length === 0) &&
+        ["Pending", "In Progress", "Under Process"].includes(instanceStep.status);
+    });
+
+  const visibleAssignableIds = () => {
+    const visibleRows = gridTableRef.current?.querySelectorAll<HTMLTableRowElement>("tbody > tr[data-fms-instance-id]");
+    const visible = visibleRows ? new Set(Array.from(visibleRows)
+      .filter(row => !row.hidden && window.getComputedStyle(row).display !== "none")
+      .map(row => row.dataset.fmsInstanceId)) : null;
+    return instances.filter(instance => isOwnerAssignable(instance) && (!visible || visible.has(instance.id)))
+      .map(instance => instance.id as string);
+  };
+
+  const selectEligibleOrders = (checked = true) => {
+    const ids = visibleAssignableIds();
+    if (checked && new Set([...selectedInstances.filter(id => instances.some(instance => instance.id === id && isOwnerAssignable(instance))), ...ids]).size > 100) { alert("Select up to 100 eligible orders per batch. Narrow the table filters first."); return; }
+    setSelectedInstances(previous => checked
+      ? [...new Set([...previous.filter(id => instances.some(instance => instance.id === id && isOwnerAssignable(instance))), ...ids])]
+      : previous.filter(id => !ids.includes(id)));
+  };
 
   const [showOwnerDialog, setShowOwnerDialog] = useState(false);
   const [ownerSearch, setOwnerSearch] = useState("");
@@ -32,19 +61,19 @@ export function FmsGridViewPage() {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       employeesApi.listForDropdown(ownerSearch).then(records => {
-        if (!cancelled) setOwnerCandidates(records.filter(employee => employee.status === "active" && employee.userId));
-      }).catch(() => { if (!cancelled) setOwnerError("Could not load employees. Please retry."); });
+        if (!cancelled) setOwnerCandidates(records.filter(isTaskOwnerMerchant));
+      }).catch(() => { if (!cancelled) setOwnerError("Could not load merchants. Please retry."); });
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [showOwnerDialog, ownerSearch]);
 
   const openOwnerDialog = () => {
     const selected = instances.filter(instance => selectedInstances.includes(instance.id));
-    if (selected.length > 100 || selected.some(instance => instance.status !== "In Progress")) {
-      alert("Select up to 100 ongoing FMS instances to assign a task owner."); return;
+    if (!selected.length || selected.length > 100 || selected.some(instance => !isOwnerAssignable(instance))) {
+      alert("Select up to 100 ongoing orders with remaining merchant tasks. Use Select eligible orders to exclude completed orders."); return;
     }
     setOwnerSearch(""); setOwnerEmployeeId(""); setOwnerError(null);
-    setOwnerCandidates(employees.filter(employee => employee.status === "active" && employee.userId));
+    setOwnerCandidates(employees.filter(isTaskOwnerMerchant));
     setShowOwnerDialog(true);
   };
 
@@ -220,6 +249,15 @@ export function FmsGridViewPage() {
             <p style={{ margin: "6px 0 0", color: "#94a3b8", fontSize: "0.9rem" }}>Track and manage all instances for this process</p>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
+            {isSystemAdmin && (
+              <>
+                <button type="button" onClick={() => selectEligibleOrders()} className="fms-btn-primary"
+                  title="Select ongoing orders with remaining merchant tasks in the current filtered page">
+                  Select eligible orders
+                </button>
+                {selectedInstances.length > 0 && <button type="button" onClick={() => setSelectedInstances([])}>Clear selection</button>}
+              </>
+            )}
             {isSystemAdmin && selectedInstances.length > 0 && (
               <button type="button" onClick={openOwnerDialog} className="fms-btn-primary">
                 Assign Task Owner ({selectedInstances.length})
@@ -272,7 +310,7 @@ export function FmsGridViewPage() {
               <p style={{ fontSize: "0.9rem" }}>Please add steps to the FMS Manager first.</p>
             </div>
           ) : (
-            <table style={{ width: "max-content", minWidth: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed" }}>
+            <table ref={gridTableRef} style={{ width: "max-content", minWidth: "100%", borderCollapse: "separate", borderSpacing: 0, tableLayout: "fixed" }}>
               <thead>
                 {/* Row 1: Step Group Super-Headers & Category Indicators */}
                 <tr>
@@ -337,8 +375,10 @@ export function FmsGridViewPage() {
                     <th style={getStickyHeaderStyle(0, { topOffset: "38px", customStyle: { ...headerStyle, textAlign: "center" } })}>
                       <input
                         type="checkbox"
-                        checked={instances.length > 0 && selectedInstances.length === instances.length}
-                        onChange={(e) => setSelectedInstances(e.target.checked ? instances.map(i => i.id) : [])}
+                        aria-label="Select all eligible orders on this page"
+                        title="Select ongoing orders with remaining merchant tasks; completed orders stay unselected"
+                        checked={instances.some(isOwnerAssignable) && instances.filter(isOwnerAssignable).every(instance => selectedInstances.includes(instance.id))}
+                        onChange={(e) => selectEligibleOrders(e.target.checked)}
                         style={{ cursor: "pointer" }}
                       />
                     </th>
@@ -459,15 +499,16 @@ export function FmsGridViewPage() {
                     }
 
                     return (
-                      <tr key={instance.id} style={{ transition: "background-color 0.2s ease" }} className="grid-row-hover">
+                      <tr key={instance.id} data-fms-instance-id={instance.id} style={{ transition: "background-color 0.2s ease" }} className="grid-row-hover">
                         {isSystemAdmin && (
                           <td style={getStickyCellStyle(0, { customStyle: { ...cellStyle, textAlign: "center", width: "44px" } })}>
                             <input
                               type="checkbox"
+                              aria-label={`Select order ${instance.referenceTitle}${instance.formData?.aliasName ? " — " + instance.formData.aliasName : ""}`}
                               checked={selectedInstances.includes(instance.id)}
                               onChange={(e) => {
-                                if (e.target.checked) setSelectedInstances([...selectedInstances, instance.id]);
-                                else setSelectedInstances(selectedInstances.filter(id => id !== instance.id));
+                                if (e.target.checked) setSelectedInstances(previous => previous.includes(instance.id) ? previous : [...previous, instance.id]);
+                                else setSelectedInstances(previous => previous.filter(id => id !== instance.id));
                               }}
                               style={{ cursor: "pointer" }}
                             />
@@ -788,11 +829,11 @@ export function FmsGridViewPage() {
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <form role="dialog" aria-modal="true" aria-labelledby="fms-owner-title" onSubmit={assignOwner}
             style={{ background: "white", borderRadius: 12, padding: 24, width: "min(520px, 100%)", maxHeight: "90dvh", overflowY: "auto", color: "#0f172a" }}>
-            <h2 id="fms-owner-title">Assign Task Owner</h2>
+            <h2 id="fms-owner-title">Assign Task Owner — {selectedInstances.length} order(s)</h2>
             <p>Remaining merchant tasks will go to the new owner. Other users’ assigned steps, Created By and completed history stay unchanged.</p>
             <ul style={{ maxHeight: 150, overflowY: "auto", paddingLeft: 20 }}>
               {instances.filter(instance => selectedInstances.includes(instance.id)).map(instance => (
-                <li key={instance.id}>{instance.referenceTitle} — {instance.taskOwnerName || instance.creatorName || "Unassigned"}</li>
+                <li key={instance.id}>{instance.referenceTitle}{instance.formData?.aliasName ? " / " + instance.formData.aliasName : ""} — {instance.taskOwnerName || instance.creatorName || "Unassigned"}</li>
               ))}
             </ul>
             <label style={{ display: "block", marginTop: 12 }}>Search employee
@@ -803,7 +844,7 @@ export function FmsGridViewPage() {
             <select id="fms-task-owner" data-no-enhance="true" value={ownerEmployeeId}
               onChange={event => setOwnerEmployeeId(event.target.value)} required disabled={savingOwner}
               style={{ display: "block", width: "100%", padding: 8 }}>
-              <option value="">Select an active linked employee</option>
+              <option value="">Select an active linked merchant</option>
               {ownerCandidates.map(employee => <option key={employee.id} value={employee.id}>{employee.fullName} ({employee.employeeCode})</option>)}
             </select>
             {ownerError && <p role="alert" style={{ color: "#b91c1c" }}>{ownerError}</p>}

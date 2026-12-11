@@ -78,9 +78,23 @@ const stepsFor=async id=>(await pool.query('SELECT * FROM fms_instance_steps WHE
  for(const id of [chainManager,targetManager])await pool.query("INSERT INTO fms_steps(id,fms_id,step_name,doer_employee_ids,timeline_hours,timeline_unit,is_sequential,sequence_order,depends_on_step_ids) VALUES(?,?,?,'[]',0,'hours',1,0,'[]')",[randomUUID(),id,'Owner chain step']);
  const chainDb={getConnection:()=>pool.getConnection(),query:(sql,args)=>sql.includes("SELECT id FROM fms_managers WHERE name = 'FINISHED PRODUCTS TO DELIVERY'")?Promise.resolve([[{id:targetManager}]]):pool.query(sql,args)};
  const chainExec=new FmsExecutionService(chainDb);chainExec.notificationService={notify:async()=>{}};
- const chain=await chainExec.startFmsInstance(chainManager,{referenceTitle:'Owner chain fixture',creatorId:old,taskOwnerId:rohit.eid});
- const [first]=await stepsFor(chain.id);await chainExec.completeStep(rohit.eid,first.id,{inputData:{status:'Completed'}});
- const [children]=await pool.query('SELECT creator_id,task_owner_id FROM fms_instances WHERE fms_manager_id=?',[targetManager]);assert.equal(children.length,1);assert.equal(children[0].creator_id,old);assert.equal(children[0].task_owner_id,rohit.eid);
+ const chain=await chainExec.startFmsInstance(chainManager,{referenceTitle:'Owner chain fixture 1',creatorId:old});
+ const chain2=await chainExec.startFmsInstance(chainManager,{referenceTitle:'Owner chain fixture 2',creatorId:old});
+ const chainedBulk=await call(admins[0],{instanceIds:[chain.id,chain2.id],taskOwnerEmployeeId:rohit.eid,expectedOwners:{[chain.id]:old,[chain2.id]:old}});
+ assert.equal(chainedBulk.status,200);assert.equal(chainedBulk.body.data.length,2);
+ for(const parent of [chain,chain2]){const [first]=await stepsFor(parent.id);await chainExec.completeStep(rohit.eid,first.id,{inputData:{status:'Completed'}});}
+ const [children]=await pool.query('SELECT creator_id,task_owner_id FROM fms_instances WHERE fms_manager_id=?',[targetManager]);assert.equal(children.length,2);assert.ok(children.every(child=>child.creator_id===old&&child.task_owner_id===rohit.eid));
+ console.log('PASS: bulk ownership for two orders carries into both automatically started successor FMS instances.');
+ // One atomic batch can span independent FMS processes.
+ const [childIds]=await pool.query('SELECT id FROM fms_instances WHERE fms_manager_id=?',[targetManager]);
+ const childId=childIds[0].id;
+ const batchBefore=[await stepsFor(untouched),await stepsFor(childId)];
+ const batch=await call(admins[0],{instanceIds:[untouched,childId],taskOwnerEmployeeId:fixed.eid,expectedOwners:{[untouched]:old,[childId]:rohit.eid}});
+ assert.equal(batch.status,200,JSON.stringify(batch.body));assert.equal(batch.body.data.length,2);
+ const [batchInstances]=await pool.query('SELECT id,creator_id,task_owner_id FROM fms_instances WHERE id IN (?)',[[untouched,childId]]);
+ assert.ok(batchInstances.every(instance=>instance.creator_id===old&&instance.task_owner_id===fixed.eid));
+ assert.deepEqual([await stepsFor(untouched),await stepsFor(childId)],batchBefore,'Bulk assignment must preserve all step states and completions');
+ console.log('PASS: one bulk request updates two FMS processes atomically while preserving creators and step history.');
  console.log('PASS: admin-only owner transfer, original deleted creator/history preserved, active linked-user validation, stale/batch rollback guards, no duplicate audit on retry, unchanged unselected FMS and explicit doers, new owner task visibility/authorization, Office EM and dashboard history isolation, next-step notifications, chained ownership.');
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{
  if(server)await new Promise(resolve=>server.close(resolve));
