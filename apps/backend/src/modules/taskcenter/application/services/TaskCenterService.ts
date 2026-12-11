@@ -132,7 +132,7 @@ export class TaskCenterService {
       // 3. FMS Stats
       // Pending: only active 'In Progress' steps due for action, excluding future unstarted 'Pending' steps
       const fmsPendingQuery = `
-        SELECT fis.id, fs.doer_employee_ids, fi.creator_id
+        SELECT fis.id, fs.doer_employee_ids, fi.creator_id, fi.task_owner_id
         FROM fms_instance_steps fis
         JOIN fms_instances fi ON fis.instance_id = fi.id
         JOIN fms_steps fs ON fis.fms_step_id = fs.id
@@ -151,7 +151,7 @@ export class TaskCenterService {
         }
         if (!Array.isArray(doers)) doers = [];
         const isDoer = myIds.some((id) => doers.includes(id));
-        const isCreator = myIds.includes(row.creator_id);
+        const isCreator = myIds.includes(row.task_owner_id || row.creator_id);
         if ((doers.length === 0 && isCreator) || isDoer) {
           fmsPending++;
         }

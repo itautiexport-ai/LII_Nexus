@@ -1,3 +1,5 @@
+import { creatorTaskOwner, validateTaskOwnerEmployee } from "./FmsTaskOwnerService";
+import { dependencyIds, validateDependencies, withFmsDependencyLock } from "./FmsDependencyValidation";
 import { v4 as uuidv4 } from "uuid";
 import { NotificationService } from "../../../notifications/application/services/NotificationService";
 import { MySqlNotificationRepository } from "../../../notifications/infrastructure/repositories/MySqlNotificationRepository";
@@ -6,6 +8,7 @@ export interface StartFmsInstanceDto {
   referenceTitle: string;
   formData?: any;
   creatorId?: string;
+  taskOwnerId?: string;
 }
 
 export interface CompleteFmsStepDto {
@@ -45,25 +48,23 @@ export class FmsExecutionService {
   async startFmsInstance(fmsManagerId: string, dto: StartFmsInstanceDto) {
     const instanceId = uuidv4();
 
-    // Create instance
-    await this.dbPool.query(
-      "INSERT INTO fms_instances (id, fms_manager_id, reference_title, status, form_data, creator_id, created_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())",
-      [instanceId, fmsManagerId, dto.referenceTitle, 'In Progress', dto.formData ? JSON.stringify(dto.formData) : null, dto.creatorId || null]
-    );
-
-    // Get steps for this manager
-    const [steps] = await this.dbPool.query(
-      "SELECT id FROM fms_steps WHERE fms_id = ? ORDER BY sequence_order ASC",
-      [fmsManagerId]
-    );
-
-    // Insert instance steps
-    for (const step of steps) {
-      await this.dbPool.query(
-        "INSERT INTO fms_instance_steps (id, instance_id, fms_step_id, status, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())",
-        [uuidv4(), instanceId, step.id, 'Pending']
+    await withFmsDependencyLock(this.dbPool, async db => {
+      if (dto.taskOwnerId) await validateTaskOwnerEmployee(db, dto.taskOwnerId);
+      const [steps] = await db.query(
+        "SELECT id, depends_on_step_ids FROM fms_steps WHERE fms_id = ? ORDER BY sequence_order ASC", [fmsManagerId]
       );
-    }
+      for (const step of steps) await validateDependencies(db, step.depends_on_step_ids, step.id);
+      await db.query(
+        "INSERT INTO fms_instances (id, fms_manager_id, reference_title, status, form_data, creator_id, task_owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())",
+        [instanceId, fmsManagerId, dto.referenceTitle, 'In Progress', dto.formData ? JSON.stringify(dto.formData) : null, dto.creatorId || null, dto.taskOwnerId || null]
+      );
+      for (const step of steps) {
+        await db.query(
+          "INSERT INTO fms_instance_steps (id, instance_id, fms_step_id, status, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())",
+          [uuidv4(), instanceId, step.id, 'Pending']
+        );
+      }
+    });
 
     // Notify initial steps
     const actionableStepIds = await this._computeActionableSteps(instanceId);
@@ -72,7 +73,7 @@ export class FmsExecutionService {
       await this.dbPool.query(`UPDATE fms_instance_steps SET status = 'In Progress' WHERE id IN (${placeholders})`, actionableStepIds);
 
       const [initialSteps] = await this.dbPool.query(`
-        SELECT fis.id as instanceStepId, fs.step_name as stepName, fs.doer_employee_ids as doerEmployeeIds, fi.creator_id as creatorId, fm.name as managerName
+        SELECT fis.id as instanceStepId, fs.step_name as stepName, fs.doer_employee_ids as doerEmployeeIds, fi.creator_id as creatorId, fi.task_owner_id as taskOwnerId, fm.name as managerName
         FROM fms_instance_steps fis
         JOIN fms_instances fi ON fis.instance_id = fi.id
         JOIN fms_steps fs ON fis.fms_step_id = fs.id
@@ -114,7 +115,7 @@ export class FmsExecutionService {
     }
 
     for (const row of rows) {
-      const explicit = typeof row.explicitDependsOn === 'string' ? JSON.parse(row.explicitDependsOn) : (row.explicitDependsOn || []);
+      const explicit = dependencyIds(row.explicitDependsOn);
       const isSeq = !!row.isSequential;
       let deps: string[] = [];
 
@@ -200,7 +201,8 @@ export class FmsExecutionService {
     }
 
     if (!Array.isArray(doers) || doers.length === 0) {
-      if (step.creatorId) doers = [step.creatorId];
+      const owner = step.taskOwnerId || step.creatorId;
+      if (owner) doers = [owner];
     }
 
     for (const doerId of doers) {
@@ -270,6 +272,7 @@ export class FmsExecutionService {
         fs.doer_employee_ids as doerEmployeeIds,
         fs.sequence_order as sequenceOrder,
         fi.creator_id as creatorId,
+        fi.task_owner_id as taskOwnerId,
         fis.status,
         fis.created_at as assignedAt,
         fis.completed_at as completedAt,
@@ -297,7 +300,7 @@ export class FmsExecutionService {
       if (!Array.isArray(doers)) doers = [];
 
       const isDoer = doers.includes(employeeId);
-      const isCreator = row.creatorId === employeeId;
+      const isCreator = creatorTaskOwner(row.creatorId, row.taskOwnerId, row.status, row.completedBy) === employeeId;
       const isCompletedBy = row.completedBy === employeeId;
 
       // If a step has no assigned doers, default to the creator of the FMS instance
@@ -389,11 +392,13 @@ export class FmsExecutionService {
       SELECT
         fi.id as instanceId,
         fi.creator_id as creatorId,
+        fi.task_owner_id as taskOwnerId,
         fi.reference_title as referenceTitle,
         fi.status as instanceStatus,
         fi.created_at as createdAt,
         fi.form_data as formData,
         e.full_name as creatorName,
+        task_owner.full_name as taskOwnerName,
         fis.id as stepId,
         fis.fms_step_id as fmsStepId,
         fs.step_name as stepName,
@@ -406,6 +411,7 @@ export class FmsExecutionService {
         ce.full_name as completedByName
       FROM fms_instances fi
       LEFT JOIN employees e ON fi.creator_id = e.id
+      LEFT JOIN employees task_owner ON fi.task_owner_id = task_owner.id
       LEFT JOIN fms_instance_steps fis ON fi.id = fis.instance_id
       LEFT JOIN fms_steps fs ON fis.fms_step_id = fs.id
       LEFT JOIN employees ce ON fis.completed_by = ce.id
@@ -423,6 +429,8 @@ export class FmsExecutionService {
         instancesMap.set(row.instanceId, {
           id: row.instanceId,
           creatorId: row.creatorId,
+          taskOwnerId: row.taskOwnerId,
+          taskOwnerName: row.taskOwnerName || null,
           referenceTitle: row.referenceTitle,
           status: row.instanceStatus,
           createdAt: row.createdAt,
@@ -432,7 +440,7 @@ export class FmsExecutionService {
         });
       }
 
-      if (row.creatorId && employeeId && row.creatorId === employeeId) {
+      if (employeeId && (row.creatorId === employeeId || row.taskOwnerId === employeeId)) {
         allocatedInstances.add(row.instanceId);
       }
 
@@ -464,6 +472,7 @@ export class FmsExecutionService {
           status: row.stepStatus,
           inputData: parsedInputData,
           completedAt: row.completedAt,
+          completedBy: row.completedBy,
           completedByName: row.completedByName
         });
       }
@@ -479,7 +488,7 @@ export class FmsExecutionService {
   async completeStep(employeeId: string, instanceStepId: string, dto: CompleteFmsStepDto) {
     // Check step details
     const [rows] = await this.dbPool.query(`
-      SELECT fis.*, fs.step_name, fs.sequence_order, fs.doer_employee_ids, fi.fms_manager_id, fi.creator_id, fi.reference_title, fi.form_data
+      SELECT fis.*, fs.step_name, fs.sequence_order, fs.doer_employee_ids, fi.fms_manager_id, fi.creator_id, fi.task_owner_id, fi.reference_title, fi.form_data
       FROM fms_instance_steps fis
       JOIN fms_steps fs ON fis.fms_step_id = fs.id
       JOIN fms_instances fi ON fis.instance_id = fi.id
@@ -507,7 +516,8 @@ export class FmsExecutionService {
     );
     const linkedUserId = empUserRows[0]?.user_id;
 
-    if (isCreatorStep && (step.creator_id === employeeId || (linkedUserId && step.creator_id === linkedUserId))) {
+    const effectiveOwner = creatorTaskOwner(step.creator_id, step.task_owner_id, step.status, step.completed_by);
+    if (isCreatorStep && (effectiveOwner === employeeId || (linkedUserId && effectiveOwner === linkedUserId))) {
       isAuthorized = true;
     } else if (
       doers.includes(employeeId) ||
@@ -581,7 +591,7 @@ export class FmsExecutionService {
       await this.dbPool.query(`UPDATE fms_instance_steps SET status = 'In Progress' WHERE id IN (${placeholders})`, actionableStepIds);
 
       const [actionableSteps] = await this.dbPool.query(`
-        SELECT fis.id as instanceStepId, fs.step_name as stepName, fs.doer_employee_ids as doerEmployeeIds, fi.creator_id as creatorId, fm.name as managerName
+        SELECT fis.id as instanceStepId, fs.step_name as stepName, fs.doer_employee_ids as doerEmployeeIds, fi.creator_id as creatorId, fi.task_owner_id as taskOwnerId, fm.name as managerName
         FROM fms_instance_steps fis
         JOIN fms_instances fi ON fis.instance_id = fi.id
         JOIN fms_steps fs ON fis.fms_step_id = fs.id
@@ -613,7 +623,8 @@ export class FmsExecutionService {
           await this.startFmsInstance(targetRows[0].id, {
             referenceTitle: step.reference_title,
             formData,
-            creatorId: step.creator_id
+            creatorId: step.creator_id,
+            taskOwnerId: step.task_owner_id || undefined
           });
         }
       } else if (managerName === 'FINISHED PRODUCTS TO DELIVERY') {
@@ -623,7 +634,8 @@ export class FmsExecutionService {
           await this.startFmsInstance(targetRows[0].id, {
             referenceTitle: step.reference_title,
             formData,
-            creatorId: step.creator_id
+            creatorId: step.creator_id,
+            taskOwnerId: step.task_owner_id || undefined
           });
         }
       }

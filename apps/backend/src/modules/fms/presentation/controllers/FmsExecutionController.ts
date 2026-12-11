@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { FmsTaskOwnerService, FmsTaskOwnerError } from "../../application/services/FmsTaskOwnerService";
+import { FmsDependencyError } from "../../application/services/FmsDependencyValidation";
 import { Request, Response } from "express";
 import { FmsExecutionService } from "../../application/services/FmsExecutionService";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
@@ -5,6 +8,26 @@ import { isAdminUser } from "../../../../shared/middlewares/rbac.middleware";
 
 export class FmsExecutionController {
   constructor(private service: FmsExecutionService) {}
+
+  assignTaskOwner = async (req: Request, res: Response) => {
+    try {
+      const actor = (req as any).user?.sub;
+      if (!actor) return res.status(401).json({ success: false, message: "Unauthorized" });
+      if (!await isAdminUser(actor)) return res.status(403).json({ success: false, message: "Only admins can reassign task ownership." });
+      const input = z.object({
+        instanceIds: z.array(z.string().uuid()).min(1).max(100),
+        taskOwnerEmployeeId: z.string().uuid(),
+        expectedOwners: z.record(z.string().uuid(), z.string().uuid().nullable())
+      }).parse(req.body);
+      const results = await new FmsTaskOwnerService(pool).assign(input, actor);
+      return res.json({ success: true, data: results });
+    } catch (error: any) {
+      if (error instanceof FmsTaskOwnerError) return res.status(error.statusCode).json({ success: false, message: error.message });
+      if (error instanceof z.ZodError) return res.status(400).json({ success: false, message: "Select valid instances and a linked employee.", errors: error.errors });
+      console.error("assignTaskOwner error:", error);
+      return res.status(500).json({ success: false, message: "Task ownership could not be updated." });
+    }
+  };
 
   startInstance = async (req: Request, res: Response) => {
     try {
@@ -26,6 +49,8 @@ export class FmsExecutionController {
       const result = await this.service.startFmsInstance(fmsManagerId, { referenceTitle, formData, creatorId });
       res.status(201).json({ success: true, data: result });
     } catch (err: any) {
+      if (err instanceof FmsTaskOwnerError) return res.status(err.statusCode).json({ success: false, message: err.message });
+      if (err instanceof FmsDependencyError) return res.status(err.statusCode).json({ success: false, message: err.message });
       console.error(err);
       res.status(500).json({ success: false, message: "Internal server error" });
     }
@@ -50,6 +75,8 @@ export class FmsExecutionController {
       const instances = await this.service.getInstancesByManagerId(fmsManagerId, employeeId, isAdmin);
       res.json({ success: true, data: instances });
     } catch (err: any) {
+      if (err instanceof FmsTaskOwnerError) return res.status(err.statusCode).json({ success: false, message: err.message });
+      if (err instanceof FmsDependencyError) return res.status(err.statusCode).json({ success: false, message: err.message });
       console.error(err);
       res.status(500).json({ success: false, message: "Internal server error" });
     }
@@ -96,6 +123,8 @@ export class FmsExecutionController {
         },
       });
     } catch (err: any) {
+      if (err instanceof FmsTaskOwnerError) return res.status(err.statusCode).json({ success: false, message: err.message });
+      if (err instanceof FmsDependencyError) return res.status(err.statusCode).json({ success: false, message: err.message });
       console.error(err);
       res.status(500).json({ success: false, message: "Internal server error" });
     }
@@ -120,6 +149,8 @@ export class FmsExecutionController {
       const result = await this.service.completeStep(employeeId, instanceStepId, { inputData });
       res.json({ success: true, data: result });
     } catch (err: any) {
+      if (err instanceof FmsTaskOwnerError) return res.status(err.statusCode).json({ success: false, message: err.message });
+      if (err instanceof FmsDependencyError) return res.status(err.statusCode).json({ success: false, message: err.message });
       console.error("completeTask error:", err);
       res.status(400).json({ success: false, message: err.message || "Failed to complete step" });
     }
@@ -131,6 +162,8 @@ export class FmsExecutionController {
       const result = await this.service.deleteInstance(instanceId);
       res.json({ success: true, data: result });
     } catch (err: any) {
+      if (err instanceof FmsTaskOwnerError) return res.status(err.statusCode).json({ success: false, message: err.message });
+      if (err instanceof FmsDependencyError) return res.status(err.statusCode).json({ success: false, message: err.message });
       console.error(err);
       res.status(500).json({ success: false, message: "Internal server error" });
     }

@@ -22,6 +22,51 @@ export function FmsGridViewPage() {
   const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
   const [selectedInstances, setSelectedInstances] = useState<string[]>([]);
 
+  const [showOwnerDialog, setShowOwnerDialog] = useState(false);
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [ownerCandidates, setOwnerCandidates] = useState<EmployeeRecord[]>([]);
+  const [ownerEmployeeId, setOwnerEmployeeId] = useState("");
+  const [ownerError, setOwnerError] = useState<string | null>(null);
+  const [savingOwner, setSavingOwner] = useState(false);
+
+  useEffect(() => {
+    if (!showOwnerDialog) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      employeesApi.listForDropdown(ownerSearch).then(records => {
+        if (!cancelled) setOwnerCandidates(records.filter(employee => employee.status === "active" && employee.userId));
+      }).catch(() => { if (!cancelled) setOwnerError("Could not load employees. Please retry."); });
+    }, 200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [showOwnerDialog, ownerSearch]);
+
+  const openOwnerDialog = () => {
+    const selected = instances.filter(instance => selectedInstances.includes(instance.id));
+    if (selected.length > 100 || selected.some(instance => instance.status !== "In Progress")) {
+      alert("Select up to 100 ongoing FMS instances to assign a task owner."); return;
+    }
+    setOwnerSearch(""); setOwnerEmployeeId(""); setOwnerError(null);
+    setOwnerCandidates(employees.filter(employee => employee.status === "active" && employee.userId));
+    setShowOwnerDialog(true);
+  };
+
+  const assignOwner = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (savingOwner || !ownerEmployeeId) return;
+    const selected = instances.filter(instance => selectedInstances.includes(instance.id));
+    setSavingOwner(true); setOwnerError(null);
+    try {
+      const results = await fmsApi.assignTaskOwner({ instanceIds: selected.map(instance => instance.id),
+        taskOwnerEmployeeId: ownerEmployeeId,
+        expectedOwners: Object.fromEntries(selected.map(instance => [instance.id, instance.taskOwnerId || instance.creatorId || null])) });
+      setShowOwnerDialog(false); setSelectedInstances([]);
+      await fetchData();
+      alert(`Task owner assigned for ${results.length} FMS instance(s). Original creator and completed history preserved.`);
+    } catch (error: any) {
+      setOwnerError(error.response?.data?.message || "Task ownership could not be updated.");
+    } finally { setSavingOwner(false); }
+  };
+
   const user = useAuthStore((s) => s.user);
   const isSystemAdmin = useIsSystemAdmin();
 
@@ -184,12 +229,17 @@ export function FmsGridViewPage() {
             </h2>
             <p style={{ margin: "6px 0 0", color: "#94a3b8", fontSize: "0.9rem" }}>Track and manage all instances for this process</p>
           </div>
-          <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
             <TableFreezeButton
               onClick={openFreezeModal}
               effectiveFreezeCount={effectiveFreezeCount}
               isHeaderFrozen={freezeSettings.freezeHeader}
             />
+            {isSystemAdmin && selectedInstances.length > 0 && (
+              <button type="button" onClick={openOwnerDialog} className="fms-btn-primary">
+                Assign Task Owner ({selectedInstances.length})
+              </button>
+            )}
             {isSystemAdmin && selectedInstances.length > 0 && (
               <button
                 onClick={handleBulkDelete}
@@ -524,8 +574,10 @@ export function FmsGridViewPage() {
                           let doerNames = "Unassigned";
                           const isCreatorStep = !step.doerEmployeeIds || step.doerEmployeeIds.length === 0;
 
-                          if (isCreatorStep && instance.creatorName) {
-                            doerNames = instance.creatorName;
+                          if (isCreatorStep) {
+                            doerNames = (isCompleted || isStepNotApplicable)
+                              ? stepData?.completedByName || instance.creatorName || "Unassigned"
+                              : instance.taskOwnerName || instance.creatorName || "Unassigned";
                           } else if (step.doerEmployeeIds && step.doerEmployeeIds.length > 0) {
                             doerNames = step.doerEmployeeIds.map(id => {
                               const emp = employees.find(e => e.id === id);
@@ -611,7 +663,9 @@ export function FmsGridViewPage() {
                           }
 
                           const isCreatorStepAgain = !step.doerEmployeeIds || step.doerEmployeeIds.length === 0;
-                          let isDoer = step.doerEmployeeIds?.includes(myEmployeeId || "") || (isCreatorStepAgain && instance.creatorId === myEmployeeId);
+                          let isDoer = step.doerEmployeeIds?.includes(myEmployeeId || "") || (isCreatorStepAgain && ((isCompleted || isStepNotApplicable)
+                            ? (stepData?.completedBy || instance.creatorId)
+                            : (instance.taskOwnerId || instance.creatorId)) === myEmployeeId);
 
                           let isBlocked = false;
                           const instSteps = instance.steps || [];
@@ -745,6 +799,36 @@ export function FmsGridViewPage() {
       </div>
 
       {/* Freeze Panes Modal */}
+      {showOwnerDialog && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <form role="dialog" aria-modal="true" aria-labelledby="fms-owner-title" onSubmit={assignOwner}
+            style={{ background: "white", borderRadius: 12, padding: 24, width: "min(520px, 100%)", maxHeight: "90dvh", overflowY: "auto", color: "#0f172a" }}>
+            <h2 id="fms-owner-title">Assign Task Owner</h2>
+            <p>Remaining merchant tasks will go to the new owner. Other users’ assigned steps, Created By and completed history stay unchanged.</p>
+            <ul style={{ maxHeight: 150, overflowY: "auto", paddingLeft: 20 }}>
+              {instances.filter(instance => selectedInstances.includes(instance.id)).map(instance => (
+                <li key={instance.id}>{instance.referenceTitle} — {instance.taskOwnerName || instance.creatorName || "Unassigned"}</li>
+              ))}
+            </ul>
+            <label style={{ display: "block", marginTop: 12 }}>Search employee
+              <input value={ownerSearch} onChange={event => { setOwnerSearch(event.target.value); setOwnerEmployeeId(""); }} placeholder="Name or employee code" disabled={savingOwner}
+                style={{ display: "block", width: "100%", padding: 8, boxSizing: "border-box" }} />
+            </label>
+            <label style={{ display: "block", marginTop: 12 }}>New task owner
+              <select value={ownerEmployeeId} onChange={event => setOwnerEmployeeId(event.target.value)} required disabled={savingOwner}
+                style={{ display: "block", width: "100%", padding: 8 }}>
+                <option value="">Select an active linked employee</option>
+                {ownerCandidates.map(employee => <option key={employee.id} value={employee.id}>{employee.fullName} ({employee.employeeCode})</option>)}
+              </select>
+            </label>
+            {ownerError && <p role="alert" style={{ color: "#b91c1c" }}>{ownerError}</p>}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 20 }}>
+              <button type="button" onClick={() => setShowOwnerDialog(false)} disabled={savingOwner}>Cancel</button>
+              <button type="submit" disabled={savingOwner || !ownerEmployeeId}>{savingOwner ? "Assigning..." : "Assign Task Owner"}</button>
+            </div>
+          </form>
+        </div>
+      )}
       <TableFreezeModal
         isOpen={isFreezeModalOpen}
         onClose={closeFreezeModal}

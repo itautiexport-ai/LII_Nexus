@@ -40,6 +40,11 @@ export interface CreateFmsStepDto {
 }
 
 export const fmsApi = {
+  async assignTaskOwner(payload: { instanceIds: string[]; taskOwnerEmployeeId: string; expectedOwners: Record<string, string | null> }) {
+    const res = await axiosInstance.put("/fms/instances/task-owner", payload);
+    return res.data.data as { instanceId: string; referenceTitle: string; taskOwnerId: string; taskOwnerName: string; remainingTasks: number; changed: boolean }[];
+  },
+
   async getAll(): Promise<FmsManager[]> {
     const res = await axiosInstance.get("/fms");
     return Array.isArray(res.data?.data) ? res.data.data : [];

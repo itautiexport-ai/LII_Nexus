@@ -1,3 +1,4 @@
+import { creatorTaskOwner } from "../../../fms/application/services/FmsTaskOwnerService";
 import { officeEmDueDate, officeEmDeadline, officeEmOnTime } from "./OfficeEmTimeliness";
 import { buildFmsDeadlines } from "./OfficeEmFmsDeadlines";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
@@ -282,7 +283,7 @@ export class OfficeEmService {
 
     const [fmsInstanceSteps] = await pool.query<any[]>(
       `SELECT fis.id, fs.step_name as name, fis.status as base_status,
-              fis.completed_at, fis.created_at, fis.instance_id, fs.doer_employee_ids, fi.creator_id, fis.completed_by,
+              fis.completed_at, fis.created_at, fis.instance_id, fs.doer_employee_ids, fi.creator_id, fi.task_owner_id, fis.completed_by,
               fs.timeline_hours, fs.timeline_unit
        FROM fms_instance_steps fis
        JOIN fms_instances fi ON fis.instance_id = fi.id
@@ -319,7 +320,7 @@ export class OfficeEmService {
       if (!Array.isArray(doers)) doers = [];
 
       const isDoer = myIds.some(id => doers.includes(id));
-      const isCreator = myIds.includes(fis.creator_id);
+      const isCreator = myIds.includes(creatorTaskOwner(fis.creator_id, fis.task_owner_id, fis.base_status, fis.completed_by) || "");
       const isCompletedBy = myIds.includes(fis.completed_by);
 
       if (isCompletedBy) return true;

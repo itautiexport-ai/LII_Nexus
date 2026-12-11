@@ -199,9 +199,9 @@ export function ManageFmsStepsPage() {
       await fmsApi.deleteStep(stepId);
       setSteps((prev) => prev.filter((s) => s.id !== stepId));
       setAllGlobalSteps((prev) => prev.filter((s) => s.id !== stepId));
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to delete step");
+      alert(err.response?.data?.message || "Failed to delete step");
     }
   };
 
@@ -923,9 +923,9 @@ export function ManageFmsStepsPage() {
                       await fmsApi.startInstance(fmsId!, ref);
                       alert(`Successfully started FMS instance for ${ref}!`);
                       navigate(`/admin/fms/${fmsId}/grid`);
-                    } catch (err) {
+                    } catch (err: any) {
                       console.error(err);
-                      alert("Failed to start FMS instance");
+                      alert(err.response?.data?.message || "Failed to start FMS instance");
                     }
                   }}
                   style={{
@@ -991,9 +991,9 @@ export function ManageFmsStepsPage() {
                     await fmsApi.startInstance(fmsId!, ref);
                     alert(`Successfully started FMS instance for ${ref}!`);
                     navigate(`/admin/fms/${fmsId}/grid`);
-                  } catch (err) {
+                  } catch (err: any) {
                     console.error(err);
-                    alert("Failed to start FMS instance");
+                    alert(err.response?.data?.message || "Failed to start FMS instance");
                   }
                 }}
                 style={{ background: "#2563eb", color: "white", border: "none", padding: "12px", borderRadius: "6px", fontWeight: "bold", cursor: "pointer", fontSize: "0.95rem" }}

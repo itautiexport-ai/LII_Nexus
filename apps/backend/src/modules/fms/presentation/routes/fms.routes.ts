@@ -28,6 +28,7 @@ router.put("/fms/steps/:stepId", authMiddleware, controller.updateStep);
 router.delete("/fms/steps/:stepId", authMiddleware, requireAdmin(), controller.deleteStep);
 
 // Execution Routes
+router.put("/fms/instances/task-owner", authMiddleware, requireAdmin(), execController.assignTaskOwner);
 router.post("/fms/:fmsManagerId/start", authMiddleware, execController.startInstance);
 router.get("/fms/:fmsManagerId/instances", authMiddleware, execController.getInstances);
 router.delete("/fms/instances/:instanceId", authMiddleware, requireAdmin(), execController.deleteInstance);

@@ -1,3 +1,4 @@
+import { validateDependencies, preventReferencedDeletion, withFmsDependencyLock } from "./FmsDependencyValidation";
 import { v4 as uuidv4 } from "uuid";
 import { CreateFmsManagerDto, CreateFmsStepDto } from "../dto/fms.dto";
 
@@ -59,14 +60,18 @@ export class FmsManagerService {
   }
 
   async deleteFms(fmsId: string): Promise<void> {
-    // Delete fms_instance_steps first
-    await this.dbPool.query("DELETE FROM fms_instance_steps WHERE instance_id IN (SELECT id FROM fms_instances WHERE fms_manager_id = ?)", [fmsId]);
-    // Delete fms_instances
-    await this.dbPool.query("DELETE FROM fms_instances WHERE fms_manager_id = ?", [fmsId]);
-    // Delete fms_steps
-    await this.dbPool.query("DELETE FROM fms_steps WHERE fms_id = ?", [fmsId]);
-    // Finally delete the manager
-    await this.dbPool.query("DELETE FROM fms_managers WHERE id = ?", [fmsId]);
+    return withFmsDependencyLock(this.dbPool, async db => {
+      const [steps] = await db.query("SELECT id FROM fms_steps WHERE fms_id = ?", [fmsId]);
+      await preventReferencedDeletion(db, steps.map((step: any) => step.id));
+      // Delete fms_instance_steps first
+      await db.query("DELETE FROM fms_instance_steps WHERE instance_id IN (SELECT id FROM fms_instances WHERE fms_manager_id = ?)", [fmsId]);
+      // Delete fms_instances
+      await db.query("DELETE FROM fms_instances WHERE fms_manager_id = ?", [fmsId]);
+      // Delete fms_steps
+      await db.query("DELETE FROM fms_steps WHERE fms_id = ?", [fmsId]);
+      // Finally delete the manager
+      await db.query("DELETE FROM fms_managers WHERE id = ?", [fmsId]);
+    });
   }
 
   async updateFms(fmsId: string, dto: CreateFmsManagerDto): Promise<FmsManagerEntity> {
@@ -115,46 +120,49 @@ export class FmsManagerService {
   }
 
   async addStep(fmsId: string, dto: CreateFmsStepDto): Promise<FmsStepEntity> {
-    const id = uuidv4();
+    return withFmsDependencyLock(this.dbPool, async db => {
+      await validateDependencies(db, dto.dependsOnStepIds);
+      const id = uuidv4();
     
-    // Get existing steps ordered
-    const [existingSteps] = await this.dbPool.query(
-      "SELECT id, sequence_order FROM fms_steps WHERE fms_id = ? ORDER BY sequence_order ASC, created_at ASC",
-      [fmsId]
-    );
-
-    let targetOrder = existingSteps.length;
-    if (dto.sequenceOrder !== undefined && dto.sequenceOrder !== null && dto.sequenceOrder < existingSteps.length) {
-      targetOrder = dto.sequenceOrder;
-      // Shift steps at or after targetOrder
-      await this.dbPool.query(
-        "UPDATE fms_steps SET sequence_order = sequence_order + 1 WHERE fms_id = ? AND sequence_order >= ?",
-        [fmsId, targetOrder]
+      // Get existing steps ordered
+      const [existingSteps] = await db.query(
+        "SELECT id, sequence_order FROM fms_steps WHERE fms_id = ? ORDER BY sequence_order ASC, created_at ASC",
+        [fmsId]
       );
-    }
 
-    const query = `
-      INSERT INTO fms_steps (
-        id, fms_id, step_name, doer_employee_ids, timeline_hours, timeline_unit, is_sequential, sequence_order, depends_on_step_ids
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    const params = [
-      id,
-      fmsId,
-      dto.stepName,
-      JSON.stringify(dto.doerEmployeeIds || []),
-      dto.timelineHours,
-      dto.timelineUnit,
-      dto.isSequential !== undefined ? dto.isSequential : true,
-      targetOrder,
-      JSON.stringify(dto.dependsOnStepIds || [])
-    ];
+      let targetOrder = existingSteps.length;
+      if (dto.sequenceOrder !== undefined && dto.sequenceOrder !== null && dto.sequenceOrder < existingSteps.length) {
+        targetOrder = dto.sequenceOrder;
+        // Shift steps at or after targetOrder
+        await db.query(
+          "UPDATE fms_steps SET sequence_order = sequence_order + 1 WHERE fms_id = ? AND sequence_order >= ?",
+          [fmsId, targetOrder]
+        );
+      }
 
-    await this.dbPool.query(query, params);
-    await this._normalizeSequenceOrders(fmsId);
+      const query = `
+        INSERT INTO fms_steps (
+          id, fms_id, step_name, doer_employee_ids, timeline_hours, timeline_unit, is_sequential, sequence_order, depends_on_step_ids
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `;
+      const params = [
+        id,
+        fmsId,
+        dto.stepName,
+        JSON.stringify(dto.doerEmployeeIds || []),
+        dto.timelineHours,
+        dto.timelineUnit,
+        dto.isSequential !== undefined ? dto.isSequential : true,
+        targetOrder,
+        JSON.stringify(dto.dependsOnStepIds || [])
+      ];
 
-    const [rows] = await this.dbPool.query("SELECT * FROM fms_steps WHERE id = ?", [id]);
-    return this.mapToStepEntity(rows[0]);
+      await db.query(query, params);
+      await this._normalizeSequenceOrders(fmsId, db);
+
+      const [rows] = await db.query("SELECT * FROM fms_steps WHERE id = ?", [id]);
+      return this.mapToStepEntity(rows[0]);
+    });
   }
 
   async getSteps(fmsId: string): Promise<FmsStepEntity[]> {
@@ -177,44 +185,50 @@ export class FmsManagerService {
   }
 
   async deleteStep(stepId: string): Promise<void> {
-    const [stepRows] = await this.dbPool.query("SELECT fms_id FROM fms_steps WHERE id = ?", [stepId]);
-    const fmsId = stepRows[0]?.fms_id;
-    await this.dbPool.query("DELETE FROM fms_steps WHERE id = ?", [stepId]);
-    if (fmsId) {
-      await this._normalizeSequenceOrders(fmsId);
-    }
+    return withFmsDependencyLock(this.dbPool, async db => {
+      await preventReferencedDeletion(db, [stepId]);
+      const [stepRows] = await db.query("SELECT fms_id FROM fms_steps WHERE id = ?", [stepId]);
+      const fmsId = stepRows[0]?.fms_id;
+      await db.query("DELETE FROM fms_steps WHERE id = ?", [stepId]);
+      if (fmsId) {
+        await this._normalizeSequenceOrders(fmsId, db);
+      }
+    });
   }
 
   async updateStep(stepId: string, dto: CreateFmsStepDto): Promise<FmsStepEntity> {
-    const [existingRows] = await this.dbPool.query("SELECT * FROM fms_steps WHERE id = ?", [stepId]);
-    if (existingRows.length === 0) throw new Error("Step not found");
-    const currentStep = existingRows[0];
+    return withFmsDependencyLock(this.dbPool, async db => {
+      await validateDependencies(db, dto.dependsOnStepIds, stepId);
+      const [existingRows] = await db.query("SELECT * FROM fms_steps WHERE id = ?", [stepId]);
+      if (existingRows.length === 0) throw new Error("Step not found");
+      const currentStep = existingRows[0];
     
-    let targetOrder = currentStep.sequence_order;
-    if (dto.sequenceOrder !== undefined && dto.sequenceOrder !== null && dto.sequenceOrder !== currentStep.sequence_order) {
-      targetOrder = dto.sequenceOrder;
-    }
+      let targetOrder = currentStep.sequence_order;
+      if (dto.sequenceOrder !== undefined && dto.sequenceOrder !== null && dto.sequenceOrder !== currentStep.sequence_order) {
+        targetOrder = dto.sequenceOrder;
+      }
 
-    const query = `
-      UPDATE fms_steps 
-      SET step_name = ?, doer_employee_ids = ?, timeline_hours = ?, timeline_unit = ?, is_sequential = ?, sequence_order = ?, depends_on_step_ids = ?
-      WHERE id = ?
-    `;
-    const params = [
-      dto.stepName,
-      JSON.stringify(dto.doerEmployeeIds || []),
-      dto.timelineHours,
-      dto.timelineUnit,
-      dto.isSequential !== undefined ? dto.isSequential : true,
-      targetOrder,
-      JSON.stringify(dto.dependsOnStepIds || []),
-      stepId
-    ];
-    await this.dbPool.query(query, params);
-    await this._normalizeSequenceOrders(currentStep.fms_id);
+      const query = `
+        UPDATE fms_steps
+        SET step_name = ?, doer_employee_ids = ?, timeline_hours = ?, timeline_unit = ?, is_sequential = ?, sequence_order = ?, depends_on_step_ids = ?
+        WHERE id = ?
+      `;
+      const params = [
+        dto.stepName,
+        JSON.stringify(dto.doerEmployeeIds || []),
+        dto.timelineHours,
+        dto.timelineUnit,
+        dto.isSequential !== undefined ? dto.isSequential : true,
+        targetOrder,
+        JSON.stringify(dto.dependsOnStepIds || []),
+        stepId
+      ];
+      await db.query(query, params);
+      await this._normalizeSequenceOrders(currentStep.fms_id, db);
     
-    const [rows] = await this.dbPool.query("SELECT * FROM fms_steps WHERE id = ?", [stepId]);
-    return this.mapToStepEntity(rows[0]);
+      const [rows] = await db.query("SELECT * FROM fms_steps WHERE id = ?", [stepId]);
+      return this.mapToStepEntity(rows[0]);
+    });
   }
 
   async reorderStep(stepId: string, direction: "up" | "down"): Promise<void> {
@@ -248,13 +262,13 @@ export class FmsManagerService {
     }
   }
 
-  private async _normalizeSequenceOrders(fmsId: string): Promise<void> {
-    const [rows] = await this.dbPool.query(
+  private async _normalizeSequenceOrders(fmsId: string, db: any = this.dbPool): Promise<void> {
+    const [rows] = await db.query(
       "SELECT id FROM fms_steps WHERE fms_id = ? ORDER BY sequence_order ASC, created_at ASC",
       [fmsId]
     );
     for (let i = 0; i < rows.length; i++) {
-      await this.dbPool.query(
+      await db.query(
         "UPDATE fms_steps SET sequence_order = ? WHERE id = ?",
         [i, rows[i].id]
       );
