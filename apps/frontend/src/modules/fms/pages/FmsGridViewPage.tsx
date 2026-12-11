@@ -6,8 +6,6 @@ import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { useTableFreeze } from "../../../shared/hooks/useTableFreeze";
-import { TableFreezeButton } from "../../../shared/components/TableFreezeButton";
-import { TableFreezeModal } from "../../../shared/components/TableFreezeModal";
 import { formatIndianShortDateTime, parseUtcDateTime } from "../../../shared/utils/dateUtils";
 import "./Fms.css";
 
@@ -81,14 +79,6 @@ export function FmsGridViewPage() {
   ], [isSystemAdmin]);
 
   const {
-    settings: freezeSettings,
-    isModalOpen: isFreezeModalOpen,
-    effectiveFreezeCount,
-    openModal: openFreezeModal,
-    closeModal: closeFreezeModal,
-    saveSettings: saveFreezeSettings,
-    resetSettings: resetFreezeSettings,
-    isSaving: isFreezeSaving,
     getContainerStyle,
     getStickyHeaderStyle,
     getStickyCellStyle,
@@ -230,11 +220,6 @@ export function FmsGridViewPage() {
             <p style={{ margin: "6px 0 0", color: "#94a3b8", fontSize: "0.9rem" }}>Track and manage all instances for this process</p>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "center" }}>
-            <TableFreezeButton
-              onClick={openFreezeModal}
-              effectiveFreezeCount={effectiveFreezeCount}
-              isHeaderFrozen={freezeSettings.freezeHeader}
-            />
             {isSystemAdmin && selectedInstances.length > 0 && (
               <button type="button" onClick={openOwnerDialog} className="fms-btn-primary">
                 Assign Task Owner ({selectedInstances.length})
@@ -814,13 +799,13 @@ export function FmsGridViewPage() {
               <input value={ownerSearch} onChange={event => { setOwnerSearch(event.target.value); setOwnerEmployeeId(""); }} placeholder="Name or employee code" disabled={savingOwner}
                 style={{ display: "block", width: "100%", padding: 8, boxSizing: "border-box" }} />
             </label>
-            <label style={{ display: "block", marginTop: 12 }}>New task owner
-              <select value={ownerEmployeeId} onChange={event => setOwnerEmployeeId(event.target.value)} required disabled={savingOwner}
-                style={{ display: "block", width: "100%", padding: 8 }}>
-                <option value="">Select an active linked employee</option>
-                {ownerCandidates.map(employee => <option key={employee.id} value={employee.id}>{employee.fullName} ({employee.employeeCode})</option>)}
-              </select>
-            </label>
+            <label htmlFor="fms-task-owner" style={{ display: "block", marginTop: 12 }}>New task owner</label>
+            <select id="fms-task-owner" data-no-enhance="true" value={ownerEmployeeId}
+              onChange={event => setOwnerEmployeeId(event.target.value)} required disabled={savingOwner}
+              style={{ display: "block", width: "100%", padding: 8 }}>
+              <option value="">Select an active linked employee</option>
+              {ownerCandidates.map(employee => <option key={employee.id} value={employee.id}>{employee.fullName} ({employee.employeeCode})</option>)}
+            </select>
             {ownerError && <p role="alert" style={{ color: "#b91c1c" }}>{ownerError}</p>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 20 }}>
               <button type="button" onClick={() => setShowOwnerDialog(false)} disabled={savingOwner}>Cancel</button>
@@ -829,15 +814,6 @@ export function FmsGridViewPage() {
           </form>
         </div>
       )}
-      <TableFreezeModal
-        isOpen={isFreezeModalOpen}
-        onClose={closeFreezeModal}
-        settings={freezeSettings}
-        availableColumns={availableColumns}
-        onSave={saveFreezeSettings}
-        onReset={resetFreezeSettings}
-        isSaving={isFreezeSaving}
-      />
     </div>
   );
 }
