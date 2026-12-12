@@ -6,6 +6,7 @@ import NotificationBell from "../../modules/notifications/components/Notificatio
 import { env } from "../../config/env";
 import { JarvisVoiceOrb } from "../../modules/jarvis/components/JarvisVoiceOrb";
 import { getAssetUrl } from "../utils/urlHelper";
+import { canAccessAdminRoute, getFirstAllowedAdminPath } from "../utils/routeAccess";
 
 export interface NavItem {
   label: string;
@@ -527,6 +528,10 @@ export default function AdminLayout() {
   }, [location.pathname]);
 
   const activeSectionKey = useMemo(() => findActiveSectionKey(location.pathname), [location.pathname]);
+  const routeAccess = useMemo(
+    () => canAccessAdminRoute(location.pathname, user, SECTIONS),
+    [location.pathname, user]
+  );
 
   const [expandedKey, setExpandedKey] = useState<string | null>(() => {
     const stored = typeof window !== "undefined" ? window.localStorage.getItem(STORAGE_KEY) : null;
@@ -725,7 +730,67 @@ export default function AdminLayout() {
           </div>
         </div>
         <div className="content-inner">
-          <Outlet />
+          {routeAccess.allowed ? (
+            <Outlet />
+          ) : (
+            <div
+              style={{
+                maxWidth: 520,
+                margin: "64px auto",
+                padding: "36px 32px",
+                background: "#ffffff",
+                borderRadius: 16,
+                border: "1px solid #fee2e2",
+                boxShadow: "0 12px 32px rgba(15, 23, 42, 0.08)",
+                textAlign: "center",
+              }}
+            >
+              <div
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: "50%",
+                  background: "#fef2f2",
+                  color: "#dc2626",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 26,
+                  marginBottom: 16,
+                }}
+              >
+                🔒
+              </div>
+              <h2 style={{ margin: "0 0 8px", fontSize: 22, fontWeight: 800, color: "#0f172a" }}>
+                Access Restricted
+              </h2>
+              <p style={{ margin: "0 0 20px", fontSize: 14, color: "#475569", lineHeight: 1.6 }}>
+                You do not have permission to access{" "}
+                <strong>{routeAccess.sectionLabel || "this module"}</strong> via this URL (
+                <code style={{ background: "#f1f5f9", padding: "2px 6px", borderRadius: 4, fontSize: 12 }}>
+                  {location.pathname}
+                </code>
+                ). Please contact your System Administrator if you need access.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate(getFirstAllowedAdminPath(user, SECTIONS), { replace: true })}
+                style={{
+                  padding: "10px 20px",
+                  borderRadius: 8,
+                  border: "none",
+                  background: "linear-gradient(135deg, #2563eb, #4f46e5)",
+                  color: "#ffffff",
+                  fontWeight: 700,
+                  fontSize: 14,
+                  cursor: "pointer",
+                  boxShadow: "0 4px 12px rgba(37, 99, 235, 0.25)",
+                }}
+              >
+                Go to My Allowed Workspace
+              </button>
+            </div>
+          )}
         </div>
       </main>
       {/* Milo AI hidden per user request; Kiki AI active in topbar & /admin/jarvis */}

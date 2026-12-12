@@ -49,17 +49,18 @@ import { orderInHandRoutes } from "../../modules/ordermanagement/presentation/ro
 import cartonOrderRoutes from "../../modules/ordermanagement/presentation/routes/cartonOrder.routes";
 import taskCenterRoutes from "../../modules/taskcenter/presentation/routes/taskcenter.routes";
 import catalogueRoutes from "../../modules/catalogue/presentation/routes/catalogue.routes";
+import { requireMenuAccess } from "../../shared/middlewares/menuAccess.middleware";
 const router = Router();
 
 router.use("/training", trainingRoutes);
 router.use("/notices", noticeRoutes);
-router.use("/hr/kras", kraRouter);
-router.use("/hr/payroll", payrollRouter);
-router.use("/hr/security", securityCustomRouter);
-router.use("/hr/vehicle-request", vehicleRequestRouter);
-router.use("/hr/recruitment", recruitmentRouter);
-router.use("/hr", attendanceRouter);
-router.use("/maintenance", maintenanceRoutes);
+router.use("/hr/kras", ...requireMenuAccess(["HR"]), kraRouter);
+router.use("/hr/payroll", ...requireMenuAccess(["HR"]), payrollRouter);
+router.use("/hr/security", ...requireMenuAccess(["HR"]), securityCustomRouter);
+router.use("/hr/vehicle-request", ...requireMenuAccess(["HR"]), vehicleRequestRouter);
+router.use("/hr/recruitment", ...requireMenuAccess(["HR"]), recruitmentRouter);
+router.use("/hr", ...requireMenuAccess(["HR"]), attendanceRouter);
+router.use("/maintenance", ...requireMenuAccess(["Maintenance"]), maintenanceRoutes);
 
 router.use("/auth", authRoutes);
 router.use("/catalogue", catalogueRoutes);
@@ -78,7 +79,7 @@ router.use("/", factoryPerformanceManagementRoutes); // exposes /factory-departm
 router.use("/", scoringRoutes); // exposes /kpi-definitions, /scores/*
 router.use("/", commandCenterRoutes); // exposes /command-center/overview
 router.use("/", crmRoutes); // exposes /crm/leads, /crm/dashboards/*, /crm/merchant-metrics/*
-router.use("/costing", costingRoutes); // exposes /costing/estimations, /costing/summary, /costing/rates
+router.use("/costing", ...requireMenuAccess(["Costing & Estimation", "Dashboard"]), costingRoutes); // exposes /costing/estimations, /costing/summary, /costing/rates
 router.use("/", notificationRoutes); // exposes /notifications, /notification-templates, /escalation-rules
 router.use("/", reportRoutes); // exposes /reports/run, /reports/export/*, /reports/saved, /reports/favourites, /reports/scheduled, /reports/widgets
 router.use("/", behaviourRoutes); // exposes /behaviour/index/*, /behaviour/health/*, /behaviour/analytics/*, /insight-rules
@@ -94,10 +95,10 @@ router.use("/", machineEfficiencyRoutes); // exposes /machine-targets, /machine-
 router.use("/", manufacturingRoutes); // exposes /manufacturing/production-planning
 router.use("/", whatsappRoutes); // exposes /whatsapp/status, /whatsapp/logout
 import { performanceEvaluationRouter } from "../../modules/performance-evaluation/interfaces/http/router";
-router.use("/performance-evaluation", performanceEvaluationRouter);
+router.use("/performance-evaluation", ...requireMenuAccess(["Performance Evaluation", "Dashboard"]), performanceEvaluationRouter);
 router.use("/", urlRoutes);
 router.use("/", uploadRoutes);
-router.use("/orders-in-hand", orderInHandRoutes);
+router.use("/orders-in-hand", ...requireMenuAccess(["Order Management", "Dashboard"]), orderInHandRoutes);
 router.use("/", cartonOrderRoutes);
 import aiHelperRoutes from "../../modules/ai-helper/presentation/routes/aiHelper.routes";
 import jarvisRoutes from "../../modules/jarvis/presentation/routes/jarvis.routes";
@@ -107,7 +108,7 @@ import finishingRecipeRoutes from "../../modules/finishing/presentation/routes/f
 router.use("/ai-helper", aiHelperRoutes);
 router.use("/jarvis", jarvisRoutes);
 router.use("/", materialInwardRoutes);
-router.use("/task-center", taskCenterRoutes);
+router.use("/task-center", ...requireMenuAccess(["Task Center", "Dashboard"]), taskCenterRoutes);
 router.use("/", finishingRecipeRoutes);
 import tableFreezeRoutes from "../../modules/table-freeze/presentation/routes/tableFreeze.routes";
 router.use("/table-freeze-settings", tableFreezeRoutes);
