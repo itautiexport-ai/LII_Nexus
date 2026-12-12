@@ -103,6 +103,50 @@ export class FmsExecutionController {
     }
   };
 
+  addStepNote = async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.sub;
+      if (!userId) return res.status(401).json({ success: false, message: "Unauthorized" });
+
+      const [empRows] = await pool.query(
+        "SELECT id FROM employees WHERE user_id = ?",
+        [userId]
+      );
+      const employeeId = (empRows as any)[0]?.id || userId;
+
+      const { instanceStepId } = req.params;
+      const { note } = req.body || {};
+
+      const result = await this.service.addStepNote(employeeId, instanceStepId, note);
+      res.json({ success: true, data: result });
+    } catch (err: any) {
+      console.error("addStepNote error:", err);
+      res.status(400).json({ success: false, message: err.message || "Failed to save note" });
+    }
+  };
+
+  updateStepNote = async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.sub;
+      if (!userId) return res.status(401).json({ success: false, message: "Unauthorized" });
+
+      const [empRows] = await pool.query(
+        "SELECT id FROM employees WHERE user_id = ?",
+        [userId]
+      );
+      const employeeId = (empRows as any)[0]?.id || userId;
+
+      const { instanceStepId, noteId } = req.params;
+      const { note } = req.body || {};
+
+      const result = await this.service.updateStepNote(employeeId, instanceStepId, noteId, note);
+      res.json({ success: true, data: result });
+    } catch (err: any) {
+      console.error("updateStepNote error:", err);
+      res.status(400).json({ success: false, message: err.message || "Failed to update note" });
+    }
+  };
+
   deleteInstance = async (req: Request, res: Response) => {
     try {
       const { instanceId } = req.params;

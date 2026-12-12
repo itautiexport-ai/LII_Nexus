@@ -33,5 +33,7 @@ router.get("/fms/:fmsManagerId/instances", authMiddleware, execController.getIns
 router.delete("/fms/instances/:instanceId", authMiddleware, requireAdmin(), execController.deleteInstance);
 router.get("/fms-tasks/me", authMiddleware, execController.getMyTasks);
 router.post("/fms-tasks/:instanceStepId/complete", authMiddleware, execController.completeTask);
+router.post("/fms-tasks/:instanceStepId/note", authMiddleware, execController.addStepNote);
+router.put("/fms-tasks/:instanceStepId/note/:noteId", authMiddleware, execController.updateStepNote);
 
 export default router;

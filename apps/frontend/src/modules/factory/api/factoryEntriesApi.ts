@@ -40,7 +40,7 @@ export interface FactoryEntryRecord {
 
 export const factoryEntriesApi = {
   async list(params: { forWork?: boolean; status?: string; factoryDepartmentId?: string } = {}) {
-    const res = await axiosInstance.get("/factory-entries", { params: { page: 1, pageSize: 50, ...params } });
+    const res = await axiosInstance.get("/factory-entries", { params: { page: 1, pageSize: 1000, ...params } });
     return { items: res.data.data as FactoryEntryRecord[], totalItems: res.data.meta.totalItems as number };
   },
   async create(payload: {

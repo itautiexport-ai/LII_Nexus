@@ -140,9 +140,15 @@ export default function UsersPage() {
   const [filterDepartment, setFilterDepartment] = useState("");
 
   const filteredUsers = users.filter((u) => {
-    const matchName = !searchName || 
-      u.fullName.toLowerCase().includes(searchName.toLowerCase()) || 
-      u.email.toLowerCase().includes(searchName.toLowerCase());
+    const q = searchName.trim().toLowerCase();
+    const matchName =
+      !q ||
+      (u.fullName || "").toLowerCase().includes(q) ||
+      (u.email || "").toLowerCase().includes(q) ||
+      (u.employeeCode || "").toLowerCase().includes(q) ||
+      (u.department || "").toLowerCase().includes(q) ||
+      (u.designation || "").toLowerCase().includes(q) ||
+      (u.whatsappNumber || "").toLowerCase().includes(q);
     const matchDept = !filterDepartment || u.departmentId === filterDepartment;
     return matchName && matchDept;
   });

@@ -110,5 +110,15 @@ export const fmsApi = {
   async completeTask(instanceStepId: string, inputData: any = {}) {
     const res = await axiosInstance.post(`/fms-tasks/${instanceStepId}/complete`, { inputData });
     return res.data.data;
+  },
+
+  async addStepNote(instanceStepId: string, note: string) {
+    const res = await axiosInstance.post(`/fms-tasks/${instanceStepId}/note`, { note });
+    return res.data.data;
+  },
+
+  async updateStepNote(instanceStepId: string, noteId: string, note: string) {
+    const res = await axiosInstance.put(`/fms-tasks/${instanceStepId}/note/${noteId}`, { note });
+    return res.data.data;
   }
 };

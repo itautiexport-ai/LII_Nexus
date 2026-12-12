@@ -30,13 +30,14 @@ export interface DprEntryRecord {
   totalContractor: number;
   manpowerDepartmentId: string | null;
   manpowerDepartmentName: string | null;
+  note?: string | null;
   submittedBy: string;
   items: DprItemRecord[];
 }
 
 export const dprApi = {
   async list(params: { entryDate?: string; factoryDepartmentId?: string } = {}) {
-    const res = await axiosInstance.get("/dpr-entries", { params: { page: 1, pageSize: 50, ...params } });
+    const res = await axiosInstance.get("/dpr-entries", { params: { page: 1, pageSize: 1000, ...params } });
     return { items: res.data.data as DprEntryRecord[], totalItems: res.data.meta.totalItems as number };
   },
 
@@ -54,6 +55,7 @@ export const dprApi = {
     totalHelper: number;
     totalContractor: number;
     manpowerDepartmentId?: string | null;
+    note?: string | null;
     items: DprItemRecord[];
   }) {
     const res = await axiosInstance.post("/dpr-entries", payload);

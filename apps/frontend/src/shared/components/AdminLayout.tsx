@@ -205,6 +205,7 @@ export const SECTIONS: NavSection[] = [
       {
         label: "Lead Management",
         items: [
+          { label: "Lead Snap", to: "/admin/crm/leads/snap" },
           { label: "Add Lead", to: "/admin/crm/leads/new" },
           { label: "List Leads", to: "/admin/crm/leads" },
           { label: "Lead Command Center", to: "/admin/crm/command-center" },
@@ -229,7 +230,14 @@ export const SECTIONS: NavSection[] = [
         ]
       },
       { label: "Create Buyer", to: "/admin/crm/buyers/new" },
-      { label: "Buyer Directory", to: "/admin/crm/buyer-directory" }
+      { label: "Buyer Directory", to: "/admin/crm/buyer-directory" },
+      {
+        label: "Laxmi CRM",
+        items: [
+          { label: "LCRM1", to: "/admin/crm/laxmi-crm/lcrm1" },
+          { label: "LCRM2", to: "/admin/crm/laxmi-crm/lcrm2" },
+        ],
+      },
     ],
   },
   {
@@ -403,6 +411,7 @@ export const SECTIONS: NavSection[] = [
       {
         label: "Production",
         items: [
+          { label: "Daily Report", to: "/admin/reports/daily-report" },
           { label: "Production Report", to: "/admin/reports/daily-production" },
           { label: "Detailed DPR", to: "/admin/reports/detailed-production" },
         ]

@@ -474,10 +474,40 @@ export class FmsExecutionService {
       newStatus = 'Skipped';
     }
 
+    // Preserve any existing notes saved on this step and append completion comments if provided
+    let existingInputData: any = {};
+    try {
+      existingInputData = typeof step.input_data === 'string' && step.input_data ? JSON.parse(step.input_data) : (step.input_data || {});
+    } catch {
+      existingInputData = {};
+    }
+    const existingNotes: any[] = Array.isArray(existingInputData.notes) ? [...existingInputData.notes] : [];
+    const incomingComment = String(dto.inputData?.comments || "").trim();
+    if (incomingComment) {
+      const [authorRows] = await this.dbPool.query(
+        "SELECT full_name FROM employees WHERE id = ? LIMIT 1",
+        [employeeId]
+      );
+      const authorName = authorRows?.[0]?.full_name || "User";
+      existingNotes.push({
+        id: uuidv4(),
+        text: incomingComment,
+        authorId: employeeId,
+        authorName,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    const mergedInputData = {
+      ...existingInputData,
+      ...(dto.inputData || {}),
+      ...(incomingComment ? { comments: incomingComment } : {}),
+      notes: existingNotes,
+    };
+
     // Mark updated
     await this.dbPool.query(
       "UPDATE fms_instance_steps SET status = ?, completed_by = ?, input_data = ?, completed_at = NOW() WHERE id = ?",
-      [newStatus, employeeId, JSON.stringify(dto.inputData || {}), instanceStepId]
+      [newStatus, employeeId, JSON.stringify(mergedInputData), instanceStepId]
     );
 
     // If orderType is provided in inputData, persist it to fms_instances.form_data so the entire process remembers it
@@ -555,6 +585,238 @@ export class FmsExecutionService {
     }
 
     return { message: "Step completed" };
+  }
+
+  async addStepNote(employeeId: string, instanceStepId: string, noteText: string) {
+    const trimmed = String(noteText || "").trim();
+    if (!trimmed) {
+      throw new Error("Note text is required");
+    }
+
+    const [rows] = await this.dbPool.query(`
+      SELECT fis.*, fs.step_name, fs.doer_employee_ids, fi.creator_id
+      FROM fms_instance_steps fis
+      JOIN fms_steps fs ON fis.fms_step_id = fs.id
+      JOIN fms_instances fi ON fis.instance_id = fi.id
+      WHERE fis.id = ?
+    `, [instanceStepId]);
+
+    if (rows.length === 0) throw new Error("Instance step not found");
+    const step = rows[0];
+
+    // Authorization check: doer, creator (for creator steps), or Admin/Management
+    let isAuthorized = false;
+    let doers: string[] = [];
+    try {
+      doers = typeof step.doer_employee_ids === 'string' ? JSON.parse(step.doer_employee_ids) : (step.doer_employee_ids || []);
+    } catch {
+      doers = [];
+    }
+    if (!Array.isArray(doers)) doers = [];
+
+    const [empRows] = await this.dbPool.query(
+      "SELECT id, user_id, full_name FROM employees WHERE id = ? OR user_id = ? LIMIT 1",
+      [employeeId, employeeId]
+    );
+    const resolvedEmpId = empRows?.[0]?.id || employeeId;
+    const linkedUserId = empRows?.[0]?.user_id || null;
+    const authorName = empRows?.[0]?.full_name || "Admin";
+
+    const isCreatorStep = doers.length === 0;
+    if (
+      (isCreatorStep && (step.creator_id === resolvedEmpId || (linkedUserId && step.creator_id === linkedUserId))) ||
+      doers.includes(resolvedEmpId) ||
+      (linkedUserId && doers.includes(linkedUserId))
+    ) {
+      isAuthorized = true;
+    }
+
+    if (!isAuthorized) {
+      const [userRows] = await this.dbPool.query(`
+        SELECT u.id, u.email, r.name as role_name, desig.title as designation_title
+        FROM users u
+        LEFT JOIN user_roles ur ON u.id = ur.user_id
+        LEFT JOIN roles r ON ur.role_id = r.id
+        LEFT JOIN employees e ON e.user_id = u.id OR e.id = u.id
+        LEFT JOIN designations desig ON e.designation_id = desig.id
+        WHERE e.id = ? OR u.id = ?
+      `, [resolvedEmpId, linkedUserId || employeeId]);
+
+      const hasAdminRole = userRows.some((r: any) => {
+        const roleName = (r.role_name || '').toLowerCase();
+        const desigTitle = (r.designation_title || '').toLowerCase();
+        const email = (r.email || '').toLowerCase();
+        return (
+          email === 'admin@liinexus.com' ||
+          roleName.includes('admin') || roleName.includes('management') ||
+          roleName === 'ceo' || roleName === 'director' || roleName === 'hod' ||
+          desigTitle.includes('admin') || desigTitle.includes('management')
+        );
+      });
+      if (hasAdminRole) isAuthorized = true;
+    }
+
+    if (!isAuthorized) {
+      throw new Error("You are not authorized to add a note to this step");
+    }
+
+    let existingInputData: any = {};
+    try {
+      existingInputData = typeof step.input_data === 'string' && step.input_data ? JSON.parse(step.input_data) : (step.input_data || {});
+    } catch {
+      existingInputData = {};
+    }
+
+    const notes: any[] = Array.isArray(existingInputData.notes) ? [...existingInputData.notes] : [];
+    // Backfill legacy single comment into notes array if it wasn't migrated yet
+    if (notes.length === 0 && existingInputData.comments && String(existingInputData.comments).trim()) {
+      notes.push({
+        id: uuidv4(),
+        text: String(existingInputData.comments).trim(),
+        authorId: step.completed_by || null,
+        authorName: "Previous Note",
+        createdAt: step.completed_at || step.created_at || new Date().toISOString(),
+      });
+    }
+
+    const newNote = {
+      id: uuidv4(),
+      text: trimmed,
+      authorId: resolvedEmpId,
+      authorName,
+      createdAt: new Date().toISOString(),
+    };
+    notes.push(newNote);
+
+    const updatedInputData = {
+      ...existingInputData,
+      comments: trimmed,
+      notes,
+    };
+
+    await this.dbPool.query(
+      "UPDATE fms_instance_steps SET input_data = ? WHERE id = ?",
+      [JSON.stringify(updatedInputData), instanceStepId]
+    );
+
+    return { note: newNote, notes, inputData: updatedInputData };
+  }
+
+  async updateStepNote(employeeId: string, instanceStepId: string, noteId: string, noteText: string) {
+    const trimmed = String(noteText || "").trim();
+    if (!trimmed) {
+      throw new Error("Note text is required");
+    }
+
+    const [rows] = await this.dbPool.query(`
+      SELECT fis.*, fs.doer_employee_ids, fi.creator_id
+      FROM fms_instance_steps fis
+      JOIN fms_steps fs ON fis.fms_step_id = fs.id
+      JOIN fms_instances fi ON fis.instance_id = fi.id
+      WHERE fis.id = ?
+    `, [instanceStepId]);
+
+    if (rows.length === 0) throw new Error("Instance step not found");
+    const step = rows[0];
+
+    let isAuthorized = false;
+    let doers: string[] = [];
+    try {
+      doers = typeof step.doer_employee_ids === 'string' ? JSON.parse(step.doer_employee_ids) : (step.doer_employee_ids || []);
+    } catch {
+      doers = [];
+    }
+    if (!Array.isArray(doers)) doers = [];
+
+    const [empRows] = await this.dbPool.query(
+      "SELECT id, user_id FROM employees WHERE id = ? OR user_id = ? LIMIT 1",
+      [employeeId, employeeId]
+    );
+    const resolvedEmpId = empRows?.[0]?.id || employeeId;
+    const linkedUserId = empRows?.[0]?.user_id || null;
+
+    const isCreatorStep = doers.length === 0;
+    if (
+      (isCreatorStep && (step.creator_id === resolvedEmpId || (linkedUserId && step.creator_id === linkedUserId))) ||
+      doers.includes(resolvedEmpId) ||
+      (linkedUserId && doers.includes(linkedUserId))
+    ) {
+      isAuthorized = true;
+    }
+
+    if (!isAuthorized) {
+      const [userRows] = await this.dbPool.query(`
+        SELECT u.id, u.email, r.name as role_name, desig.title as designation_title
+        FROM users u
+        LEFT JOIN user_roles ur ON u.id = ur.user_id
+        LEFT JOIN roles r ON ur.role_id = r.id
+        LEFT JOIN employees e ON e.user_id = u.id OR e.id = u.id
+        LEFT JOIN designations desig ON e.designation_id = desig.id
+        WHERE e.id = ? OR u.id = ?
+      `, [resolvedEmpId, linkedUserId || employeeId]);
+
+      const hasAdminRole = userRows.some((r: any) => {
+        const roleName = (r.role_name || '').toLowerCase();
+        const desigTitle = (r.designation_title || '').toLowerCase();
+        const email = (r.email || '').toLowerCase();
+        return (
+          email === 'admin@liinexus.com' ||
+          roleName.includes('admin') || roleName.includes('management') ||
+          roleName === 'ceo' || roleName === 'director' || roleName === 'hod' ||
+          desigTitle.includes('admin') || desigTitle.includes('management')
+        );
+      });
+      if (hasAdminRole) isAuthorized = true;
+    }
+
+    if (!isAuthorized) {
+      throw new Error("You are not authorized to edit this note");
+    }
+
+    let existingInputData: any = {};
+    try {
+      existingInputData = typeof step.input_data === 'string' && step.input_data ? JSON.parse(step.input_data) : (step.input_data || {});
+    } catch {
+      existingInputData = {};
+    }
+
+    const notes: any[] = Array.isArray(existingInputData.notes) ? [...existingInputData.notes] : [];
+    const targetIdx = notes.findIndex((n) => n.id === noteId);
+    if (targetIdx === -1) {
+      // Fallback for legacy single comment note without an id
+      if (notes.length === 0 && existingInputData.comments) {
+        notes.push({
+          id: noteId || uuidv4(),
+          text: trimmed,
+          authorId: resolvedEmpId,
+          authorName: "Updated",
+          createdAt: step.completed_at || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      } else {
+        throw new Error("Note not found");
+      }
+    } else {
+      notes[targetIdx] = {
+        ...notes[targetIdx],
+        text: trimmed,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    const latestText = notes.length > 0 ? notes[notes.length - 1].text : trimmed;
+    const updatedInputData = {
+      ...existingInputData,
+      comments: latestText,
+      notes,
+    };
+
+    await this.dbPool.query(
+      "UPDATE fms_instance_steps SET input_data = ? WHERE id = ?",
+      [JSON.stringify(updatedInputData), instanceStepId]
+    );
+
+    return { notes, inputData: updatedInputData };
   }
 
   async deleteInstance(instanceId: string) {

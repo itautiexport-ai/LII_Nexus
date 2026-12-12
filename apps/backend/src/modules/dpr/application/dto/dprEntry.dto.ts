@@ -25,6 +25,7 @@ export const createDprEntrySchema = z.object({
   totalHelper: z.number().int().min(0).default(0),
   totalContractor: z.number().int().min(0).default(0),
   manpowerDepartmentId: z.string().uuid().optional().nullable(),
+  note: z.string().max(2000).optional().nullable(),
   items: z.array(itemSchema).default([]),
 });
 
@@ -42,5 +43,6 @@ export const updateDprEntrySchema = z.object({
   totalHelper: z.number().int().min(0).optional(),
   totalContractor: z.number().int().min(0).optional(),
   manpowerDepartmentId: z.string().uuid().optional().nullable(),
+  note: z.string().max(2000).optional().nullable(),
   items: z.array(itemSchema).optional(),
 });

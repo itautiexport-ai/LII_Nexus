@@ -14,6 +14,20 @@ export function MyFmsPage() {
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [inputData, setInputData] = useState<any>({});
   const [submitting, setSubmitting] = useState(false);
+  const [savingNote, setSavingNote] = useState(false);
+  const [standaloneNote, setStandaloneNote] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
+  const [updatingNote, setUpdatingNote] = useState(false);
+
+  const getStepNotes = (task: any): Array<{ id?: string; text: string; authorName?: string; createdAt?: string }> => {
+    const notes = Array.isArray(task?.inputData?.notes) ? task.inputData.notes : [];
+    if (notes.length > 0) return notes;
+    if (task?.inputData?.comments && String(task.inputData.comments).trim()) {
+      return [{ id: "legacy-comment", text: String(task.inputData.comments).trim(), authorName: task.completedByName || "User", createdAt: task.completedAt }];
+    }
+    return [];
+  };
 
   const fetchTasks = async (status: string) => {
     try {
@@ -73,7 +87,42 @@ export function MyFmsPage() {
     setSelectedTask(task);
     const existingOrderType = task.formData?.orderType || task.inputData?.orderType || "";
     setInputData({ status: "Completed", orderType: existingOrderType, comments: "" });
+    setStandaloneNote("");
     setIsModalOpen(true);
+  };
+
+  const handleSaveNoteOnly = async () => {
+    if (!selectedTask || !standaloneNote.trim()) return;
+    try {
+      setSavingNote(true);
+      const res = await fmsApi.addStepNote(selectedTask.instanceStepId, standaloneNote.trim());
+      setStandaloneNote("");
+      // Update selectedTask live so user sees their saved note immediately
+      setSelectedTask((prev: any) => (prev ? { ...prev, inputData: res.inputData } : prev));
+      fetchTasks(activeTab);
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || "Failed to save note.");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleUpdateNote = async (noteId: string) => {
+    if (!selectedTask || !editingNoteText.trim()) return;
+    try {
+      setUpdatingNote(true);
+      const res = await fmsApi.updateStepNote(selectedTask.instanceStepId, noteId, editingNoteText.trim());
+      setEditingNoteId(null);
+      setEditingNoteText("");
+      setSelectedTask((prev: any) => (prev ? { ...prev, inputData: res.inputData } : prev));
+      fetchTasks(activeTab);
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || "Failed to update note.");
+    } finally {
+      setUpdatingNote(false);
+    }
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -244,11 +293,15 @@ export function MyFmsPage() {
                 <th>Timeline / Due</th>
                 <th>Assigned Date</th>
                 <th>Status</th>
+                <th>Note</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredTasks.map((t) => (
+              {filteredTasks.map((t) => {
+                const stepNotes = getStepNotes(t);
+                const latestNote = stepNotes.length > 0 ? stepNotes[stepNotes.length - 1] : null;
+                return (
                 <tr key={t.instanceStepId}>
                   <td>
                     <div style={{ fontWeight: 700, color: "#0f172a" }}>{t.managerName}</div>
@@ -281,25 +334,65 @@ export function MyFmsPage() {
                     </div>
                   </td>
                   <td>{renderStatusPill(t.status)}</td>
+                  <td style={{ maxWidth: 220 }}>
+                    {latestNote ? (
+                      <div
+                        onClick={() => handleExecuteClick(t)}
+                        title={latestNote.text}
+                        style={{
+                          cursor: "pointer",
+                          background: "#fef3c7",
+                          border: "1px solid #fcd34d",
+                          color: "#92400e",
+                          padding: "4px 8px",
+                          borderRadius: 6,
+                          fontSize: 12,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        📝 {latestNote.text}
+                        {stepNotes.length > 1 ? ` (+${stepNotes.length - 1})` : ""}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleExecuteClick(t)}
+                        style={{
+                          background: "transparent",
+                          border: "1px dashed #cbd5e1",
+                          color: "#64748b",
+                          padding: "3px 8px",
+                          borderRadius: 6,
+                          fontSize: 11.5,
+                          cursor: "pointer",
+                        }}
+                      >
+                        + Add Note
+                      </button>
+                    )}
+                  </td>
                   <td style={{ textAlign: "right" }}>
                     {t.status === "Under Process" ? (
                       <button
                         className="my-fms-btn-action"
                         onClick={() => handleExecuteClick(t)}
                       >
-                        ⚡ Execute Step
+                        ⚡ Execute / Note
                       </button>
                     ) : (
                       <button
                         className="my-fms-btn-secondary"
                         onClick={() => handleExecuteClick(t)}
                       >
-                        👁️ View Details
+                        👁️ View / Note
                       </button>
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -427,6 +520,126 @@ export function MyFmsPage() {
                     )}
                   </div>
                 )}
+                {/* Step Notes / Delay Reasons (visible to Admin in FMS Grid View) */}
+                <div
+                  style={{
+                    marginTop: "16px",
+                    padding: "14px",
+                    borderRadius: "10px",
+                    background: "#fffbeb",
+                    border: "1px solid #fde68a",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: "13px", color: "#92400e", marginBottom: "8px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span>📝 Note</span>
+                    <span style={{ fontSize: "11px", fontWeight: 600, color: "#b45309" }}>
+                      {getStepNotes(selectedTask).length} note(s)
+                    </span>
+                  </div>
+
+                  {getStepNotes(selectedTask).length > 0 && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px", maxHeight: "150px", overflowY: "auto" }}>
+                      {getStepNotes(selectedTask).map((n, idx) => {
+                        const nId = n.id || `note-${idx}`;
+                        const isEditingThis = editingNoteId === nId;
+                        return (
+                          <div
+                            key={nId}
+                            style={{
+                              background: "#ffffff",
+                              border: "1px solid #fef3c7",
+                              borderRadius: "8px",
+                              padding: "8px 10px",
+                              fontSize: "12.5px",
+                              color: "#1e293b",
+                            }}
+                          >
+                            {isEditingThis ? (
+                              <div>
+                                <textarea
+                                  className="my-fms-input"
+                                  rows={2}
+                                  style={{ width: "100%", fontSize: "12.5px", background: "#ffffff" }}
+                                  value={editingNoteText}
+                                  onChange={(e) => setEditingNoteText(e.target.value)}
+                                />
+                                <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px", marginTop: "6px" }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteId(null);
+                                      setEditingNoteText("");
+                                    }}
+                                    style={{ padding: "4px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", background: "#ffffff", color: "#475569", fontSize: "11.5px", fontWeight: 600, cursor: "pointer" }}
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={updatingNote || !editingNoteText.trim()}
+                                    onClick={() => handleUpdateNote(nId)}
+                                    style={{ padding: "4px 10px", borderRadius: "6px", border: "none", background: editingNoteText.trim() ? "#d97706" : "#cbd5e1", color: "#ffffff", fontSize: "11.5px", fontWeight: 700, cursor: editingNoteText.trim() ? "pointer" : "not-allowed" }}
+                                  >
+                                    {updatingNote ? "Saving..." : "Save"}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
+                                  <div style={{ whiteSpace: "pre-wrap", flex: 1 }}>{n.text}</div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteId(nId);
+                                      setEditingNoteText(n.text);
+                                    }}
+                                    style={{ padding: "2px 7px", borderRadius: "6px", border: "1px solid #fcd34d", background: "#fffbeb", color: "#92400e", fontSize: "11px", fontWeight: 600, cursor: "pointer", flexShrink: 0 }}
+                                  >
+                                    ✏️ Edit
+                                  </button>
+                                </div>
+                                <div style={{ fontSize: "11px", color: "#64748b", marginTop: "4px" }}>
+                                  {n.authorName || "User"}
+                                  {n.createdAt ? ` • ${new Date(n.createdAt).toLocaleString()}` : ""}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
+                    <textarea
+                      className="my-fms-input"
+                      rows={2}
+                      style={{ flex: 1, background: "#ffffff", fontSize: "12.5px" }}
+                      placeholder="Write your note here..."
+                      value={standaloneNote}
+                      onChange={(e) => setStandaloneNote(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveNoteOnly}
+                      disabled={savingNote || !standaloneNote.trim()}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        border: "none",
+                        background: standaloneNote.trim() ? "#d97706" : "#cbd5e1",
+                        color: "#ffffff",
+                        fontWeight: 700,
+                        fontSize: "12.5px",
+                        cursor: standaloneNote.trim() ? "pointer" : "not-allowed",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {savingNote ? "Saving..." : "💾 Save Note"}
+                    </button>
+                  </div>
+                </div>
               </div>
 
               <div style={{ padding: "16px 24px", background: "#f8fafc", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "flex-end", gap: "10px" }}>

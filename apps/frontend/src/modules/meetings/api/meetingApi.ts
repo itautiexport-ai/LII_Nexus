@@ -49,7 +49,7 @@ export interface MOMDocument {
 
 export const meetingApi = {
   async list(params: Record<string, string | undefined> = {}) {
-    const res = await axiosInstance.get("/meetings", { params: { page: 1, pageSize: 20, ...params } });
+    const res = await axiosInstance.get("/meetings", { params: { page: 1, pageSize: 1000, ...params } });
     return { items: res.data.data as MeetingRecord[], totalItems: res.data.meta.totalItems as number };
   },
   async getById(id: string): Promise<MeetingDetail> { return (await axiosInstance.get(`/meetings/${id}`)).data.data; },

@@ -6,6 +6,7 @@ export interface MaterialInwardRecord {
   inwardDate: string;
   supplierName: string;
   poNumber: string | null;
+  invoiceNumber: string | null;
   invoiceChallanNo: string | null;
   invoiceChallanDate: string | null;
   vehicleNumber: string | null;
@@ -14,6 +15,7 @@ export interface MaterialInwardRecord {
   materialName: string;
   quantityReceived: number;
   uom: string;
+  purchasedBy: string | null;
   receivedBy: string | null;
   remarks: string | null;
   photoUrl: string | null;

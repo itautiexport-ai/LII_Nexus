@@ -8,8 +8,10 @@ import { authMiddleware } from "../../../../shared/middlewares/auth.middleware";
 import { requirePermission } from "../../../../shared/middlewares/rbac.middleware";
 import { asyncHandler } from "../../../../shared/utils/asyncHandler";
 import { ComplaintController } from "../controllers/ComplaintController";
+import { LeadSnapService } from "../../application/services/LeadSnapService";
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+const leadSnapService = new LeadSnapService();
 
 const router = Router();
 router.use(authMiddleware);
@@ -28,7 +30,29 @@ router.get("/crm/dashboards/won-lost", requirePermission("crm.dashboard.view"), 
 router.get("/crm/merchant-metrics/me", asyncHandler(CrmDashboardController.myMerchantMetrics));
 router.get("/crm/merchant-metrics/:merchantId", requirePermission("crm.dashboard.view"), asyncHandler(CrmDashboardController.merchantMetricsById));
 
-// Import/export - literal paths before /leads/:id
+// Import/export & Lead Snap - literal paths before /leads/:id
+router.post(
+  "/crm/leads/scan-card",
+  upload.single("image"),
+  asyncHandler(async (req, res) => {
+    const file = (req as any).file;
+    if (!file) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "No business card image uploaded. Please select or capture an image first." },
+      });
+    }
+    try {
+      const result = await leadSnapService.scanBusinessCard(file.buffer, file.mimetype);
+      return res.json({ success: true, data: result });
+    } catch (err: any) {
+      return res.status(422).json({
+        success: false,
+        error: { message: err?.message || "Failed to scan business card image." },
+      });
+    }
+  })
+);
 router.post("/crm/leads/import", requirePermission("crm.lead.import"), upload.single("file"), asyncHandler(LeadController.importExcel));
 router.get("/crm/leads/export", requirePermission("crm.lead.export"), asyncHandler(LeadController.exportExcel));
 

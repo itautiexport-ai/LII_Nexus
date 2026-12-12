@@ -13,6 +13,7 @@ export interface DprEntry {
   totalHelper: number;
   totalContractor: number;
   manpowerDepartmentId: string | null;
+  note?: string | null;
   submittedBy: string;
   createdAt: Date;
   updatedAt: Date;

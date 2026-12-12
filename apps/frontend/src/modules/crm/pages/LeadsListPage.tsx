@@ -106,7 +106,7 @@ export default function LeadsListPage() {
       {importMessage && <p style={{ fontSize: 13, color: importMessage.includes("Imported") ? "#1a7f37" : "#c0392b", marginBottom: 12 }}>{importMessage}</p>}
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-        <input placeholder="Search name, company, code, email..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} style={{ padding: 6, minWidth: 240, border: "1px solid #ccc", borderRadius: 4 }} />
+        <input placeholder="Search name, company, country, city, code, email..." value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} style={{ padding: 6, minWidth: 260, border: "1px solid #ccc", borderRadius: 4 }} />
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} style={{ padding: 6, border: "1px solid #ccc", borderRadius: 4 }}>
           <option value="">All statuses</option>
           <option value="active">Active</option><option value="won">Won</option><option value="lost">Lost</option><option value="dead">Dead</option><option value="dormant">Dormant</option>

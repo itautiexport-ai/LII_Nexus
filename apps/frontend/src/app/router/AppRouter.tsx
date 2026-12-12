@@ -52,6 +52,8 @@ import CommandCenterPage from "../../modules/commandcenter/pages/CommandCenterPa
 import LeadsListPage from "../../modules/crm/pages/LeadsListPage";
 import LeadCommandCenterPage from "../../modules/crm/pages/LeadCommandCenterPage";
 import LeadFormPage from "../../modules/crm/pages/LeadFormPage";
+import LeadSnapPage from "../../modules/crm/pages/LeadSnapPage";
+import LaxmiCrmViewerPage from "../../modules/crm/pages/LaxmiCrmViewerPage";
 import LeadDetailPage from "../../modules/crm/pages/LeadDetailPage";
 import CrmDashboardsPage from "../../modules/crm/pages/CrmDashboardsPage";
 import { UserDelegationPage } from "../../modules/userdashboard/pages/UserDelegationPage";
@@ -101,6 +103,7 @@ import AppraisalIndexPage from "../../modules/reports/pages/AppraisalIndexPage";
 import DashboardWidgetsPage from "../../modules/reports/pages/DashboardWidgetsPage";
 import DailyProductionReportPage from "../../modules/reports/pages/DailyProductionReportPage";
 import DetailedProductionReportPage from "../../modules/reports/pages/DetailedProductionReportPage";
+import DailyReportPage from "../../modules/reports/pages/DailyReportPage";
 import LeadReportPage from "../../modules/reports/pages/LeadReportPage";
 import MyBehaviourPage from "../../modules/behaviour/pages/MyBehaviourPage";
 import BehaviourAnalyticsPage from "../../modules/behaviour/pages/BehaviourAnalyticsPage";
@@ -387,6 +390,9 @@ export default function AppRouter() {
           <Route path="crm/command-center" element={<LeadCommandCenterPage />} />
           <Route path="crm/lead-command-center" element={<LeadCommandCenterPage />} />
           <Route path="crm/leads/new" element={<LeadFormPage />} />
+          <Route path="crm/leads/snap" element={<LeadSnapPage />} />
+          <Route path="crm/laxmi-crm/lcrm1" element={<LaxmiCrmViewerPage variant="lcrm1" />} />
+          <Route path="crm/laxmi-crm/lcrm2" element={<LaxmiCrmViewerPage variant="lcrm2" />} />
           <Route path="crm/leads/edit/:id" element={<LeadFormPage />} />
           <Route path="crm/leads/:id/edit" element={<LeadFormPage />} />
           <Route path="crm/leads/:id" element={<LeadDetailPage />} />
@@ -445,6 +451,7 @@ export default function AppRouter() {
           <Route path="reports/lead-report" element={<LeadReportPage />} />
           <Route path="reports/dashboard" element={<DashboardWidgetsPage />} />
           <Route path="reports/production-hub" element={<ProductionReportHubPage />} />
+          <Route path="reports/daily-report" element={<DailyReportPage />} />
           <Route path="reports/daily-production" element={<DailyProductionReportPage />} />
           <Route path="reports/detailed-production" element={<DetailedProductionReportPage />} />
           <Route path="reports/office-em" element={<OfficeEmReportPage />} />

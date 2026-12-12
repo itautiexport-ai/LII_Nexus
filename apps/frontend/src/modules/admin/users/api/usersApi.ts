@@ -21,7 +21,7 @@ export interface UserRecord {
 
 export const usersApi = {
   async list(search = ""): Promise<UserRecord[]> {
-    const res = await axiosInstance.get("/users", { params: { search, page: 1, pageSize: 50 } });
+    const res = await axiosInstance.get("/users", { params: { search, page: 1, pageSize: 1000 } });
     return res.data.data;
   },
   async create(payload: {

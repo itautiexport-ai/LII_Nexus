@@ -20,6 +20,60 @@ export function FmsGridViewPage() {
   const [fmsName, setFmsName] = useState<string>("");
   const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
   const [selectedInstances, setSelectedInstances] = useState<string[]>([]);
+  const [noteModal, setNoteModal] = useState<{
+    instanceStepId: string;
+    referenceTitle: string;
+    stepName: string;
+    notes: Array<{ id?: string; text: string; authorName?: string; createdAt?: string }>;
+    canAdd: boolean;
+  } | null>(null);
+  const [newNoteText, setNewNoteText] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState("");
+  const [updatingNote, setUpdatingNote] = useState(false);
+
+  const extractStepNotes = (stepData: any): Array<{ id?: string; text: string; authorName?: string; createdAt?: string; updatedAt?: string }> => {
+    const notes = Array.isArray(stepData?.inputData?.notes) ? stepData.inputData.notes : [];
+    if (notes.length > 0) return notes;
+    if (stepData?.inputData?.comments && String(stepData.inputData.comments).trim()) {
+      return [{ id: "legacy-comment", text: String(stepData.inputData.comments).trim(), authorName: stepData.completedByName || "User", createdAt: stepData.completedAt }];
+    }
+    return [];
+  };
+
+  const handleSaveGridNote = async () => {
+    if (!noteModal || !newNoteText.trim()) return;
+    try {
+      setSavingNote(true);
+      const res = await fmsApi.addStepNote(noteModal.instanceStepId, newNoteText.trim());
+      setNewNoteText("");
+      setNoteModal((prev) => (prev ? { ...prev, notes: res.notes || prev.notes } : prev));
+      fetchData();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || "Failed to save note.");
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleUpdateGridNote = async (noteId: string) => {
+    if (!noteModal || !editingNoteText.trim()) return;
+    try {
+      setUpdatingNote(true);
+      const res = await fmsApi.updateStepNote(noteModal.instanceStepId, noteId, editingNoteText.trim());
+      setEditingNoteId(null);
+      setEditingNoteText("");
+      setNoteModal((prev) => (prev ? { ...prev, notes: res.notes || prev.notes } : prev));
+      fetchData();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || "Failed to update note.");
+    } finally {
+      setUpdatingNote(false);
+    }
+  };
 
   const user = useAuthStore((s) => s.user);
   const isSystemAdmin = useIsSystemAdmin();
@@ -256,7 +310,7 @@ export function FmsGridViewPage() {
                     return (
                       <th
                         key={step.id}
-                        colSpan={5}
+                        colSpan={6}
                         data-no-filter="true"
                         style={getStickyHeaderStyle(undefined, {
                           topOffset: 0,
@@ -320,6 +374,7 @@ export function FmsGridViewPage() {
                       <th style={getStickyHeaderStyle(undefined, { topOffset: "38px", customStyle: { ...subHeaderStyle, width: "155px", minWidth: "155px", maxWidth: "155px" } })} data-no-filter="true">Actual Date</th>
                       <th style={getStickyHeaderStyle(undefined, { topOffset: "38px", customStyle: { ...subHeaderStyle, width: "100px", minWidth: "100px", maxWidth: "100px" } })} data-no-filter="true">Delay</th>
                       <th style={getStickyHeaderStyle(undefined, { topOffset: "38px", customStyle: { ...subHeaderStyle, width: "135px", minWidth: "135px", maxWidth: "135px" } })} data-no-filter="true">Status</th>
+                      <th style={getStickyHeaderStyle(undefined, { topOffset: "38px", customStyle: { ...subHeaderStyle, width: "170px", minWidth: "170px", maxWidth: "170px" } })} data-no-filter="true">Note</th>
                     </React.Fragment>
                   ))}
                 </tr>
@@ -327,7 +382,7 @@ export function FmsGridViewPage() {
               <tbody>
                 {instances.length === 0 ? (
                   <tr>
-                    <td colSpan={5 + steps.length * 5 + (isSystemAdmin ? 2 : 0)} style={{ padding: "3rem", textAlign: "center", color: "#94a3b8" }}>
+                    <td colSpan={5 + steps.length * 6 + (isSystemAdmin ? 2 : 0)} style={{ padding: "3rem", textAlign: "center", color: "#94a3b8" }}>
                       No forms submitted yet.
                     </td>
                   </tr>
@@ -732,6 +787,79 @@ export function FmsGridViewPage() {
                                   )}
                                 </div>
                               </td>
+                              <td style={{ ...cellStyle, background: bgColor, width: "170px", minWidth: "170px", maxWidth: "170px" }}>
+                                {(() => {
+                                  const stepNotes = extractStepNotes(stepData);
+                                  const latest = stepNotes.length > 0 ? stepNotes[stepNotes.length - 1] : null;
+                                  const canAddNoteHere = Boolean(stepData?.id) && (isAdminOrManagement || isDoer);
+                                  if (latest) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        title={latest.text}
+                                        onClick={() => {
+                                          if (!stepData?.id) return;
+                                          setNewNoteText("");
+                                          setNoteModal({
+                                            instanceStepId: stepData.id,
+                                            referenceTitle: instance.referenceTitle,
+                                            stepName: step.stepName,
+                                            notes: stepNotes,
+                                            canAdd: canAddNoteHere,
+                                          });
+                                        }}
+                                        style={{
+                                          width: "100%",
+                                          textAlign: "left",
+                                          background: "#fef3c7",
+                                          border: "1px solid #fcd34d",
+                                          color: "#92400e",
+                                          borderRadius: "6px",
+                                          padding: "4px 7px",
+                                          fontSize: "0.7rem",
+                                          fontWeight: 600,
+                                          cursor: "pointer",
+                                          overflow: "hidden",
+                                          textOverflow: "ellipsis",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        📝 {latest.text}
+                                        {stepNotes.length > 1 ? ` (+${stepNotes.length - 1})` : ""}
+                                      </button>
+                                    );
+                                  }
+                                  if (canAddNoteHere) {
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setNewNoteText("");
+                                          setNoteModal({
+                                            instanceStepId: stepData.id,
+                                            referenceTitle: instance.referenceTitle,
+                                            stepName: step.stepName,
+                                            notes: [],
+                                            canAdd: true,
+                                          });
+                                        }}
+                                        style={{
+                                          background: "transparent",
+                                          border: "1px dashed #cbd5e1",
+                                          color: "#64748b",
+                                          borderRadius: "6px",
+                                          padding: "3px 8px",
+                                          fontSize: "0.68rem",
+                                          cursor: "pointer",
+                                        }}
+                                      >
+                                        + Add Note
+                                      </button>
+                                    );
+                                  }
+                                  return <span style={{ color: "#cbd5e1", fontSize: "0.75rem" }}>—</span>;
+                                })()}
+                              </td>
                             </React.Fragment>
                           );
                         })}
@@ -744,6 +872,265 @@ export function FmsGridViewPage() {
           )}
         </div>
       </div>
+
+      {/* Step Notes Modal (Admin & Doer view/add delay reason notes) */}
+      {noteModal && (
+        <div
+          onClick={() => setNoteModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.5)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 520,
+              background: "#ffffff",
+              borderRadius: 14,
+              boxShadow: "0 20px 50px rgba(15, 23, 42, 0.25)",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                padding: "16px 20px",
+                background: "#0f172a",
+                color: "#ffffff",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: 15 }}>📝 Note</div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingNoteId(null);
+                  setNoteModal(null);
+                }}
+                style={{
+                  background: "rgba(255,255,255,0.12)",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: 6,
+                  padding: "4px 9px",
+                  cursor: "pointer",
+                  fontWeight: 700,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: 20 }}>
+              {noteModal.notes.length === 0 ? (
+                <div
+                  style={{
+                    padding: "20px 14px",
+                    textAlign: "center",
+                    color: "#64748b",
+                    background: "#f8fafc",
+                    borderRadius: 10,
+                    border: "1px dashed #cbd5e1",
+                    fontSize: 13,
+                    marginBottom: 16,
+                  }}
+                >
+                  No notes added yet.
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
+                    maxHeight: 260,
+                    overflowY: "auto",
+                    marginBottom: 16,
+                  }}
+                >
+                  {noteModal.notes.map((n, idx) => {
+                    const nId = n.id || `note-${idx}`;
+                    const isEditingThis = editingNoteId === nId;
+                    return (
+                      <div
+                        key={nId}
+                        style={{
+                          background: "#fffbeb",
+                          border: "1px solid #fde68a",
+                          borderRadius: 10,
+                          padding: "10px 12px",
+                        }}
+                      >
+                        {isEditingThis ? (
+                          <div>
+                            <textarea
+                              rows={2}
+                              value={editingNoteText}
+                              onChange={(e) => setEditingNoteText(e.target.value)}
+                              style={{
+                                width: "100%",
+                                padding: "8px 10px",
+                                borderRadius: 6,
+                                border: "1px solid #f59e0b",
+                                background: "#ffffff",
+                                fontSize: 13,
+                                outline: "none",
+                                resize: "vertical",
+                              }}
+                            />
+                            <div style={{ display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 8 }}>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteId(null);
+                                  setEditingNoteText("");
+                                }}
+                                style={{
+                                  padding: "4px 10px",
+                                  borderRadius: 6,
+                                  border: "1px solid #cbd5e1",
+                                  background: "#ffffff",
+                                  color: "#475569",
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={updatingNote || !editingNoteText.trim()}
+                                onClick={() => handleUpdateGridNote(nId)}
+                                style={{
+                                  padding: "4px 12px",
+                                  borderRadius: 6,
+                                  border: "none",
+                                  background: editingNoteText.trim() ? "#d97706" : "#cbd5e1",
+                                  color: "#ffffff",
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  cursor: editingNoteText.trim() ? "pointer" : "not-allowed",
+                                }}
+                              >
+                                {updatingNote ? "Saving..." : "Save"}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                              <div style={{ fontSize: 13.5, color: "#0f172a", whiteSpace: "pre-wrap", lineHeight: 1.5, flex: 1 }}>
+                                {n.text}
+                              </div>
+                              {noteModal.canAdd && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingNoteId(nId);
+                                    setEditingNoteText(n.text);
+                                  }}
+                                  style={{
+                                    padding: "3px 8px",
+                                    borderRadius: 6,
+                                    border: "1px solid #fcd34d",
+                                    background: "#ffffff",
+                                    color: "#92400e",
+                                    fontSize: 11.5,
+                                    fontWeight: 600,
+                                    cursor: "pointer",
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  ✏️ Edit
+                                </button>
+                              )}
+                            </div>
+                            <div style={{ fontSize: 11.5, color: "#92400e", marginTop: 6, fontWeight: 600 }}>
+                              — {n.authorName || "User"}
+                              {n.createdAt ? ` • ${new Date(n.createdAt).toLocaleString()}` : ""}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {noteModal.canAdd && (
+                <div>
+                  <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
+                    Add Note
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newNoteText}
+                    onChange={(e) => setNewNoteText(e.target.value)}
+                    placeholder="Write your note here..."
+                    style={{
+                      width: "100%",
+                      padding: "10px 12px",
+                      borderRadius: 8,
+                      border: "1px solid #cbd5e1",
+                      fontSize: 13,
+                      outline: "none",
+                      resize: "vertical",
+                    }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingNoteId(null);
+                        setNoteModal(null);
+                      }}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: 8,
+                        border: "1px solid #cbd5e1",
+                        background: "#ffffff",
+                        color: "#334155",
+                        fontWeight: 600,
+                        fontSize: 13,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingNote || !newNoteText.trim()}
+                      onClick={handleSaveGridNote}
+                      style={{
+                        padding: "8px 16px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: newNoteText.trim() ? "#d97706" : "#cbd5e1",
+                        color: "#ffffff",
+                        fontWeight: 700,
+                        fontSize: 13,
+                        cursor: newNoteText.trim() ? "pointer" : "not-allowed",
+                      }}
+                    >
+                      {savingNote ? "Saving..." : "💾 Save Note"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Freeze Panes Modal */}
       <TableFreezeModal

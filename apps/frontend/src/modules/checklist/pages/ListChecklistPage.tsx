@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import * as XLSX from "xlsx";
 import { standaloneChecklistApi, StandaloneChecklist } from "../api/checklistApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useCanDelete, useIsAdminOrManagement } from "../../auth/hooks/usePermissions";
@@ -125,16 +126,77 @@ export function ListChecklistPage() {
     }
   };
 
+  const handleDownloadChecklist = () => {
+    const rows = checklists.map((c, idx) => {
+      const rawDate = (c as any).planned_date || c.plannedDate;
+      return {
+        "S.No": idx + 1,
+        "Task Name": (c as any).task_name || c.taskName || "",
+        "Assigned To": (c as any).assignee_name || "Unknown",
+        "Assigned By": (c as any).assigner_name || "",
+        "Planned Date": rawDate ? new Date(rawDate).toLocaleString() : "",
+        "Priority": c.priority || "",
+        "Mode": c.mode || "",
+        "Frequency": c.frequency || "",
+      };
+    });
+
+    const worksheet =
+      rows.length > 0
+        ? XLSX.utils.json_to_sheet(rows)
+        : XLSX.utils.aoa_to_sheet([
+            ["S.No", "Task Name", "Assigned To", "Assigned By", "Planned Date", "Priority", "Mode", "Frequency"],
+          ]);
+
+    worksheet["!cols"] = [
+      { wch: 6 },
+      { wch: 32 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 22 },
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 14 },
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Checklists");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(workbook, `Checklists_${dateTag}.xlsx`);
+  };
+
   return (
     <div className="chk-container">
       <div className="chk-card">
-        <div className="chk-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div className="chk-card-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <h2 className="chk-title" style={{ margin: 0 }}>LIST CHECKLISTS</h2>
-          <TableFreezeButton
-            onClick={openFreezeModal}
-            effectiveFreezeCount={effectiveFreezeCount}
-            isHeaderFrozen={freezeSettings.freezeHeader}
-          />
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              onClick={handleDownloadChecklist}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 14px",
+                borderRadius: 8,
+                border: "none",
+                background: "linear-gradient(135deg, #16a34a, #059669)",
+                color: "#ffffff",
+                fontWeight: 700,
+                fontSize: 13,
+                cursor: "pointer",
+                boxShadow: "0 2px 6px rgba(22, 163, 74, 0.25)",
+              }}
+            >
+              📥 Download Checklist
+            </button>
+            <TableFreezeButton
+              onClick={openFreezeModal}
+              effectiveFreezeCount={effectiveFreezeCount}
+              isHeaderFrozen={freezeSettings.freezeHeader}
+            />
+          </div>
         </div>
         <div className="chk-card-content" style={{ padding: 0 }}>
           {loading ? (

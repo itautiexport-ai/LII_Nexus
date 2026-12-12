@@ -166,6 +166,7 @@ class TableFilterEnhancer {
   observer: MutationObserver | null = null;
   currentPage = 1;
   pageSize = 50;
+  lastRowCount = -1;
   paginationControls: HTMLDivElement | null = null;
   pageSizeSelector: HTMLSelectElement | null = null;
   infoLabel: HTMLDivElement | null = null;
@@ -183,6 +184,15 @@ class TableFilterEnhancer {
 
     this.observer = new MutationObserver(() => {
       this.observer?.disconnect();
+      const currentRowCount = this.tbody
+        ? Array.from(this.tbody.querySelectorAll("tr")).filter(
+            (r) => !r.classList.contains("table-filter-no-results-row") && !r.querySelector("th")
+          ).length
+        : 0;
+      if (this.lastRowCount !== -1 && currentRowCount !== this.lastRowCount) {
+        this.currentPage = 1;
+      }
+      this.lastRowCount = currentRowCount;
       this.updateFilterBarOptions();
       this.applyAllFilters();
       this.observer?.observe(this.tbody!, { childList: true });
@@ -237,6 +247,7 @@ class TableFilterEnhancer {
     
     this.searchInput.addEventListener("input", () => {
       this.globalSearchQuery = this.searchInput!.value.toLowerCase().trim();
+      this.currentPage = 1;
       this.applyAllFilters();
       this.updateResetButtonState();
     });
@@ -295,6 +306,7 @@ class TableFilterEnhancer {
         } else {
           this.activeFilters.set(index, selectedVal);
         }
+        this.currentPage = 1;
         this.applyAllFilters();
         this.updateResetButtonState();
       });
@@ -405,6 +417,7 @@ class TableFilterEnhancer {
             } else {
               this.activeFilters.set(index, selectedVal);
             }
+            this.currentPage = 1;
             this.applyAllFilters();
             this.updateResetButtonState();
           });
@@ -467,7 +480,7 @@ class TableFilterEnhancer {
 
   getUniqueColumnValues(colIndex: number): string[] {
     if (!this.tbody) return [];
-    const values = new Set<string>();
+    const valuesByLower = new Map<string, string>();
     
     const rows = Array.from(this.tbody.querySelectorAll("tr"));
     rows.forEach((row) => {
@@ -478,11 +491,14 @@ class TableFilterEnhancer {
       if (cell) {
         const filterAttr = cell.getAttribute("data-filter-value");
         const text = (filterAttr !== null ? filterAttr : cell.textContent?.trim()) || "(Blank)";
-        values.add(text);
+        const lowerKey = text.toLowerCase();
+        if (!valuesByLower.has(lowerKey)) {
+          valuesByLower.set(lowerKey, text);
+        }
       }
     });
 
-    return Array.from(values).sort((a, b) => a.localeCompare(b));
+    return Array.from(valuesByLower.values()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }
 
   applyAllFilters() {
@@ -504,7 +520,7 @@ class TableFilterEnhancer {
         if (cell) {
           const filterAttr = cell.getAttribute("data-filter-value");
           const val = (filterAttr !== null ? filterAttr : cell.textContent?.trim()) || "(Blank)";
-          if (val !== filterVal) {
+          if (val.toLowerCase() !== filterVal.toLowerCase()) {
             matchesFilters = false;
             break;
           }
@@ -590,6 +606,7 @@ class TableFilterEnhancer {
   clearAllFilters() {
     this.activeFilters.clear();
     this.globalSearchQuery = "";
+    this.currentPage = 1;
     
     if (this.searchInput) {
       this.searchInput.value = "";

@@ -73,6 +73,32 @@ export interface LeadDetail extends LeadRecord {
   files: { id: string; fileName: string; fileUrl: string }[];
 }
 
+export interface LeadSnapFieldIssue {
+  field: string;
+  reason: string;
+}
+
+export interface LeadSnapResult {
+  isBusinessCard: boolean;
+  imageQuality: "good" | "fair" | "poor";
+  qualityIssues: string[];
+  extracted: {
+    buyerName: string;
+    companyName: string;
+    contactNumber: string;
+    alternateNumber: string;
+    email: string;
+    alternateEmail: string;
+    country: string;
+    city: string;
+    website: string;
+    address: string;
+    designation: string;
+  };
+  unreadableFields: LeadSnapFieldIssue[];
+  warnings: string[];
+}
+
 export const crmApi = {
   async listMessages(leadId: string): Promise<LeadMessage[]> {
     const res = await axiosInstance.get(`/crm/leads/${leadId}/messages`);
@@ -115,6 +141,14 @@ export const crmApi = {
   async addFile(id: string, fileName: string, fileUrl: string) {
     const res = await axiosInstance.post(`/crm/leads/${id}/files`, { fileName, fileUrl });
     return res.data.data;
+  },
+  async scanBusinessCard(file: File): Promise<LeadSnapResult> {
+    const formData = new FormData();
+    formData.append("image", file);
+    const res = await axiosInstance.post("/crm/leads/scan-card", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data.data as LeadSnapResult;
   },
   async exportExcel() {
     const res = await axiosInstance.get("/crm/leads/export", { responseType: "blob" });

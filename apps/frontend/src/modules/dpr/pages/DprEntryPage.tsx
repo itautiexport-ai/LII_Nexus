@@ -53,6 +53,8 @@ export default function DprEntryPage() {
     manpowerDepartmentId: "",
   });
 
+  const [note, setNote] = useState("");
+
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -62,7 +64,8 @@ export default function DprEntryPage() {
   // Load masters & today's entries
   const loadData = async () => {
     try {
-      const [deps, shiftList, empList, meRes, entriesRes, woodTypesRes, hodsRes] = await Promise.all([
+      setError(null);
+      const [depsRes, shiftRes, empRes, meRes, entriesRes, woodTypesRes, hodsRes] = await Promise.allSettled([
         departmentsApi.list(),
         shiftsApi.list(),
         employeesApi.listForDropdown(),
@@ -72,14 +75,22 @@ export default function DprEntryPage() {
         masterDataApi.getHods(),
       ]);
 
+      const deps = depsRes.status === "fulfilled" ? depsRes.value : [];
+      const shiftList = shiftRes.status === "fulfilled" ? shiftRes.value : [];
+      const empList = empRes.status === "fulfilled" ? empRes.value : [];
+      const woodList = woodTypesRes.status === "fulfilled" ? woodTypesRes.value : [];
+      const hodList = hodsRes.status === "fulfilled" ? hodsRes.value : [];
+      const todayList = entriesRes.status === "fulfilled" ? entriesRes.value.items : [];
+
       setDepartments(deps);
       setShifts(shiftList);
       setEmployees(empList.filter((e: any) => e.status === "active"));
-      setWoodTypes(woodTypesRes.filter((w: any) => w.status === "active"));
-      setHods(hodsRes);
-      setTodayEntries(entriesRes.items);
+      setWoodTypes(woodList.filter((w: any) => w.status === "active"));
+      setHods(hodList);
+      setTodayEntries(todayList);
 
-      const resolvedEmployeeId = meRes.data.data?.id ?? null;
+      const resolvedEmployeeId =
+        meRes.status === "fulfilled" ? (meRes.value.data?.data?.id ?? null) : null;
       setMyEmployeeId(resolvedEmployeeId);
 
       const generalShift = shiftList.find((s) => s.name.toLowerCase() === "general");
@@ -91,6 +102,10 @@ export default function DprEntryPage() {
         shiftId: defaultShiftId,
         supervisorId: "",
       }));
+
+      if (depsRes.status === "rejected" && shiftRes.status === "rejected" && empRes.status === "rejected") {
+        setError("Failed to load departments, shifts, or employee data.");
+      }
     } catch (err) {
       console.error("Failed to load data", err);
       setError("Failed to load departments, shifts, or employee data.");
@@ -235,6 +250,7 @@ export default function DprEntryPage() {
         totalHelper: Number(manpower.totalHelper) || 0,
         totalContractor: Number(manpower.totalContractor) || 0,
         manpowerDepartmentId: manpower.manpowerDepartmentId || null,
+        note: note.trim() || null,
         items: items.map(item => ({
           ...item,
           orderQty: Number(item.orderQty) || 0,
@@ -265,6 +281,8 @@ export default function DprEntryPage() {
         totalContractor: "",
         manpowerDepartmentId: "",
       });
+
+      setNote("");
 
       setHeader(h => ({
         ...h,
@@ -719,6 +737,24 @@ export default function DprEntryPage() {
                     readOnly
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Note Section */}
+            <div className="dpr-card">
+              <div className="card-header">
+                <span className="card-icon">📝</span> Note
+              </div>
+              <div>
+                <label className="dpr-label">NOTE (OPTIONAL)</label>
+                <textarea
+                  className="dpr-input"
+                  rows={3}
+                  placeholder="Write any note or remarks for this DPR entry..."
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  style={{ resize: "vertical" }}
+                />
               </div>
             </div>
 

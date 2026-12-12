@@ -24,6 +24,7 @@ function mapRow(row: any): DprEntry {
     totalHelper: row.total_helper,
     totalContractor: row.total_contractor,
     manpowerDepartmentId: row.manpower_department_id,
+    note: row.note ?? null,
     submittedBy: row.submitted_by,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -59,6 +60,21 @@ const WITH_CONTEXT_SELECT = `
 `;
 
 export class MySqlDprEntryRepository implements IDprEntryRepository {
+  private noteColumnEnsured = false;
+
+  private async ensureNoteColumn(): Promise<void> {
+    if (this.noteColumnEnsured) return;
+    try {
+      await pool.query("ALTER TABLE dpr_entries ADD COLUMN note TEXT NULL");
+    } catch (err: any) {
+      // Ignore duplicate column error (ER_DUP_FIELDNAME = 1060)
+      if (err?.errno !== 1060 && err?.code !== "ER_DUP_FIELDNAME") {
+        console.warn("Could not ensure note column on dpr_entries:", err?.message);
+      }
+    }
+    this.noteColumnEnsured = true;
+  }
+
   private async attachItems(entries: DprEntryWithContext[]): Promise<DprEntryWithContext[]> {
     if (entries.length === 0) return entries;
     const ids = entries.map((e) => e.id);
@@ -138,6 +154,7 @@ export class MySqlDprEntryRepository implements IDprEntryRepository {
   }
 
   async create(data: CreateDprEntryData): Promise<DprEntry> {
+    await this.ensureNoteColumn();
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -146,12 +163,12 @@ export class MySqlDprEntryRepository implements IDprEntryRepository {
         `INSERT INTO dpr_entries
           (id, entry_date, shift_id, factory_department_id, supervisor_id, hod_id,
            total_target, uom, total_achievement, total_rework,
-           total_operator, total_helper, total_contractor, manpower_department_id, submitted_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           total_operator, total_helper, total_contractor, manpower_department_id, note, submitted_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           data.id, data.entryDate, data.shiftId, data.factoryDepartmentId, data.supervisorId, data.hodId ?? null,
           data.totalTarget, data.uom, data.totalAchievement, data.totalRework,
-          data.totalOperator, data.totalHelper, data.totalContractor, data.manpowerDepartmentId ?? null, data.submittedBy,
+          data.totalOperator, data.totalHelper, data.totalContractor, data.manpowerDepartmentId ?? null, data.note ?? null, data.submittedBy,
         ]
       );
 
@@ -182,6 +199,7 @@ export class MySqlDprEntryRepository implements IDprEntryRepository {
   }
 
   async update(id: string, changes: UpdateDprEntryData & { totalAchievement?: number; totalRework?: number }): Promise<DprEntry> {
+    await this.ensureNoteColumn();
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -200,6 +218,7 @@ export class MySqlDprEntryRepository implements IDprEntryRepository {
         totalHelper: "total_helper",
         totalContractor: "total_contractor",
         manpowerDepartmentId: "manpower_department_id",
+        note: "note",
       };
       const fields: string[] = [];
       const values: unknown[] = [];
