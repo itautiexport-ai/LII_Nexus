@@ -128,7 +128,7 @@ export function MyFmsPage() {
   const handleExecuteClick = (task: any) => {
     setSelectedTask(task);
     const existingOrderType = task.formData?.orderType || task.inputData?.orderType || "";
-    setInputData({ status: "Completed", orderType: existingOrderType, comments: "" });
+    setInputData({ status: "Completed", orderType: existingOrderType });
     setStandaloneNote("");
     setIsModalOpen(true);
   };
@@ -692,16 +692,6 @@ export function MyFmsPage() {
                       </div>
                     )}
 
-                    <div className="my-fms-form-group" style={{ marginTop: "16px" }}>
-                      <label className="my-fms-label">Execution Remarks / Comments</label>
-                      <textarea
-                        className="my-fms-input"
-                        rows={3}
-                        placeholder="Enter step completion notes or updates..."
-                        value={inputData.comments || ""}
-                        onChange={(e) => setInputData({ ...inputData, comments: e.target.value })}
-                      />
-                    </div>
                   </>
                 ) : (
                   <div>
