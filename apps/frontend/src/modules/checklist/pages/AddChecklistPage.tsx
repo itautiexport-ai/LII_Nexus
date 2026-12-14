@@ -18,6 +18,11 @@ const DAYS_OF_WEEK = [
 export function AddChecklistPage() {
   const user = useAuthStore(s => s.user);
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const adminEmployees = employees.filter(
+    employee =>
+      employee.status === "active" &&
+      employee.designationTitle?.trim().toUpperCase() === "ADMIN"
+  );
   const [isAllowed, setIsAllowed] = useState<boolean | null>(null);
   const [formData, setFormData] = useState({
     taskName: "",
@@ -53,10 +58,6 @@ export function AddChecklistPage() {
       .getMe()
       .then((me) => {
         if (me) {
-          setFormData((prev) => ({
-            ...prev,
-            assignBy: prev.assignBy || me.id,
-          }));
           if (!isSystemAdmin) {
             const title = me.designationTitle?.trim().toLowerCase() || "";
             setIsAllowed(
@@ -80,12 +81,18 @@ export function AddChecklistPage() {
       .list()
       .then((list) => {
         setEmployees(list);
-        if (list.length > 0) {
-          setFormData((prev) => {
-            if (prev.assignBy) return prev;
-            return { ...prev, assignBy: list[0].id };
-          });
-        }
+
+        setFormData(prev => ({
+          ...prev,
+          assignBy: list.some(
+            employee =>
+              employee.id === prev.assignBy &&
+              employee.status === "active" &&
+              employee.designationTitle?.trim().toUpperCase() === "ADMIN"
+          )
+            ? prev.assignBy
+            : "",
+        }));
       })
       .catch(console.error);
   }, [user]);
@@ -237,7 +244,7 @@ export function AddChecklistPage() {
                 <label className="chk-label">Assign By <span className="chk-required">*</span></label>
                 <select name="assignBy" required value={formData.assignBy} onChange={handleChange} className="chk-select">
                   <option value="">Select Employee</option>
-                  {employees.map((e) => (
+                  {adminEmployees.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.fullName} {e.designationTitle ? `(${e.designationTitle})` : ""}
                     </option>

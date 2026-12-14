@@ -53,6 +53,10 @@ export interface EvaluationListItem {
 }
 
 export const performanceEvaluationApi = {
+  async listEmployees() {
+    const res = await axiosInstance.get("/performance-evaluation/employees");
+    return res.data.data as Array<{ id: string; fullName: string; employeeCode: string; departmentName: string | null }>;
+  },
   getEvaluationList: async (): Promise<EvaluationListItem[]> => {
     const response = await axiosInstance.get("/performance-evaluation/list");
     return response.data.data || [];

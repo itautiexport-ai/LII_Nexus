@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { performanceEvaluationApi, EvaluationData } from "../api/performanceEvaluationApi";
-import { employeesApi } from "../../admin/organization/employees/api/employeesApi";
+import { useAuthStore } from "../../auth/hooks/useAuthStore";
 
 export default function HodEvaluationPage() {
+  const userId = useAuthStore(state => state.user?.id);
   const [searchParams] = useSearchParams();
   const urlEmployeeId = searchParams.get("employeeId");
   const [employees, setEmployees] = useState<any[]>([]);
   const [formData, setFormData] = useState<EvaluationData>({
-    employeeId: urlEmployeeId || "",
+    employeeId: "",
     evaluationPeriod: "",
     score: 0,
     comments: "",
@@ -23,13 +24,18 @@ export default function HodEvaluationPage() {
   const [message, setMessage] = useState<{type: "error" | "success", text: string} | null>(null);
 
   useEffect(() => {
-    employeesApi.listForDropdown().then(data => {
+    let cancelled = false;
+    setEmployees([]);
+    setFormData(prev => ({ ...prev, employeeId: "" }));
+    performanceEvaluationApi.listEmployees().then(data => {
+      if (cancelled) return;
       setEmployees(data);
-      if (urlEmployeeId) {
-        setFormData(prev => ({ ...prev, employeeId: urlEmployeeId }));
-      }
-    }).catch(console.error);
-  }, [urlEmployeeId]);
+      setFormData(prev => ({ ...prev, employeeId: data.some(emp => emp.id === urlEmployeeId) ? urlEmployeeId! : "" }));
+    }).catch(() => {
+      if (!cancelled) setMessage({ type: "error", text: "Could not load employees for evaluation. Please retry." });
+    });
+    return () => { cancelled = true; };
+  }, [urlEmployeeId, userId]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -63,7 +69,7 @@ export default function HodEvaluationPage() {
         teamBehaviour: 0, initiative: 0, costSaving: 0 
       });
     } catch (err: any) {
-      setMessage({ type: "error", text: err.message || "Failed to save evaluation." });
+      setMessage({ type: "error", text: err.response?.data?.error || err.message || "Failed to save evaluation." });
     } finally {
       setIsSubmitting(false);
     }

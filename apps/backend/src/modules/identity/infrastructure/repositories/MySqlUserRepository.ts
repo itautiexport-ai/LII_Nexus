@@ -83,7 +83,16 @@ export class MySqlUserRepository implements IUserRepository {
 
     if (fields.length > 0) {
       values.push(id);
-      await pool.query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, values);
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`, values);
+        if (changes.fullName !== undefined) {
+          await conn.query("UPDATE employees SET full_name = ? WHERE user_id = ? AND deleted_at IS NULL", [changes.fullName, id]);
+        }
+        await conn.commit();
+      } catch (error) { await conn.rollback(); throw error; }
+      finally { conn.release(); }
     }
     return (await this.findById(id))!;
   }

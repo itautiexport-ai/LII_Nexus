@@ -6,13 +6,15 @@ import {
   createHrEvaluation, 
   getHrEvaluations,
   dispatchEvaluation,
-  getEvaluationList
+  getEvaluationList,
+  getEvaluationEmployees
 } from "./PerformanceEvaluationController";
 
 const router = Router();
 
 router.use(authMiddleware);
 
+router.get("/employees", getEvaluationEmployees);
 router.get("/list", getEvaluationList);
 router.post("/hod", createHodEvaluation);
 router.get("/hod", getHodEvaluations);

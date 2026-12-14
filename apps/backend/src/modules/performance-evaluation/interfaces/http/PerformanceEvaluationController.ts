@@ -5,17 +5,17 @@ import { createEvaluationSchema } from "../../application/dto/evaluation.dto";
 export const createHodEvaluation = async (req: Request, res: Response) => {
   try {
     const data = createEvaluationSchema.parse(req.body);
-    const record = await performanceEvaluationService.createHodEvaluation(data);
+    const record = await performanceEvaluationService.createHodEvaluation(data, (req as any).user.sub);
     res.status(201).json({ success: true, data: record });
   } catch (error: any) {
     console.error("HOD Evaluation Error:", error);
-    res.status(400).json({ success: false, error: error?.errors ? JSON.stringify(error.errors) : error.message });
+    res.status(error.statusCode || 400).json({ success: false, error: error?.errors ? JSON.stringify(error.errors) : error.message });
   }
 };
 
 export const getHodEvaluations = async (req: Request, res: Response) => {
   try {
-    const records = await performanceEvaluationService.getHodEvaluations();
+    const records = await performanceEvaluationService.getHodEvaluations((req as any).user.sub);
     res.json({ success: true, data: records });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -54,11 +54,20 @@ export const dispatchEvaluation = async (req: Request, res: Response) => {
 
 export const getEvaluationList = async (req: Request, res: Response) => {
   try {
-    const userId = (req as any).user?.id;
+    const userId = (req as any).user?.sub;
     const records = await performanceEvaluationService.getEvaluationList(userId);
     res.json({ success: true, data: records });
   } catch (error: any) {
     console.error("Failed to get evaluation list:", error);
     res.status(500).json({ success: false, error: error.message });
+  }
+};
+
+export const getEvaluationEmployees = async (req: Request, res: Response) => {
+  try {
+    const data = await performanceEvaluationService.listEmployees((req as any).user.sub);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(error.statusCode || 500).json({ success: false, error: error.message });
   }
 };

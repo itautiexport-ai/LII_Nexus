@@ -4,8 +4,17 @@ import { CreateEvaluationDto } from "../dto/evaluation.dto";
 
 import { EvaluationDispatchService } from "./EvaluationDispatchService";
 
+import { evaluationEmployeeScope } from "./EvaluationEmployeeScope";
+
 export class PerformanceEvaluationService {
-  async createHodEvaluation(input: CreateEvaluationDto) {
+  async listEmployees(actorUserId: string) {
+    return (await evaluationEmployeeScope.list(actorUserId)).map(e => ({
+      id: e.id, userId: e.user_id, fullName: e.full_name, employeeCode: e.employee_code,
+      departmentId: e.department_id, departmentName: e.department_name, designationTitle: e.designation_title
+    }));
+  }
+  async createHodEvaluation(input: CreateEvaluationDto, actorUserId: string) {
+    await evaluationEmployeeScope.assertCanEvaluate(actorUserId, input.employeeId);
     const id = randomUUID();
     await pool.query(
       `INSERT INTO hod_evaluations
@@ -16,14 +25,18 @@ export class PerformanceEvaluationService {
     return { id, ...input };
   }
 
-  async getHodEvaluations() {
+  async getHodEvaluations(actorUserId: string) {
+    const ids = (await evaluationEmployeeScope.list(actorUserId)).map(e => e.id);
+    if (!ids.length) return [];
     const [rows] = await pool.query(
-      `SELECT h.*, e.full_name as employee_name, e.employee_code, d.name as department_name, g.title as designation_title
+      `SELECT h.*, COALESCE(u.full_name, e.full_name) as employee_name, e.employee_code, d.name as department_name, g.title as designation_title
        FROM hod_evaluations h
        LEFT JOIN employees e ON h.employee_id = e.id
+       LEFT JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
        LEFT JOIN departments d ON e.department_id = d.id
        LEFT JOIN designations g ON e.designation_id = g.id
-       ORDER BY h.created_at DESC`
+       WHERE h.employee_id IN (?)
+       ORDER BY h.created_at DESC`, [ids]
     );
     return rows;
   }
@@ -41,9 +54,10 @@ export class PerformanceEvaluationService {
 
   async getHrEvaluations() {
     const [rows] = await pool.query(
-      `SELECT h.*, e.full_name as employee_name
+      `SELECT h.*, COALESCE(u.full_name, e.full_name) as employee_name
        FROM hr_evaluations h
        JOIN employees e ON h.employee_id = e.id
+       LEFT JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
        ORDER BY h.created_at DESC`
     );
     return rows;
@@ -52,92 +66,7 @@ export class PerformanceEvaluationService {
   async getEvaluationList(actorUserId: string) {
     const { officeEmService } = await import("../../../reports/application/services/OfficeEmService");
 
-    // 1. Fetch actor's roles & details
-    const [userRows] = await pool.query<any[]>(
-      `SELECT u.id, u.full_name, u.email
-       FROM users u
-       WHERE u.id = ? AND u.deleted_at IS NULL`,
-      [actorUserId]
-    );
-    const actorUser = userRows[0];
-
-    const [roleRows] = await pool.query<any[]>(
-      `SELECT r.name
-       FROM user_roles ur
-       JOIN roles r ON ur.role_id = r.id
-       WHERE ur.user_id = ?`,
-      [actorUserId]
-    );
-    const roleNames = roleRows.map((r: any) => r.name);
-
-    const [empActorRows] = await pool.query<any[]>(
-      `SELECT e.*, d.title as designation_title
-       FROM employees e
-       LEFT JOIN designations d ON e.designation_id = d.id
-       WHERE (e.user_id = ? OR e.id = ?) AND e.deleted_at IS NULL
-       LIMIT 1`,
-      [actorUserId, actorUserId]
-    );
-    const actorEmp = empActorRows[0];
-    const actorDesignation = (actorEmp?.designation_title || "").toLowerCase();
-
-    const isHrOrAdmin = roleNames.some((r: string) =>
-      ["admin", "system admin", "hr admin", "hr", "hr manager", "management", "management executive", "ceo", "coo"].includes(r.toLowerCase())
-    ) || ["admin", "system admin", "management", "management executive", "hr", "hr admin", "ceo"].includes(actorDesignation);
-
-    // 2. Determine HOD filter if not HR/Admin
-    let hodFilterId: string | null = null;
-    let hodFilterName: string | null = null;
-
-    if (!isHrOrAdmin) {
-      const [hodMasterRows] = await pool.query<any[]>(
-        `SELECT id, name FROM master_hods
-         WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))
-            OR id = ?`,
-        [actorUser?.full_name || "", actorEmp?.manager_id || ""]
-      );
-      if (hodMasterRows && hodMasterRows.length > 0) {
-        hodFilterId = hodMasterRows[0].id;
-        hodFilterName = hodMasterRows[0].name;
-      } else {
-        const [hodByName] = await pool.query<any[]>(
-          `SELECT id, name FROM master_hods WHERE LOWER(TRIM(name)) LIKE ? LIMIT 1`,
-          [`%${(actorUser?.full_name || "").toLowerCase()}%`]
-        );
-        if (hodByName && hodByName[0]) {
-          hodFilterId = hodByName[0].id;
-          hodFilterName = hodByName[0].name;
-        }
-      }
-    }
-
-    // 3. Query employees
-    let empQuery = `
-      SELECT e.id, e.employee_code, e.full_name, e.department_id, e.designation_id, e.manager_id, e.user_id,
-             d.name as department_name, desig.title as designation_title,
-             mh.name as hod_name
-      FROM employees e
-      LEFT JOIN departments d ON e.department_id = d.id
-      LEFT JOIN designations desig ON e.designation_id = desig.id
-      LEFT JOIN master_hods mh ON e.manager_id = mh.id
-      WHERE e.deleted_at IS NULL AND e.status = 'active'
-    `;
-    const queryParams: any[] = [];
-
-    if (!isHrOrAdmin) {
-      if (hodFilterId) {
-        empQuery += ` AND (e.manager_id = ? OR LOWER(TRIM(mh.name)) = LOWER(TRIM(?)))`;
-        queryParams.push(hodFilterId, hodFilterName || "");
-      } else if (actorEmp?.department_id) {
-        empQuery += ` AND e.department_id = ? AND (e.user_id IS NULL OR e.user_id != ?)`;
-        queryParams.push(actorEmp.department_id, actorUserId);
-      } else {
-        return [];
-      }
-    }
-
-    empQuery += ` ORDER BY e.full_name ASC`;
-    const [employees] = await pool.query<any[]>(empQuery, queryParams);
+    const employees = await evaluationEmployeeScope.list(actorUserId);
 
     // 4. Build evaluation status & live ERM score for each employee
     const result: any[] = [];

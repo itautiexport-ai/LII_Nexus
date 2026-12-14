@@ -1,3 +1,4 @@
+import { loadAllTablePages } from "../../../../../shared/utils/loadAllTablePages";
 import { axiosInstance } from "../../../../../services/api/axiosInstance";
 
 export interface EmployeeRecord {
@@ -30,7 +31,10 @@ export const employeesApi = {
     return res.data.data;
   },
   async listForDropdown(search = ""): Promise<EmployeeRecord[]> {
-    return this.list(search);
+    return loadAllTablePages<EmployeeRecord>(async (page, pageSize) => {
+      const res = await axiosInstance.get("/employees", { params: { search, page, pageSize } });
+      return { items: res.data.data, totalItems: res.data.meta?.totalItems ?? res.data.data.length };
+    });
   },
   async create(payload: {
     employeeCode: string; fullName: string; email?: string; phone?: string;

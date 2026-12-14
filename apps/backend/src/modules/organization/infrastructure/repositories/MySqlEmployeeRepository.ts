@@ -37,9 +37,10 @@ function mapRowWithRelations(row: any): EmployeeWithRelations {
 }
 
 const SELECT_WITH_RELATIONS = `
-  SELECT e.*, d.name AS department_name, g.title AS designation_title, m.name AS manager_name,
+  SELECT e.*, COALESCE(u.full_name, e.full_name) AS full_name, d.name AS department_name, g.title AS designation_title, m.name AS manager_name,
          s.name AS shift_name
   FROM employees e
+  LEFT JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
   LEFT JOIN departments d ON d.id = e.department_id
   LEFT JOIN designations g ON g.id = e.designation_id
   LEFT JOIN master_hods m ON m.id = e.manager_id
@@ -53,7 +54,7 @@ export class MySqlEmployeeRepository implements IEmployeeRepository {
     const values: unknown[] = [];
 
     if (params.search) {
-      conditions.push("(e.full_name LIKE ? OR e.employee_code LIKE ? OR e.email LIKE ?)");
+      conditions.push("(COALESCE(u.full_name, e.full_name) LIKE ? OR e.employee_code LIKE ? OR e.email LIKE ?)");
       values.push(`%${params.search}%`, `%${params.search}%`, `%${params.search}%`);
     }
     if (params.departmentId) {
@@ -67,7 +68,7 @@ export class MySqlEmployeeRepository implements IEmployeeRepository {
       [...values, params.pageSize, offset]
     );
     const [countRows] = await pool.query<any[]>(
-      `SELECT COUNT(*) as total FROM employees e ${whereClause}`,
+      `SELECT COUNT(*) as total FROM employees e LEFT JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL ${whereClause}`,
       values
     );
     return { items: rows.map(mapRowWithRelations), total: countRows[0].total as number };
@@ -147,7 +148,17 @@ export class MySqlEmployeeRepository implements IEmployeeRepository {
 
     if (fields.length > 0) {
       values.push(id);
-      await pool.query(`UPDATE employees SET ${fields.join(", ")} WHERE id = ?`, values);
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query(`UPDATE employees SET ${fields.join(", ")} WHERE id = ?`, values);
+        if (changes.fullName !== undefined) {
+          await conn.query(`UPDATE users u JOIN employees e ON e.user_id = u.id
+            SET u.full_name = e.full_name WHERE e.id = ? AND e.deleted_at IS NULL AND u.deleted_at IS NULL`, [id]);
+        }
+        await conn.commit();
+      } catch (error) { await conn.rollback(); throw error; }
+      finally { conn.release(); }
     }
     return (await this.findById(id))!;
   }

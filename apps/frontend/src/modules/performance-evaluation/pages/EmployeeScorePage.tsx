@@ -31,7 +31,10 @@ export default function EmployeeScorePage() {
         misScoreApi.getCumulativeScores(periodRange),
         employeesApi.listForDropdown()
       ]);
-      setReports(scores);
+      setReports(scores.map(report => {
+        const employee = empList.find(e => e.id === report.employeeId || e.userId === report.employeeId);
+        return employee ? { ...report, employeeName: employee.fullName } : report;
+      }));
       setEmployees(empList);
     } catch (err) {
       console.error("Failed to load employee scores:", err);
@@ -45,12 +48,11 @@ export default function EmployeeScorePage() {
 
   // Filtered reports
   const filteredReports = reports.filter(r => {
-    const emp = employees.find(e => e.userId === r.employeeId || e.fullName === r.employeeName);
+    const emp = employees.find(e => e.id === r.employeeId || e.userId === r.employeeId);
     
-    // Match selected employee by ID or full name match
+    // Match stable identity IDs; names may change.
     const matchesEmployee = !selectedEmployee || 
                             r.employeeId === selectedEmployee || 
-                            r.employeeName === selectedEmployee || 
                             emp?.id === selectedEmployee ||
                             emp?.userId === selectedEmployee;
                             
@@ -173,7 +175,7 @@ export default function EmployeeScorePage() {
             </thead>
             <tbody>
               {filteredReports.map((r, idx) => {
-                const emp = employees.find(e => e.userId === r.employeeId || e.fullName === r.employeeName);
+                const emp = employees.find(e => e.id === r.employeeId || e.userId === r.employeeId);
                 
                 return (
                   <tr key={idx} style={{ borderBottom: "1px solid #e2e8f0" }}>
