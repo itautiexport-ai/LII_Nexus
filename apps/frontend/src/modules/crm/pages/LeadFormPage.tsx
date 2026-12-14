@@ -1,6 +1,7 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { crmApi, LeadStatus, SalesStage } from "../api/crmApi";
+import { downloadLeadExcelTemplate } from "../utils/leadExcelTemplate";
 import { merchantsApi, MerchantRecord } from "../../admin/masterdata/api/merchantsApi";
 import { useCanTransferLead, useCanEditLead } from "../../auth/hooks/usePermissions";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
@@ -76,6 +77,32 @@ export default function LeadFormPage() {
   const [addresses, setAddresses] = useState<string[]>([""]);
   const [contacts, setContacts] = useState<ContactCard[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const [importingExcel, setImportingExcel] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const handleBulkExcelUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setImportingExcel(true);
+    setImportFeedback(null);
+    try {
+      const res = await crmApi.importExcel(file);
+      setImportFeedback({
+        type: "success",
+        text: `Successfully imported ${res.imported} lead(s) into List Leads!`,
+      });
+    } catch (err: any) {
+      const details = err?.response?.data?.error?.details;
+      const msg = err?.response?.data?.error?.message || "Failed to import Excel file.";
+      setImportFeedback({
+        type: "error",
+        text: details && Array.isArray(details) ? `${msg} — ${details.join(" | ")}` : msg,
+      });
+    } finally {
+      setImportingExcel(false);
+      if (excelInputRef.current) excelInputRef.current.value = "";
+    }
+  };
 
   // Load merchants
   useEffect(() => {
@@ -243,12 +270,94 @@ export default function LeadFormPage() {
               : "Enter new inquiry information, buyer contact cards, and initial sales forecast."}
           </p>
         </div>
-        {isEdit && (
+        {isEdit ? (
           <span style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", padding: "4px 10px", borderRadius: 6, fontSize: 12, fontWeight: 700 }}>
             Management Edit Mode
           </span>
+        ) : (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              ref={excelInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              style={{ display: "none" }}
+              onChange={(e) => handleBulkExcelUpload(e.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={downloadLeadExcelTemplate}
+              style={{
+                padding: "8px 13px",
+                borderRadius: 8,
+                border: "1px solid #cbd5e1",
+                background: "#f8fafc",
+                color: "#1e293b",
+                fontWeight: 600,
+                fontSize: 12.5,
+                cursor: "pointer",
+              }}
+            >
+              📥 Download Excel Template
+            </button>
+            <button
+              type="button"
+              disabled={importingExcel}
+              onClick={() => excelInputRef.current?.click()}
+              style={{
+                padding: "8px 13px",
+                borderRadius: 8,
+                border: "none",
+                background: "linear-gradient(135deg, #16a34a, #059669)",
+                color: "#ffffff",
+                fontWeight: 700,
+                fontSize: 12.5,
+                cursor: importingExcel ? "not-allowed" : "pointer",
+              }}
+            >
+              {importingExcel ? "Uploading..." : "📤 Bulk Upload Excel"}
+            </button>
+          </div>
         )}
       </div>
+
+      {importFeedback && (
+        <div
+          style={{
+            marginBottom: 16,
+            padding: "12px 16px",
+            borderRadius: 8,
+            background: importFeedback.type === "success" ? "#f0fdf4" : "#fef2f2",
+            border: importFeedback.type === "success" ? "1px solid #86efac" : "1px solid #fca5a5",
+            color: importFeedback.type === "success" ? "#166534" : "#991b1b",
+            fontSize: 13,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+        >
+          <span>{importFeedback.type === "success" ? "✅" : "⚠️"} {importFeedback.text}</span>
+          {importFeedback.type === "success" && (
+            <button
+              type="button"
+              onClick={() => navigate("/admin/crm/leads")}
+              style={{
+                padding: "5px 12px",
+                borderRadius: 6,
+                border: "none",
+                background: "#16a34a",
+                color: "#ffffff",
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: "pointer",
+              }}
+            >
+              View in List Leads →
+            </button>
+          )}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>

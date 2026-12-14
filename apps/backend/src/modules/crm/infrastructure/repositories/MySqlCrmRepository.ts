@@ -76,9 +76,12 @@ export class MySqlCrmRepository implements ICrmRepository {
     const conditions = ["cl.deleted_at IS NULL"];
     const values: unknown[] = [];
 
-    if (params.search) {
-      conditions.push("(cl.contact_name LIKE ? OR cl.company_name LIKE ? OR cl.lead_code LIKE ? OR cl.email LIKE ? OR cl.country LIKE ? OR cl.city LIKE ?)");
-      values.push(`%${params.search}%`, `%${params.search}%`, `%${params.search}%`, `%${params.search}%`, `%${params.search}%`, `%${params.search}%`);
+    if (params.search && params.search.trim()) {
+      const q = `%${params.search.trim().toLowerCase()}%`;
+      conditions.push(
+        "(LOWER(COALESCE(cl.contact_name, '')) LIKE ? OR LOWER(COALESCE(cl.company_name, '')) LIKE ? OR LOWER(COALESCE(cl.lead_code, '')) LIKE ? OR LOWER(COALESCE(cl.email, '')) LIKE ? OR LOWER(COALESCE(cl.country, '')) LIKE ? OR LOWER(COALESCE(cl.city, '')) LIKE ? OR LOWER(COALESCE(cl.phone, '')) LIKE ?)"
+      );
+      values.push(q, q, q, q, q, q, q);
     }
     if (params.assignedMerchantIds) {
       if (params.assignedMerchantIds.length > 0) {

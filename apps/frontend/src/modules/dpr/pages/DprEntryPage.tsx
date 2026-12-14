@@ -53,6 +53,8 @@ export default function DprEntryPage() {
     manpowerDepartmentId: "",
   });
 
+  const [note, setNote] = useState("");
+
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -104,6 +106,10 @@ export default function DprEntryPage() {
         shiftId: defaultShiftId,
         supervisorId: "",
       }));
+
+      if (depsRes.status === "rejected" && shiftListRes.status === "rejected" && empListRes.status === "rejected") {
+        setError("Failed to load departments, shifts, or employee data.");
+      }
     } catch (err) {
       console.error("Failed to load data", err);
       setError("Failed to load departments, shifts, or employee data.");
@@ -248,6 +254,7 @@ export default function DprEntryPage() {
         totalHelper: Number(manpower.totalHelper) || 0,
         totalContractor: Number(manpower.totalContractor) || 0,
         manpowerDepartmentId: manpower.manpowerDepartmentId || null,
+        note: note.trim() || null,
         items: items.map(item => ({
           ...item,
           orderQty: Number(item.orderQty) || 0,
@@ -278,6 +285,8 @@ export default function DprEntryPage() {
         totalContractor: "",
         manpowerDepartmentId: "",
       });
+
+      setNote("");
 
       setHeader(h => ({
         ...h,
@@ -732,6 +741,24 @@ export default function DprEntryPage() {
                     readOnly
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Note Section */}
+            <div className="dpr-card">
+              <div className="card-header">
+                <span className="card-icon">📝</span> Note
+              </div>
+              <div>
+                <label className="dpr-label">NOTE (OPTIONAL)</label>
+                <textarea
+                  className="dpr-input"
+                  rows={3}
+                  placeholder="Write any note or remarks for this DPR entry..."
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  style={{ resize: "vertical" }}
+                />
               </div>
             </div>
 

@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laxmi CRM — Features Roadmap for ERP Team</title>
+<style>
+  :root {
+    --navy: #1E3A5F;
+    --gold: #C9A961;
+    --red: #B54242;
+    --green: #4A7C4E;
+    --cream: #F5F0E6;
+    --line: #D5CFC2;
+    --ink: #2B2B2B;
+    --bg: #FFFEF9;
+    --muted: #7A736A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --navy: #4A77A8; --gold: #D4B876; --cream: #2a2825;
+      --line: #3d3a35; --ink: #E8E4DC; --bg: #1a1816; --muted: #9a938a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px; max-width: 980px;
+    margin-left: auto; margin-right: auto;
+    font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.6;
+  }
+  .head {
+    border-bottom: 3px solid var(--navy); padding-bottom: 20px; margin-bottom: 28px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  h1 { color: var(--navy); font-size: 30px; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .meta { color: var(--gold); font-size: 13px; font-weight: 600; }
+  h2 { color: var(--navy); font-size: 20px; margin-top: 32px; padding-left: 14px; border-left: 4px solid var(--gold); }
+  h3 { color: var(--navy); font-size: 15px; margin-top: 18px; margin-bottom: 6px; }
+  .intro {
+    background: var(--cream); padding: 18px 22px; border-radius: 8px; margin-bottom: 20px;
+    font-size: 14px;
+  }
+  .intro b { color: var(--navy); }
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px 20px; margin: 10px 0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .card { background: #242220; }
+    :root:not([data-theme="light"]) .intro { background: #2a2825; }
+  }
+  .feat {
+    display: grid; grid-template-columns: 50px 1fr auto; gap: 14px;
+    padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start;
+  }
+  .feat:last-child { border-bottom: none; }
+  .num {
+    background: var(--navy); color: #fff; width: 32px; height: 32px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 13px;
+  }
+  .feat.priority .num { background: var(--gold); color: var(--navy); }
+  .feat .title { font-weight: 600; color: var(--navy); font-size: 14.5px; }
+  .feat .desc { font-size: 13px; color: var(--ink); margin-top: 3px; }
+  .feat .ref { font-size: 11px; color: var(--muted); font-style: italic; margin-top: 4px; }
+  .pill {
+    display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;
+    white-space: nowrap; margin-top: 2px;
+  }
+  .pill.p1 { background: #ffe4e4; color: var(--red); }
+  .pill.p2 { background: #fef2d6; color: #8a6b1a; }
+  .pill.p3 { background: #e4eaf4; color: var(--navy); }
+  .phase {
+    background: var(--navy); color: #fff; padding: 16px 22px; border-radius: 8px;
+    margin: 20px 0 14px;
+  }
+  .phase h2 { margin: 0; color: var(--gold); border: none; padding: 0; }
+  .phase .d { font-size: 13px; opacity: 0.85; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th { background: var(--navy); color: #fff; padding: 9px 10px; font-size: 11px; text-align: left; font-weight: 600; text-transform: uppercase; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); }
+  td b { color: var(--navy); }
+  .note {
+    background: #fef9e6; border-left: 4px solid var(--gold); padding: 14px 18px;
+    border-radius: 4px; font-size: 13px; margin-top: 20px;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .note { background: #3a3220; color: #fff; } }
+  .footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); text-align: center; }
+  @media (max-width: 700px) {
+    body { padding: 20px 16px; }
+    .head { flex-direction: column; gap: 10px; align-items: flex-start; }
+    .feat { grid-template-columns: 36px 1fr; }
+    .feat .pill-col { grid-column: 2; }
+  }
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div>
+    <h1>Laxmi CRM — Features Roadmap</h1>
+    <div class="sub">A guide for the ERP development team to build the CRM module</div>
+  </div>
+  <div class="meta">
+    For: Laxmi Group ERP Team<br/>
+    Prepared: 20 Nov 2026
+  </div>
+</div>
+
+<div class="intro">
+  <b>How to use this document:</b> Open the companion file <b>Laxmi_CRM_Demo_for_ERP.html</b> in any browser — it shows the visual design, sample screens, and user flows. This document lists the <b>39 features</b> we want built in the ERP's CRM module, grouped into 3 phases. Features marked <span class="pill p1">Phase 1</span> are MVP priorities. Developer notes inside the demo also describe UI-specific behavior per screen.
+</div>
+
+<div class="phase">
+  <h2>Phase 1 — MVP Foundation (must have at launch)</h2>
+  <div class="d">Core CRM functionality without which the system cannot replace current workflows. Target: 10-12 weeks.</div>
+</div>
+
+<div class="card">
+
+<div class="feat priority">
+  <div class="num">1</div>
+  <div>
+    <div class="title">Role-based access + Row-level security</div>
+    <div class="desc">Three default roles (Owner / Merchant / Sales) with permission matrix (see demo "Users & Roles" tab). Enforcement must be at DB layer (SQL auto-filters), not just in UI. Audit trail on every access grant/revoke.</div>
+    <div class="ref">Inspired by: Salesforce sharing rules, Zoho CRM profiles</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">2</div>
+  <div>
+    <div class="title">Customer master with custom fields</div>
+    <div class="desc">Standard fields (name, country, contact, email, phone, source, assigned, tags, status) + custom fields admin can add (GST/VAT, Incoterm preference, container preference, payment terms). Duplicate detection on create.</div>
+    <div class="ref">Inspired by: HubSpot contact properties, Pipedrive custom fields</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">3</div>
+  <div>
+    <div class="title">Pipeline Kanban with probability %</div>
+    <div class="desc">6 configurable stages (Lead 10% → Contacted 25% → Quoted 40% → Negotiating 65% → Won 100% → Lost 0%). Drag-and-drop between stages. Weighted pipeline value = Σ(deal × stage probability). Deal aging alert when a card sits in a stage beyond its benchmark days.</div>
+    <div class="ref">Inspired by: Pipedrive's signature pipeline view</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">4</div>
+  <div>
+    <div class="title">Follow-ups with auto-generation + escalation</div>
+    <div class="desc">After each call/email/quote, prompt "when to follow up?" with smart defaults. Overdue by 3 days → notify assignee; by 7 days → notify manager; by 14 days → notify owner. Snooze with reason.</div>
+    <div class="ref">Inspired by: Zoho CRM workflow rules</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">5</div>
+  <div>
+    <div class="title">Email 2-way sync (Gmail / Outlook)</div>
+    <div class="desc">OAuth-based integration. All sent/received emails automatically logged to the customer card. Reply from inside CRM using templates. BCC-drop fallback for non-OAuth setups.</div>
+    <div class="ref">Inspired by: HubSpot, Salesforce Inbox</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">6</div>
+  <div>
+    <div class="title">WhatsApp Business API integration</div>
+    <div class="desc">Via Twilio or 360dialog. Every WhatsApp message in/out logged to customer timeline. Pre-approved template messages for quotes, follow-ups, shipping updates. Game-changer for Indian B2B export business.</div>
+    <div class="ref">Inspired by: Zoho's WhatsApp integration</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">7</div>
+  <div>
+    <div class="title">Order & Container tracking tied to customer</div>
+    <div class="desc">Each order carries: container size (20'/40'/HC/LCL), status (Booked → Factory → Port → Vessel → Delivered), ETA. Pull from shipping/ERP backend; display on customer card. This is export-specific and not in off-the-shelf CRMs.</div>
+    <div class="ref">Custom to Laxmi — reference: Flexport dashboards</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">8</div>
+  <div>
+    <div class="title">Multi-currency with FX capture at order date</div>
+    <div class="desc">Support USD / EUR / GBP / AUD billing; display conversions in INR. Exchange rate must freeze at order creation date (for consistent accounting). Historical FX log maintained.</div>
+    <div class="ref">Inspired by: Zoho Books, Xero</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">9</div>
+  <div>
+    <div class="title">Document Vault per customer / order</div>
+    <div class="desc">Attach POs, Letters of Credit, Proforma Invoices, Packing Lists, Bills of Lading, Certificates of Origin, Quality Certs, Factory Photos, Product Specs. Version control. Thumbnail preview. Access-controlled by role.</div>
+    <div class="ref">Inspired by: Pipedrive Smart Docs</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">10</div>
+  <div>
+    <div class="title">Reports: Pipeline · Lost Reasons · Leaderboard · Target vs Actual</div>
+    <div class="desc">Four core dashboards: (a) Pipeline by stage with values, (b) Lost deal reason breakdown (reason dropdown mandatory on Lost), (c) Salesperson leaderboard by won $/deals, (d) Monthly target vs actual per merchant. Export to PDF and Excel. Scheduled email reports weekly/monthly.</div>
+    <div class="ref">Inspired by: Pipedrive insights, HubSpot reports</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">11</div>
+  <div>
+    <div class="title">Audit log (who changed what, when)</div>
+    <div class="desc">Every create / edit / delete carries user_id + timestamp + before/after value. Immutable, exportable. Required for compliance and dispute resolution.</div>
+    <div class="ref">Inspired by: Salesforce Field History Tracking</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+<div class="feat priority">
+  <div class="num">12</div>
+  <div>
+    <div class="title">Calendar with team overlay</div>
+    <div class="desc">Monthly / weekly / agenda views. Event types (Follow-up, Meeting, Call, Trade Fair, Customer Visit, Factory Audit) with color coding. Two-way Google Calendar + Outlook sync per user. Toggle to see entire team's calendar overlaid.</div>
+    <div class="ref">Inspired by: Google Calendar, HubSpot Meetings</div>
+  </div>
+  <div class="pill-col"><span class="pill p1">Phase 1</span></div>
+</div>
+
+</div>
+
+<div class="phase">
+  <h2>Phase 2 — Intelligence & Workflow Automation</h2>
+  <div class="d">Features that make the CRM proactive — raise flags, suggest actions, automate repetitive work. Target: 6-10 weeks after Phase 1.</div>
+</div>
+
+<div class="card">
+
+<div class="feat">
+  <div class="num">13</div>
+  <div>
+    <div class="title">Lead Scoring (0-100, automatic)</div>
+    <div class="desc">Score each lead from behavior (website visits, email opens, catalog downloads, quote requests, response speed). Hot/Warm/Cold indicator. Sales prioritizes top-scoring leads.</div>
+    <div class="ref">Inspired by: HubSpot predictive scoring, Zoho AI</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">14</div>
+  <div>
+    <div class="title">Health Score via RFM model</div>
+    <div class="desc">Compute for every existing customer from Recency (days since last order), Frequency (orders/year), Monetary (lifetime value). Display as colored dial (0-100). Dormant customers decay to red, hot customers stay green.</div>
+    <div class="ref">Inspired by: Shopify RFM segmentation</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">15</div>
+  <div>
+    <div class="title">Deal aging / rotting alerts</div>
+    <div class="desc">If a deal stays in a stage beyond its benchmark days (e.g. Quoted > 14 days), flag it red. Merchant sees a "stuck deals" widget on their dashboard.</div>
+    <div class="ref">Inspired by: Pipedrive "rotting deals"</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">16</div>
+  <div>
+    <div class="title">Automated workflow rules engine</div>
+    <div class="desc">Admin creates rules like "quote sent + no reply in 3 days → auto-create follow-up task" or "customer dormant 6 months → flag for reactivation campaign". Trigger / condition / action builder.</div>
+    <div class="ref">Inspired by: Zoho CRM workflows, HubSpot automations</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">17</div>
+  <div>
+    <div class="title">Discount approval workflow</div>
+    <div class="desc">Quote with discount > 5% auto-routes to Owner for in-app approval. Approver sees context (customer history, deal value, reason). Full approval chain log.</div>
+    <div class="ref">Inspired by: Salesforce approval processes</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">18</div>
+  <div>
+    <div class="title">Escalation framework with SLA</div>
+    <div class="desc">Merchant raises escalation (price objection, custom size, payment terms, delivery). Routes to Owner / Production Head / Accounts Head. SLA target per type; breach escalates up. Resolution note mandatory on close — builds knowledge base.</div>
+    <div class="ref">Custom; inspired by: Freshdesk tickets</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">19</div>
+  <div>
+    <div class="title">Mobile PWA (offline-capable)</div>
+    <div class="desc">Progressive Web App for merchants on the road. Works offline — syncs when connection returns. Business-card scanner at trade fairs (OCR → auto-fill lead). Voice note capture from phone post-call (auto-transcribe + summary).</div>
+    <div class="ref">Inspired by: HubSpot Mobile, Zoho CRM mobile</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">20</div>
+  <div>
+    <div class="title">@-mentions and internal comments</div>
+    <div class="desc">Team members tag each other on customer cards, deals, or tasks. Mention triggers notification. Internal comments visible only to team (customer never sees). Keeps conversations in context.</div>
+    <div class="ref">Inspired by: Slack, Notion @-mentions</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">21</div>
+  <div>
+    <div class="title">Quote / Proforma versioning</div>
+    <div class="desc">Every revision kept with timestamp, author, and reason-for-change. Compare v1 vs v2 side-by-side. Converts to PO when accepted. Links to Document Vault.</div>
+    <div class="ref">Inspired by: Google Docs version history</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">22</div>
+  <div>
+    <div class="title">Trade Fair / Travel planner</div>
+    <div class="desc">Pre-loaded major fairs (Maison&Objet, Ambiente, IMM Cologne, Index Dubai, High Point Market, Milano Design Week). Link prospects to fairs they'll attend. Plan trip around meetings. Track trip ROI (cost vs won deals).</div>
+    <div class="ref">Custom to Laxmi — not in standard CRMs</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">23</div>
+  <div>
+    <div class="title">Dormant / Reactivation campaigns</div>
+    <div class="desc">Auto-flag customers inactive 6+ months. Pre-built reactivation email + WhatsApp templates. Campaign dashboard tracks response. One of the highest-ROI activities for export businesses.</div>
+    <div class="ref">Inspired by: Mailchimp re-engagement</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">24</div>
+  <div>
+    <div class="title">Lead source ROI analytics</div>
+    <div class="desc">For each source (Trade Fair, Website, Referral, LinkedIn, Cold Email): leads generated, won, win rate, average deal size, CAC. Guides marketing spend.</div>
+    <div class="ref">Inspired by: HubSpot attribution reporting</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">25</div>
+  <div>
+    <div class="title">Lost deal analytics + pattern mining</div>
+    <div class="desc">Beyond % breakdown — slice lost reasons by region, product line, salesperson, deal size. Identify "Price objection from Scandinavian buyers" vs "Lead time from US buyers". Monthly report.</div>
+    <div class="ref">Inspired by: Gong, Chorus</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">26</div>
+  <div>
+    <div class="title">Customer concentration risk dashboard</div>
+    <div class="desc">Top 10 customers as % of revenue. Alert if any one customer > 15% dependency. Visibility helps diversification decisions.</div>
+    <div class="ref">Custom; inspired by: investor-relations dashboards</div>
+  </div>
+  <div class="pill-col"><span class="pill p2">Phase 2</span></div>
+</div>
+
+</div>
+
+<div class="phase">
+  <h2>Phase 3 — AI & Advanced Features</h2>
+  <div class="d">AI-powered enhancements that are becoming standard in 2026-27 CRMs. Target: as time and resources permit.</div>
+</div>
+
+<div class="card">
+
+<div class="feat">
+  <div class="num">27</div>
+  <div>
+    <div class="title">AI email summarization + reply suggestions</div>
+    <div class="desc">Long email thread → TL;DR summary. AI suggests contextual reply drafts. Merchant reviews and sends. Saves hours weekly.</div>
+    <div class="ref">Inspired by: Superhuman AI, HubSpot Breeze, Zoho Zia</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">28</div>
+  <div>
+    <div class="title">Next Best Action recommendations</div>
+    <div class="desc">AI analyzes customer history and suggests "Send catalog X" or "Offer 2% discount" or "Call before Friday". Confidence score shown.</div>
+    <div class="ref">Inspired by: Salesforce Einstein, HubSpot Breeze</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">29</div>
+  <div>
+    <div class="title">Churn / dormancy prediction</div>
+    <div class="desc">ML model predicts "this customer is 70% likely to go dormant in next 60 days" based on engagement patterns. Proactive outreach saves the relationship.</div>
+    <div class="ref">Inspired by: Zoho Zia predictions</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">30</div>
+  <div>
+    <div class="title">Meeting / call transcription with action items</div>
+    <div class="desc">Record virtual meeting → transcribe → extract action items → create tasks automatically. Tag specific moments for later review.</div>
+    <div class="ref">Inspired by: Otter.ai, Fireflies, Gong</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">31</div>
+  <div>
+    <div class="title">Forecast with confidence intervals</div>
+    <div class="desc">Probability-weighted pipeline + historical win rate + seasonality → Q1/Q2/Q3/Q4 revenue forecast with 80%/95% confidence bands.</div>
+    <div class="ref">Inspired by: Clari, InsightSquared</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">32</div>
+  <div>
+    <div class="title">Cohort analysis</div>
+    <div class="desc">Customers acquired in 2023 — track retention, revenue, order frequency over time. Compare cohorts to find patterns.</div>
+    <div class="ref">Inspired by: Mixpanel cohorts</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">33</div>
+  <div>
+    <div class="title">Shared playbooks & SOPs</div>
+    <div class="desc">Internal library of "How to handle Scandinavian buyer", "How to close a trade-fair lead", "How to respond to LC payment request". Searchable; linked to customer types.</div>
+    <div class="ref">Inspired by: Notion team wikis, Guru</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">34</div>
+  <div>
+    <div class="title">Birthday / Anniversary reminders</div>
+    <div class="desc">Customer contact's birthday, company founding date, Diwali — reminders to send a thoughtful note. Small touch, high relationship value.</div>
+    <div class="ref">Inspired by: Pipedrive</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">35</div>
+  <div>
+    <div class="title">Advanced search & saved views</div>
+    <div class="desc">Full-text search across customers, deals, activities, documents. Saved filters per user (e.g. "My Scandinavian prospects not contacted in 30 days").</div>
+    <div class="ref">Inspired by: HubSpot, Linear</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">36</div>
+  <div>
+    <div class="title">Webhook / API framework</div>
+    <div class="desc">Public API + webhooks so future tools (accounting, freight tracker, chat tools) integrate without touching core code. REST + GraphQL. Developer docs.</div>
+    <div class="ref">Inspired by: Stripe webhooks, HubSpot API</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">37</div>
+  <div>
+    <div class="title">SSO integration (Google Workspace / Microsoft 365)</div>
+    <div class="desc">Single sign-on for enterprise login. Reduces password friction as team grows.</div>
+    <div class="ref">Inspired by: Okta, Azure AD</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">38</div>
+  <div>
+    <div class="title">Custom roles beyond default 3</div>
+    <div class="desc">Admin creates roles like "Accounts (read-only invoices)", "Production (read-only orders)", "Shipping (write shipment status only)". Permission sets composable.</div>
+    <div class="ref">Inspired by: Salesforce profiles</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+<div class="feat">
+  <div class="num">39</div>
+  <div>
+    <div class="title">Full-funnel marketing (if scope expands)</div>
+    <div class="desc">Email campaigns, landing pages, forms on Laxmi website that flow into CRM as leads. Nurture sequences for cold prospects. Analytics tied to Phase 2 lead source ROI.</div>
+    <div class="ref">Inspired by: HubSpot Marketing Hub</div>
+  </div>
+  <div class="pill-col"><span class="pill p3">Phase 3</span></div>
+</div>
+
+</div>
+
+<h2>Integration Requirements — Tie-ins with Rest of ERP</h2>
+<div class="card">
+  <table>
+    <thead>
+      <tr><th>Integration</th><th>Direction</th><th>What syncs</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>Orders / Production ERP</b></td><td>Bidirectional</td><td>CRM quote → ERP Sales Order; ERP production status → CRM customer card</td></tr>
+      <tr><td><b>Accounting (Tally / other)</b></td><td>Inbound</td><td>Invoice sent, payment received, outstanding dues per customer</td></tr>
+      <tr><td><b>Shipping / Freight</b></td><td>Inbound</td><td>Container booking, BL, vessel ETA — shown on customer order card</td></tr>
+      <tr><td><b>Email (Gmail / Outlook)</b></td><td>Bidirectional</td><td>OAuth per user; all emails logged; reply from CRM</td></tr>
+      <tr><td><b>WhatsApp Business API</b></td><td>Bidirectional</td><td>Twilio or 360dialog; template messages; conversation log</td></tr>
+      <tr><td><b>Calendar (Google / Outlook)</b></td><td>Bidirectional</td><td>Follow-ups, meetings, trade fairs visible in native calendar</td></tr>
+      <tr><td><b>Google Drive / OneDrive</b></td><td>Inbound</td><td>Document Vault can pull from existing cloud storage</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>Technical Architecture Notes</h2>
+<div class="card">
+  <h3>Database</h3>
+  <ul style="font-size: 13.5px;">
+    <li>Tables need row-level filtering columns (assigned_merchant_id, region) indexed for performance</li>
+    <li>Audit log as append-only table (never update/delete rows); consider partitioning by month</li>
+    <li>Document Vault: store files in object storage (S3 / MinIO), DB holds only metadata</li>
+    <li>FX rates as separate time-series table (date, currency_pair, rate)</li>
+  </ul>
+
+  <h3>Performance</h3>
+  <ul style="font-size: 13.5px;">
+    <li>Customer list with 1000+ records must paginate and use virtual scrolling</li>
+    <li>Pipeline Kanban with 200+ deals needs efficient drag-and-drop (optimistic UI)</li>
+    <li>Reports pre-compute nightly; real-time only for small ranges</li>
+    <li>Target 95th-percentile page load < 1 second on 3G mobile</li>
+  </ul>
+
+  <h3>Security</h3>
+  <ul style="font-size: 13.5px;">
+    <li>All data-at-rest encrypted (AES-256)</li>
+    <li>All data-in-transit via TLS 1.3</li>
+    <li>Document Vault access logged; expiring signed URLs for file access</li>
+    <li>Rate limiting on API (prevent data scraping by compromised accounts)</li>
+    <li>Periodic backup with point-in-time restore capability</li>
+  </ul>
+
+  <h3>Scalability</h3>
+  <ul style="font-size: 13.5px;">
+    <li>Design for 50 users, 10,000 customers, 100,000 activities, 1M documents (5-year horizon)</li>
+    <li>Horizontal scaling via stateless API + Redis session store</li>
+    <li>Background job queue for heavy tasks (email sync, PDF generation, reports)</li>
+  </ul>
+</div>
+
+<div class="note">
+  <b>Priority Summary for ERP Team:</b><br/><br/>
+  <b>Start with Phase 1 (features 1-12)</b> — this gives us a working CRM that replaces current spreadsheet-based workflow. Target 10-12 weeks.<br/><br/>
+  <b>Phase 2 (13-26)</b> adds intelligence — the "automation" that frees up merchant time. Target 6-10 weeks after Phase 1 lands.<br/><br/>
+  <b>Phase 3 (27-39)</b> is AI and polish — competitive-edge features. Build as time permits.<br/><br/>
+  Open the companion file <b>Laxmi_CRM_Demo_for_ERP.html</b> in any browser for the visual design. Every section has a 📋 "Developer Notes" box with UI behavior details.
+</div>
+
+<div class="footer">
+  Prepared by Claude for Raj Kumar Utmani, Laxmi Group · 20 November 2026 · For internal use only
+</div>
+
+</body>
+</html>

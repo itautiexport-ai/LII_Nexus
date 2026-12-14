@@ -9,6 +9,7 @@ function mapMaterialInward(row: any): MaterialInwardRecord {
     inwardDate: row.inward_date ? new Date(row.inward_date) : new Date(),
     supplierName: row.supplier_name,
     poNumber: row.po_number,
+    invoiceNumber: row.invoice_number ?? null,
     invoiceChallanNo: row.invoice_challan_no,
     invoiceChallanDate: row.invoice_challan_date ? new Date(row.invoice_challan_date) : null,
     vehicleNumber: row.vehicle_number,
@@ -17,6 +18,7 @@ function mapMaterialInward(row: any): MaterialInwardRecord {
     materialName: row.material_name,
     quantityReceived: Number(row.quantity_received),
     uom: row.uom,
+    purchasedBy: row.purchased_by ?? null,
     receivedBy: row.received_by,
     remarks: row.remarks,
     photoUrl: row.photo_url,
@@ -28,20 +30,41 @@ function mapMaterialInward(row: any): MaterialInwardRecord {
 }
 
 export class MySqlMaterialInwardRepository implements IMaterialInwardRepository {
+  private extraColumnsEnsured = false;
+
+  private async ensureExtraColumns(): Promise<void> {
+    if (this.extraColumnsEnsured) return;
+    for (const stmt of [
+      "ALTER TABLE material_inwards ADD COLUMN purchased_by VARCHAR(150) NULL",
+      "ALTER TABLE material_inwards ADD COLUMN invoice_number VARCHAR(120) NULL",
+    ]) {
+      try {
+        await pool.query(stmt);
+      } catch (err: any) {
+        if (err?.errno !== 1060 && err?.code !== "ER_DUP_FIELDNAME") {
+          console.warn("Could not ensure column on material_inwards:", err?.message);
+        }
+      }
+    }
+    this.extraColumnsEnsured = true;
+  }
+
   async create(data: Omit<MaterialInwardRecord, "createdAt" | "updatedAt" | "deletedAt">): Promise<MaterialInwardRecord> {
+    await this.ensureExtraColumns();
     await pool.query(
       `INSERT INTO material_inwards (
-        id, inward_no, inward_date, supplier_name, po_number, 
+        id, inward_no, inward_date, supplier_name, po_number, invoice_number,
         invoice_challan_no, invoice_challan_date, vehicle_number, 
         driver_name, driver_contact, material_name, quantity_received, 
-        uom, received_by, remarks, photo_url, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        uom, purchased_by, received_by, remarks, photo_url, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.id,
         data.inwardNo,
         data.inwardDate,
         data.supplierName,
         data.poNumber,
+        data.invoiceNumber ?? null,
         data.invoiceChallanNo,
         data.invoiceChallanDate,
         data.vehicleNumber,
@@ -50,6 +73,7 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
         data.materialName,
         data.quantityReceived,
         data.uom,
+        data.purchasedBy ?? null,
         data.receivedBy,
         data.remarks,
         data.photoUrl,
@@ -81,6 +105,7 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
     id: string,
     data: Partial<Omit<MaterialInwardRecord, "id" | "inwardNo" | "createdAt" | "updatedAt" | "deletedAt">>
   ): Promise<MaterialInwardRecord> {
+    await this.ensureExtraColumns();
     const keys = Object.keys(data) as Array<keyof typeof data>;
     if (keys.length === 0) {
       const existing = await this.getById(id);
@@ -96,6 +121,7 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
       inwardDate: "inward_date",
       supplierName: "supplier_name",
       poNumber: "po_number",
+      invoiceNumber: "invoice_number",
       invoiceChallanNo: "invoice_challan_no",
       invoiceChallanDate: "invoice_challan_date",
       vehicleNumber: "vehicle_number",
@@ -104,6 +130,7 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
       materialName: "material_name",
       quantityReceived: "quantity_received",
       uom: "uom",
+      purchasedBy: "purchased_by",
       receivedBy: "received_by",
       remarks: "remarks",
       photoUrl: "photo_url",

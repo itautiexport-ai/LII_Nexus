@@ -15,6 +15,7 @@ export interface CreateDprEntryData {
   totalHelper: number;
   totalContractor: number;
   manpowerDepartmentId?: string | null;
+  note?: string | null;
   submittedBy: string;
   items: CreateDprItemData[];
 }
@@ -44,6 +45,7 @@ export interface UpdateDprEntryData {
   totalHelper?: number;
   totalContractor?: number;
   manpowerDepartmentId?: string | null;
+  note?: string | null;
   items?: CreateDprItemData[];
 }
 

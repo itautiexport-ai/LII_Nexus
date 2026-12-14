@@ -32,6 +32,7 @@ export class DprEntryService {
     totalHelper: number;
     totalContractor: number;
     manpowerDepartmentId?: string | null;
+    note?: string | null;
     items: Array<{
       aliasName?: string | null;
       productCode?: string | null;
@@ -69,6 +70,7 @@ export class DprEntryService {
       totalHelper: input.totalHelper,
       totalContractor: input.totalContractor,
       manpowerDepartmentId: input.manpowerDepartmentId ?? null,
+      note: input.note ? String(input.note).trim() : null,
       submittedBy: actorEmployee.id,
       items: input.items.map((item, idx) => ({
         id: uuid(),

@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laxmi CRM Demo — ERP Reference Design</title>
+<style>
+  :root {
+    --navy: #1E3A5F;
+    --navy-light: #2d547f;
+    --gold: #C9A961;
+    --red: #B54242;
+    --green: #4A7C4E;
+    --amber: #D68A2E;
+    --cream: #F5F0E6;
+    --line: #E5E0D4;
+    --ink: #2B2B2B;
+    --bg: #F9F7F1;
+    --card: #FFFFFF;
+    --muted: #7A736A;
+  }
+  :root:not([data-theme="light"]) { }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --navy: #4A77A8;
+      --navy-light: #3d6693;
+      --gold: #D4B876;
+      --cream: #2a2825;
+      --line: #3d3a35;
+      --ink: #E8E4DC;
+      --bg: #1a1816;
+      --card: #242220;
+      --muted: #9a938a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --navy: #4A77A8;
+    --navy-light: #3d6693;
+    --gold: #D4B876;
+    --cream: #2a2825;
+    --line: #3d3a35;
+    --ink: #E8E4DC;
+    --bg: #1a1816;
+    --card: #242220;
+    --muted: #9a938a;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5;
+  }
+  .demo-banner {
+    background: var(--amber); color: #fff; text-align: center;
+    padding: 8px 16px; font-size: 13px; font-weight: 600;
+  }
+  .demo-banner a { color: #fff; text-decoration: underline; }
+
+  /* Header */
+  .topbar {
+    background: var(--navy); color: #fff;
+    padding: 12px 24px; display: flex; align-items: center; gap: 24px;
+  }
+  .brand { font-size: 18px; font-weight: 700; color: var(--gold); letter-spacing: -0.2px; }
+  .brand .sub { color: #fff; opacity: 0.7; font-size: 11px; font-weight: 400; margin-left: 6px; }
+  .search {
+    flex: 1; max-width: 400px; position: relative;
+  }
+  .search input {
+    width: 100%; padding: 8px 12px 8px 36px; border: none; border-radius: 6px;
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 13px;
+  }
+  .search input::placeholder { color: rgba(255,255,255,0.6); }
+  .search .ico { position: absolute; left: 10px; top: 8px; opacity: 0.6; }
+  .role-switch {
+    display: flex; gap: 2px; background: rgba(255,255,255,0.1);
+    border-radius: 6px; padding: 3px;
+  }
+  .role-switch button {
+    background: transparent; border: none; color: #fff; padding: 5px 12px;
+    font-size: 12px; cursor: pointer; border-radius: 4px;
+  }
+  .role-switch button.active { background: var(--gold); color: var(--navy); font-weight: 600; }
+  .user-chip { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--gold);
+    color: var(--navy); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px;
+  }
+  .notif-bell {
+    position: relative; cursor: pointer;
+  }
+  .notif-bell .dot {
+    position: absolute; top: -2px; right: -2px; width: 8px; height: 8px;
+    background: var(--red); border-radius: 50%; border: 2px solid var(--navy);
+  }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 44px - 56px); }
+  .sidebar {
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+    color: var(--ink); cursor: pointer; font-size: 13.5px; border-left: 3px solid transparent;
+  }
+  .nav-item:hover { background: var(--cream); }
+  .nav-item.active { background: var(--cream); border-left-color: var(--gold); color: var(--navy); font-weight: 600; }
+  .nav-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); padding: 16px 20px 6px; }
+  .nav-badge {
+    margin-left: auto; background: var(--red); color: #fff; font-size: 10px;
+    padding: 1px 6px; border-radius: 10px; font-weight: 600;
+  }
+
+  /* Main content */
+  .main { padding: 24px 32px; overflow-y: auto; }
+  .page-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 20px;
+  }
+  .page-head h1 { margin: 0; color: var(--navy); font-size: 24px; }
+  .page-head .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .btn {
+    padding: 8px 14px; border: 1px solid var(--navy); background: var(--navy);
+    color: #fff; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn.sec { background: transparent; color: var(--navy); }
+  .btn.gold { background: var(--gold); border-color: var(--gold); color: var(--navy); font-weight: 600; }
+
+  /* KPI cards */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .kpi .l { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.4px; }
+  .kpi .v { color: var(--navy); font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .kpi .d { font-size: 11.5px; margin-top: 2px; color: var(--muted); }
+  .kpi .d.up { color: var(--green); font-weight: 600; }
+  .kpi .d.down { color: var(--red); font-weight: 600; }
+
+  /* Two-column layout */
+  .dash-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 12px; color: var(--navy); font-size: 15px; display: flex; justify-content: space-between; }
+  .card h3 a { color: var(--gold); font-size: 12px; text-decoration: none; font-weight: 500; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.3px; font-weight: 600; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); color: var(--ink); }
+  tr:hover td { background: var(--cream); cursor: pointer; }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;
+  }
+  .tag.hot { background: #ffe4e4; color: var(--red); }
+  .tag.warm { background: #fef2d6; color: var(--amber); }
+  .tag.cold { background: #e4eaf4; color: var(--navy); }
+  .tag.active { background: #dcefd9; color: var(--green); }
+  .tag.dormant { background: #ededed; color: #777; }
+  .tag.lost { background: #f3e2e2; color: var(--red); }
+  .tag.won { background: #d4ebd1; color: var(--green); }
+  :root[data-theme="dark"] .tag.hot, @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.hot { background: #5c3030; color: #ff9999; } }
+
+  /* Follow-up list */
+  .fup-item {
+    display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  .fup-item:last-child { border-bottom: none; }
+  .fup-date {
+    width: 46px; height: 46px; background: var(--cream); border-radius: 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .fup-date .d { font-weight: 700; color: var(--navy); font-size: 16px; line-height: 1; }
+  .fup-date .m { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .fup-body { flex: 1; min-width: 0; }
+  .fup-body .n { font-weight: 600; font-size: 13px; }
+  .fup-body .d { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  /* Pipeline Kanban */
+  .pipeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; min-width: 1100px; }
+  .pipe-col {
+    background: var(--cream); border-radius: 8px; padding: 10px; min-height: 400px;
+  }
+  .pipe-col h4 {
+    margin: 0 0 10px; color: var(--navy); font-size: 12.5px; display: flex;
+    justify-content: space-between; align-items: center;
+  }
+  .pipe-col h4 .n {
+    background: var(--navy); color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 10px; font-weight: 600;
+  }
+  .pipe-card {
+    background: var(--card); padding: 10px 11px; border-radius: 6px; margin-bottom: 8px;
+    border-left: 3px solid var(--gold); box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    cursor: pointer;
+  }
+  .pipe-card .n { font-weight: 600; font-size: 12.5px; color: var(--navy); }
+  .pipe-card .c { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .pipe-card .v { color: var(--green); font-size: 12px; margin-top: 6px; font-weight: 600; }
+
+  /* Customer detail modal */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none;
+    z-index: 100; align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card); width: 90%; max-width: 900px; max-height: 88vh;
+    overflow-y: auto; border-radius: 10px;
+  }
+  .modal-head {
+    background: var(--navy); color: #fff; padding: 18px 24px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    border-radius: 10px 10px 0 0;
+  }
+  .modal-head h2 { margin: 0; font-size: 20px; color: var(--gold); }
+  .modal-head .m { font-size: 12.5px; opacity: 0.85; margin-top: 3px; }
+  .modal-close { background: transparent; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+  .modal-tabs { display: flex; border-bottom: 1px solid var(--line); background: var(--cream); padding: 0 24px; }
+  .modal-tab {
+    padding: 11px 16px; cursor: pointer; font-size: 13px; color: var(--muted);
+    border-bottom: 3px solid transparent; font-weight: 500;
+  }
+  .modal-tab.active { color: var(--navy); border-bottom-color: var(--gold); font-weight: 600; }
+  .modal-body { padding: 20px 24px; }
+  .field-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 20px; }
+  .field { }
+  .field label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; font-weight: 600; display: block; margin-bottom: 3px; }
+  .field .v { color: var(--ink); font-size: 13.5px; font-weight: 500; }
+
+  .timeline { margin-top: 16px; }
+  .tl-item {
+    display: grid; grid-template-columns: 20px 1fr; gap: 12px;
+    padding: 10px 0; border-bottom: 1px dashed var(--line);
+  }
+  .tl-dot {
+    width: 12px; height: 12px; border-radius: 50%; margin-top: 4px;
+    background: var(--gold); border: 2px solid var(--card); box-shadow: 0 0 0 2px var(--gold);
+  }
+  .tl-body .t { font-size: 11.5px; color: var(--muted); }
+  .tl-body .m { font-size: 13px; margin-top: 2px; }
+  .tl-body .u { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+  /* Calendar */
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: var(--line); }
+  .cal-day-h { background: var(--navy); color: #fff; padding: 8px; font-size: 11px; text-align: center; font-weight: 600; }
+  .cal-day {
+    background: var(--card); padding: 6px; min-height: 80px; font-size: 11px;
+  }
+  .cal-day.other { background: var(--cream); color: var(--muted); }
+  .cal-day.today { background: #fffbf0; border: 2px solid var(--gold); padding: 4px; }
+  .cal-num { font-weight: 600; color: var(--navy); }
+  .cal-ev {
+    background: var(--gold); color: var(--navy); padding: 2px 5px;
+    border-radius: 3px; font-size: 10px; margin-top: 3px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cal-ev.red { background: #ffd4d4; color: var(--red); }
+  .cal-ev.green { background: #d4ebd1; color: var(--green); }
+
+  /* Reports */
+  .rep-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .chart-mock {
+    height: 180px; display: flex; align-items: flex-end; gap: 6px; padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .bar { flex: 1; background: linear-gradient(180deg, var(--gold) 0%, var(--navy) 100%); border-radius: 3px 3px 0 0; }
+  .bar-label { font-size: 10px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+  .hidden { display: none !important; }
+
+  /* Dev notes */
+  .dev-block {
+    background: #fef9e6; border: 1px solid var(--gold); border-radius: 8px;
+    padding: 14px 18px; margin-top: 20px;
+  }
+  :root[data-theme="dark"] .dev-block, @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dev-block { background: #3a3220; color: #fff; } }
+  .dev-block h4 { margin: 0 0 8px; color: var(--navy); font-size: 14px; }
+  .dev-block ul { margin: 6px 0 0 18px; padding: 0; font-size: 12.5px; }
+  .dev-block li { margin-bottom: 4px; color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .dash-grid { grid-template-columns: 1fr; }
+    .field-grid { grid-template-columns: 1fr; }
+    .rep-grid { grid-template-columns: 1fr; }
+    .main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="demo-banner">
+  DEMO VERSION — All customer data below is fictional and for design reference only. Do not use for operations.
+</div>
+
+<div class="topbar">
+  <div class="brand">LAXMI CRM <span class="sub">Follow-Up Engine · ERP Reference</span></div>
+  <div class="search">
+    <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input type="text" placeholder="Search customers, orders, contacts…" />
+  </div>
+  <div class="role-switch">
+    <button class="active" onclick="setRole('owner', this)">Owner</button>
+    <button onclick="setRole('merchant', this)">Merchant</button>
+    <button onclick="setRole('sales', this)">Sales</button>
+  </div>
+  <div class="notif-bell">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+    <span class="dot"></span>
+  </div>
+  <div class="user-chip">
+    <div class="avatar">RU</div>
+    <div>Raj (Owner)</div>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="nav-section">Workspace</div>
+    <div class="nav-item active" onclick="showView('dash', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="showView('customers', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Customers
+      <span class="nav-badge">15</span>
+    </div>
+    <div class="nav-item" onclick="showView('pipeline', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      Pipeline
+    </div>
+    <div class="nav-item" onclick="showView('followups', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      Follow-ups
+      <span class="nav-badge">7</span>
+    </div>
+    <div class="nav-item" onclick="showView('calendar', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Calendar
+    </div>
+    <div class="nav-item" onclick="showView('reports', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Reports
+    </div>
+    <div class="nav-section">Admin</div>
+    <div class="nav-item" onclick="showView('users', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Users & Roles
+    </div>
+    <div class="nav-item" onclick="showView('settings', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </div>
+    <div class="nav-item" onclick="showView('help', this)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      Help & Escalation
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div id="view-dash">
+      <div class="page-head">
+        <div>
+          <h1>Dashboard</h1>
+          <div class="sub">Welcome back, Raj. Here's your overview for today.</div>
+        </div>
+        <div>
+          <button class="btn sec">Export</button>
+          <button class="btn gold">+ New Customer</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="l">Active Customers</div>
+          <div class="v">15</div>
+          <div class="d up">+2 this month</div>
+        </div>
+        <div class="kpi">
+          <div class="l">Open Pipeline Value</div>
+          <div class="v">$487K</div>
+          <div class="d up">+12.4% vs last month</div>
+        </div>
+        <div class="kpi">
+          <div class="l">Orders in Hand</div>
+          <div class="v">$216K</div>
+          <div class="d">18 containers</div>
+        </div>
+        <div class="kpi">
+          <div class="l">Overdue Follow-ups</div>
+          <div class="v" style="color: var(--red)">7</div>
+          <div class="d down">Needs attention</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card">
+          <h3>Recent Activity <a href="#">View all →</a></h3>
+          <table id="recent-tbl"></table>
+        </div>
+        <div class="card">
+          <h3>Today's Follow-ups <a href="#">All →</a></h3>
+          <div id="followup-list"></div>
+        </div>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Dashboard</h4>
+        <ul>
+          <li><b>Role-aware KPIs:</b> Owner sees all; Merchant sees their customers only; Sales sees their region only.</li>
+          <li><b>Click-through:</b> Every KPI tile should drill down to its filtered list view.</li>
+          <li><b>Time filter:</b> Add selector (Today / Week / Month / Quarter / YTD / Custom range).</li>
+          <li><b>Real-time refresh:</b> Pull from ERP every 15 min or on-demand via refresh button.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div id="view-customers" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Customers</h1>
+          <div class="sub">15 total · Click any row to open detail view</div>
+        </div>
+        <div>
+          <button class="btn sec">Filter ▾</button>
+          <button class="btn sec">Export</button>
+          <button class="btn gold">+ New Customer</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 0;">
+        <table id="cust-tbl"></table>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Customer List</h4>
+        <ul>
+          <li><b>Columns to persist per user:</b> allow each user to pick which columns they see.</li>
+          <li><b>Filters needed:</b> Status, Region, Assigned, Lead Source, Tags, Last Contact (overdue days), Next Follow-up.</li>
+          <li><b>Bulk actions:</b> assign to user, change status, add tag, export selected.</li>
+          <li><b>Health score column:</b> computed via RFM (Recency, Frequency, Monetary) — see Recommendations.</li>
+          <li><b>Inline edit:</b> status, next follow-up, assigned — editable without opening detail.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- PIPELINE -->
+    <div id="view-pipeline" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Sales Pipeline</h1>
+          <div class="sub">Drag-and-drop between stages · Total value: $487,200</div>
+        </div>
+        <div>
+          <button class="btn sec">Stage Settings</button>
+          <button class="btn gold">+ Add Deal</button>
+        </div>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <div class="pipeline" id="pipeline-cols"></div>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Pipeline</h4>
+        <ul>
+          <li><b>Stages configurable per owner:</b> admin can rename/reorder/add stages via Settings.</li>
+          <li><b>Probability %:</b> each stage carries a win-probability (e.g. Lead 10% · Contacted 25% · Quoted 40% · Negotiating 65% · Won 100%). Weighted pipeline = Σ (deal value × stage %).</li>
+          <li><b>Deal aging:</b> show days-in-stage; red flag if deal sits in a stage beyond its benchmark.</li>
+          <li><b>Won/Lost reasons:</b> on moving to Won or Lost, prompt a mandatory reason dropdown — build reason analytics on this.</li>
+          <li><b>Audit log:</b> record every stage move with user + timestamp.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- FOLLOW-UPS -->
+    <div id="view-followups" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Follow-ups</h1>
+          <div class="sub">Everything you owe someone — filtered by status</div>
+        </div>
+        <div>
+          <button class="btn sec">Filter: My Follow-ups ▾</button>
+          <button class="btn gold">+ New Task</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 0;">
+        <table id="fup-tbl"></table>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Follow-ups</h4>
+        <ul>
+          <li><b>Auto-generated follow-ups:</b> after a call/email/quote, prompt "when to follow up?" with smart defaults (3 days for quote, 7 days for initial inquiry).</li>
+          <li><b>Escalation rules:</b> overdue by 3 days → notify assignee; by 7 days → notify manager; by 14 days → notify owner.</li>
+          <li><b>WhatsApp / Email action buttons:</b> one-click to open prefilled templates.</li>
+          <li><b>Snooze option:</b> postpone with reason.</li>
+          <li><b>Voice-note capture:</b> let merchant record call summary from mobile.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div id="view-calendar" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Calendar</h1>
+          <div class="sub">November 2026 · All follow-ups, meetings, and trade fairs in one view</div>
+        </div>
+        <div>
+          <button class="btn sec">◀ Prev</button>
+          <button class="btn sec">Today</button>
+          <button class="btn sec">Next ▶</button>
+          <button class="btn gold">+ Event</button>
+        </div>
+      </div>
+      <div class="card" style="padding: 10px;">
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Calendar</h4>
+        <ul>
+          <li><b>Event types:</b> Follow-up, Meeting, Call, Trade Fair, Customer Visit, Factory Audit, Internal Review — each with its own color.</li>
+          <li><b>Google Calendar / Outlook sync:</b> two-way sync for each user.</li>
+          <li><b>Trade Fair planner:</b> pre-load Maison&Objet, Ambiente, Index Dubai, IMM Cologne; link to prospects attending.</li>
+          <li><b>Team view:</b> toggle to see everyone's calendar overlaid.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- REPORTS -->
+    <div id="view-reports" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Reports</h1>
+          <div class="sub">Pipeline velocity, win rate, lost reasons, source ROI, leaderboard</div>
+        </div>
+        <div>
+          <button class="btn sec">Date Range ▾</button>
+          <button class="btn sec">Export PDF</button>
+        </div>
+      </div>
+
+      <div class="rep-grid">
+        <div class="card">
+          <h3>Pipeline by Stage ($)</h3>
+          <div class="chart-mock">
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center;">
+              <div class="bar" style="height: 25%; width: 70%;"></div>
+              <div class="bar-label">Lead<br/>$42K</div>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center;">
+              <div class="bar" style="height: 40%; width: 70%;"></div>
+              <div class="bar-label">Contacted<br/>$68K</div>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center;">
+              <div class="bar" style="height: 65%; width: 70%;"></div>
+              <div class="bar-label">Quoted<br/>$112K</div>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center;">
+              <div class="bar" style="height: 80%; width: 70%;"></div>
+              <div class="bar-label">Negotiating<br/>$138K</div>
+            </div>
+            <div style="flex:1; display: flex; flex-direction: column; align-items: center;">
+              <div class="bar" style="height: 95%; width: 70%;"></div>
+              <div class="bar-label">Won<br/>$127K</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Lost Deal Reasons</h3>
+          <table>
+            <tbody>
+              <tr><td>Price too high</td><td style="text-align:right">38%</td></tr>
+              <tr><td>Long lead time</td><td style="text-align:right">22%</td></tr>
+              <tr><td>Chose local supplier</td><td style="text-align:right">15%</td></tr>
+              <tr><td>Project cancelled</td><td style="text-align:right">11%</td></tr>
+              <tr><td>No budget</td><td style="text-align:right">9%</td></tr>
+              <tr><td>Other</td><td style="text-align:right">5%</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Leaderboard (Won $ this quarter)</h3>
+          <table>
+            <thead><tr><th>Salesperson</th><th style="text-align:right">Won $</th><th style="text-align:right">Deals</th></tr></thead>
+            <tbody>
+              <tr><td>Rakesh</td><td style="text-align:right">$184K</td><td style="text-align:right">6</td></tr>
+              <tr><td>Abhishek</td><td style="text-align:right">$142K</td><td style="text-align:right">4</td></tr>
+              <tr><td>Hemant</td><td style="text-align:right">$98K</td><td style="text-align:right">3</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Lead Source ROI</h3>
+          <table>
+            <thead><tr><th>Source</th><th style="text-align:right">Leads</th><th style="text-align:right">Won</th><th style="text-align:right">Win %</th></tr></thead>
+            <tbody>
+              <tr><td>Trade Fair - Stockholm</td><td style="text-align:right">8</td><td style="text-align:right">3</td><td style="text-align:right">38%</td></tr>
+              <tr><td>Website Inquiry</td><td style="text-align:right">14</td><td style="text-align:right">4</td><td style="text-align:right">29%</td></tr>
+              <tr><td>Referral</td><td style="text-align:right">5</td><td style="text-align:right">3</td><td style="text-align:right">60%</td></tr>
+              <tr><td>LinkedIn Outreach</td><td style="text-align:right">11</td><td style="text-align:right">2</td><td style="text-align:right">18%</td></tr>
+              <tr><td>Cold Email</td><td style="text-align:right">22</td><td style="text-align:right">2</td><td style="text-align:right">9%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Reports</h4>
+        <ul>
+          <li><b>All reports exportable:</b> PDF (for sharing) + Excel (for analysis).</li>
+          <li><b>Saved views:</b> let users save their favorite filter+report combos.</li>
+          <li><b>Scheduled reports:</b> email weekly/monthly PDFs to owner & managers automatically.</li>
+          <li><b>Drill-through:</b> click any number to see underlying deals/customers.</li>
+          <li><b>Comparative:</b> every metric should support "vs previous period" and "vs target".</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- USERS & ROLES -->
+    <div id="view-users" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Users & Roles</h1>
+          <div class="sub">Who can see and do what in the CRM</div>
+        </div>
+        <div>
+          <button class="btn gold">+ Add User</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 0;">
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Region</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Raj (You)</b></td><td>owner@example.com</td><td><span class="tag won">Owner</span></td><td>All</td><td>Active</td><td>⋯</td></tr>
+            <tr><td>Rakesh Sharma</td><td>rakesh@example.com</td><td><span class="tag warm">Merchant</span></td><td>Europe</td><td>Active</td><td>⋯</td></tr>
+            <tr><td>Abhishek Sharma</td><td>abhishek@example.com</td><td><span class="tag warm">Merchant</span></td><td>N. America</td><td>Active</td><td>⋯</td></tr>
+            <tr><td>Hemant Sharma</td><td>hemant@example.com</td><td><span class="tag warm">Merchant</span></td><td>Asia-Pacific</td><td>Active</td><td>⋯</td></tr>
+            <tr><td>Sales Rep A</td><td>salesa@example.com</td><td><span class="tag cold">Sales</span></td><td>Europe</td><td>Active</td><td>⋯</td></tr>
+            <tr><td>Sales Rep B</td><td>salesb@example.com</td><td><span class="tag cold">Sales</span></td><td>N. America</td><td>Active</td><td>⋯</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top: 14px;">
+        <h3>Permission Matrix</h3>
+        <table>
+          <thead><tr><th>Capability</th><th style="text-align:center">Owner</th><th style="text-align:center">Merchant</th><th style="text-align:center">Sales</th></tr></thead>
+          <tbody>
+            <tr><td>View all customers</td><td style="text-align:center">✓</td><td style="text-align:center">—</td><td style="text-align:center">—</td></tr>
+            <tr><td>View assigned customers</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
+            <tr><td>Create customer</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
+            <tr><td>Delete customer</td><td style="text-align:center">✓</td><td style="text-align:center">—</td><td style="text-align:center">—</td></tr>
+            <tr><td>Change deal stage</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td></tr>
+            <tr><td>Approve discount > 5%</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td><td style="text-align:center">—</td></tr>
+            <tr><td>View reports</td><td style="text-align:center">✓</td><td style="text-align:center">Team only</td><td style="text-align:center">Self only</td></tr>
+            <tr><td>Export data</td><td style="text-align:center">✓</td><td style="text-align:center">✓</td><td style="text-align:center">—</td></tr>
+            <tr><td>Manage users</td><td style="text-align:center">✓</td><td style="text-align:center">—</td><td style="text-align:center">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Users & Roles</h4>
+        <ul>
+          <li><b>Row-level security:</b> enforce at DB layer, not just UI — Merchant SQL automatically filters to assigned_merchant_id.</li>
+          <li><b>Audit log:</b> every create/edit/delete carries user_id + timestamp + before/after.</li>
+          <li><b>SSO integration:</b> plan for Google Workspace / Microsoft 365 SSO when company scales.</li>
+          <li><b>Role templates:</b> allow custom roles beyond the 3 default (e.g. Accounts, Production, Shipping — read-only for their relevant parts).</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="view-settings" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Settings</h1>
+          <div class="sub">Customize fields, pipeline stages, email templates, integrations</div>
+        </div>
+      </div>
+
+      <div class="rep-grid">
+        <div class="card">
+          <h3>Custom Fields</h3>
+          <table>
+            <thead><tr><th>Field</th><th>Type</th><th>Required</th></tr></thead>
+            <tbody>
+              <tr><td>Customer Name</td><td>Text</td><td>✓</td></tr>
+              <tr><td>Country</td><td>Dropdown</td><td>✓</td></tr>
+              <tr><td>Lead Source</td><td>Dropdown</td><td>✓</td></tr>
+              <tr><td>Decision-maker</td><td>Text</td><td>—</td></tr>
+              <tr><td>GST / VAT #</td><td>Text</td><td>—</td></tr>
+              <tr><td>Preferred Incoterm</td><td>Dropdown</td><td>—</td></tr>
+              <tr><td>Container preference</td><td>20'/40'/HC/LCL</td><td>—</td></tr>
+              <tr><td>Payment Terms</td><td>Dropdown</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Pipeline Stages</h3>
+          <table>
+            <thead><tr><th>Stage</th><th>Probability</th><th>Benchmark Days</th></tr></thead>
+            <tbody>
+              <tr><td>Lead</td><td>10%</td><td>7</td></tr>
+              <tr><td>Contacted</td><td>25%</td><td>10</td></tr>
+              <tr><td>Quoted</td><td>40%</td><td>14</td></tr>
+              <tr><td>Negotiating</td><td>65%</td><td>21</td></tr>
+              <tr><td>Won</td><td>100%</td><td>—</td></tr>
+              <tr><td>Lost</td><td>0%</td><td>—</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Email Templates</h3>
+          <table>
+            <tbody>
+              <tr><td>Welcome / First Reply</td><td>⋯</td></tr>
+              <tr><td>Quote Sent</td><td>⋯</td></tr>
+              <tr><td>Follow-up (Soft)</td><td>⋯</td></tr>
+              <tr><td>Follow-up (Firm)</td><td>⋯</td></tr>
+              <tr><td>Shipping Update</td><td>⋯</td></tr>
+              <tr><td>Post-delivery Thank You</td><td>⋯</td></tr>
+              <tr><td>Reactivation (Dormant 6m+)</td><td>⋯</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Integrations</h3>
+          <table>
+            <tbody>
+              <tr><td>Email (SMTP / IMAP)</td><td><span class="tag active">Connected</span></td></tr>
+              <tr><td>WhatsApp Business API</td><td><span class="tag warm">Setup</span></td></tr>
+              <tr><td>Google Calendar</td><td><span class="tag active">Connected</span></td></tr>
+              <tr><td>ERP (Orders / Shipping)</td><td><span class="tag warm">Setup</span></td></tr>
+              <tr><td>Accounting (Tally)</td><td><span class="tag dormant">Not setup</span></td></tr>
+              <tr><td>Freight Tracker</td><td><span class="tag dormant">Not setup</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- HELP -->
+    <div id="view-help" class="hidden">
+      <div class="page-head">
+        <div>
+          <h1>Help & Escalation</h1>
+          <div class="sub">Request assistance or escalate a stuck deal</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card">
+          <h3>Active Escalations</h3>
+          <table>
+            <thead><tr><th>Customer</th><th>Issue</th><th>Raised by</th><th>Age</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Nordic Living AB</td><td>Price objection — need owner approval</td><td>Rakesh</td><td>2d</td><td><span class="tag warm">Owner Review</span></td></tr>
+              <tr><td>Casa Bella Srl</td><td>Payment terms dispute — LC vs TT</td><td>Abhishek</td><td>4h</td><td><span class="tag hot">Open</span></td></tr>
+              <tr><td>Maison du Bois</td><td>Custom size request — production feasibility</td><td>Hemant</td><td>1d</td><td><span class="tag warm">Production</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>Raise an Escalation</h3>
+          <div style="font-size: 13px; color: var(--muted); margin-bottom: 10px;">Select customer, describe issue, choose who to escalate to.</div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <select style="padding: 8px; border: 1px solid var(--line); border-radius: 4px;">
+              <option>Select customer…</option>
+            </select>
+            <select style="padding: 8px; border: 1px solid var(--line); border-radius: 4px;">
+              <option>Escalate to… Owner</option>
+              <option>Escalate to… Production Head</option>
+              <option>Escalate to… Accounts Head</option>
+              <option>Escalate to… Shipping</option>
+            </select>
+            <textarea rows="3" placeholder="Describe the issue briefly…" style="padding: 8px; border: 1px solid var(--line); border-radius: 4px; resize: vertical; font-family: inherit;"></textarea>
+            <button class="btn gold">Submit Escalation</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dev-block">
+        <h4>📋 Developer Notes — Help & Escalation</h4>
+        <ul>
+          <li><b>SLA tracking:</b> each escalation type has a target response time; breach triggers notification to next level.</li>
+          <li><b>Attach context:</b> auto-attach customer card + recent activity when escalating.</li>
+          <li><b>In-app chat thread:</b> escalation becomes a mini-thread where owner and merchant comment back-and-forth.</li>
+          <li><b>Resolution recording:</b> on close, require outcome note — build knowledge base from these over time.</li>
+        </ul>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Customer Detail Modal -->
+<div class="modal-bg" id="cust-modal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="m-name">Customer Name</h2>
+        <div class="m" id="m-meta">Country · Status · Assigned to</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-tabs">
+      <div class="modal-tab active">Overview</div>
+      <div class="modal-tab">Activity (23)</div>
+      <div class="modal-tab">Deals (4)</div>
+      <div class="modal-tab">Documents (12)</div>
+      <div class="modal-tab">Communications (47)</div>
+    </div>
+    <div class="modal-body">
+      <div class="field-grid" id="m-fields"></div>
+
+      <h3 style="color: var(--navy); margin-top: 22px; font-size: 15px;">Recent Activity Timeline</h3>
+      <div class="timeline" id="m-timeline"></div>
+
+      <div class="dev-block" style="margin-top: 16px;">
+        <h4>📋 Developer Notes — Customer Detail</h4>
+        <ul>
+          <li><b>Tabs:</b> Overview · Activity · Deals · Documents · Communications · Orders · Invoices · Notes.</li>
+          <li><b>Health score (0-100):</b> compute from RFM — Recency (last order days), Frequency (orders/year), Monetary (lifetime value). Display as colored dial.</li>
+          <li><b>Communications tab:</b> auto-captured emails (Gmail/Outlook OAuth), logged WhatsApp messages, call summaries, meeting notes.</li>
+          <li><b>Related objects:</b> link to ERP for live Orders / Invoices / Shipments, don't duplicate the data.</li>
+          <li><b>Mergeable duplicates:</b> show suggested duplicates by email/phone/name similarity.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Sample Data (all fictional) ---
+const customers = [
+  {id:1, name:"Nordic Living AB", country:"🇸🇪 Sweden", contact:"Erik Andersson", email:"erik@nordicliving.se", phone:"+46-8-555-0123", status:"Hot Lead", source:"Trade Fair - Stockholm", lastContact:"2026-11-15", nextFollowup:"2026-11-20", assigned:"Rakesh", lifetimeValue:0, ordersInHand:0, tags:["Scandinavian","Modern"], healthScore:65},
+  {id:2, name:"Casa Bella Srl", country:"🇮🇹 Italy", contact:"Marco Rossi", email:"marco@casabella.it", phone:"+39-02-555-0145", status:"Quoted", source:"Website Inquiry", lastContact:"2026-11-12", nextFollowup:"2026-11-19", assigned:"Abhishek", lifetimeValue:0, ordersInHand:28500, tags:["Classic","Showroom"], healthScore:72},
+  {id:3, name:"Oak & Pine Co. Ltd", country:"🇬🇧 UK", contact:"James Whitmore", email:"james@oakpine.co.uk", phone:"+44-20-555-0167", status:"Active", source:"Referral - Morgan & Co.", lastContact:"2026-11-10", nextFollowup:"2026-11-24", assigned:"Rakesh", lifetimeValue:285400, ordersInHand:42800, tags:["Repeat","Premium"], healthScore:88},
+  {id:4, name:"Heritage Furnishings Inc.", country:"🇺🇸 USA", contact:"Sarah Mitchell", email:"sarah@heritagefurn.com", phone:"+1-212-555-0189", status:"Active", source:"Referral", lastContact:"2026-11-08", nextFollowup:"2026-11-22", assigned:"Abhishek", lifetimeValue:412000, ordersInHand:65300, tags:["Repeat","VIP"], healthScore:92},
+  {id:5, name:"Maison du Bois", country:"🇫🇷 France", contact:"Claire Dubois", email:"claire@maisondubois.fr", phone:"+33-1-555-0201", status:"Hot Lead", source:"LinkedIn Outreach", lastContact:"2026-11-14", nextFollowup:"2026-11-18", assigned:"Rakesh", lifetimeValue:0, ordersInHand:0, tags:["New","Boutique"], healthScore:48},
+  {id:6, name:"Zen Living GmbH", country:"🇩🇪 Germany", contact:"Thomas Mueller", email:"thomas@zenliving.de", phone:"+49-30-555-0223", status:"Active", source:"Trade Fair - Cologne", lastContact:"2026-10-28", nextFollowup:"2026-11-21", assigned:"Rakesh", lifetimeValue:198500, ordersInHand:31200, tags:["Minimalist","Repeat"], healthScore:81},
+  {id:7, name:"Pacific Home Imports", country:"🇨🇦 Canada", contact:"David Chen", email:"david@pacifichome.ca", phone:"+1-604-555-0245", status:"Dormant", source:"Cold Email", lastContact:"2026-06-15", nextFollowup:"2026-11-25", assigned:"Abhishek", lifetimeValue:85200, ordersInHand:0, tags:["Reactivate"], healthScore:35},
+  {id:8, name:"Mediterranean Home", country:"🇪🇸 Spain", contact:"Ana García", email:"ana@medihome.es", phone:"+34-91-555-0267", status:"Quoted", source:"Website Inquiry", lastContact:"2026-11-11", nextFollowup:"2026-11-19", assigned:"Rakesh", lifetimeValue:0, ordersInHand:18200, tags:["New"], healthScore:58},
+  {id:9, name:"Royal Interiors Ltd", country:"🇬🇧 UK", contact:"Oliver Harrington", email:"oliver@royalint.uk", phone:"+44-20-555-0289", status:"Active", source:"Referral", lastContact:"2026-11-05", nextFollowup:"2026-11-23", assigned:"Rakesh", lifetimeValue:325100, ordersInHand:48700, tags:["Premium","VIP"], healthScore:89},
+  {id:10, name:"Scandic Furnish", country:"🇩🇰 Denmark", contact:"Lars Nielsen", email:"lars@scandicfurn.dk", phone:"+45-33-555-0301", status:"Negotiating", source:"Trade Fair - Stockholm", lastContact:"2026-11-13", nextFollowup:"2026-11-20", assigned:"Rakesh", lifetimeValue:142300, ordersInHand:22400, tags:["Repeat"], healthScore:75},
+  {id:11, name:"Dutch Design Co.", country:"🇳🇱 Netherlands", contact:"Emma van Dijk", email:"emma@dutchdesign.nl", phone:"+31-20-555-0323", status:"Active", source:"Referral", lastContact:"2026-11-07", nextFollowup:"2026-11-26", assigned:"Rakesh", lifetimeValue:234600, ordersInHand:37100, tags:["Repeat","Modern"], healthScore:84},
+  {id:12, name:"Bavarian Living", country:"🇩🇪 Germany", contact:"Hans Fischer", email:"hans@bavarianliv.de", phone:"+49-89-555-0345", status:"Hot Lead", source:"LinkedIn Outreach", lastContact:"2026-11-16", nextFollowup:"2026-11-18", assigned:"Rakesh", lifetimeValue:0, ordersInHand:0, tags:["New"], healthScore:52},
+  {id:13, name:"Alpine Furniture", country:"🇨🇭 Switzerland", contact:"Isabella Weber", email:"isabella@alpinefurn.ch", phone:"+41-44-555-0367", status:"Lost", source:"Cold Email", lastContact:"2026-09-20", nextFollowup:"", assigned:"Rakesh", lifetimeValue:0, ordersInHand:0, tags:["Lost - Price"], healthScore:15},
+  {id:14, name:"Milano Home", country:"🇮🇹 Italy", contact:"Giuseppe Bianchi", email:"giuseppe@milanohome.it", phone:"+39-02-555-0389", status:"Contacted", source:"Trade Fair - Milano", lastContact:"2026-11-09", nextFollowup:"2026-11-19", assigned:"Abhishek", lifetimeValue:0, ordersInHand:0, tags:["New"], healthScore:55},
+  {id:15, name:"Sunrise Interiors", country:"🇦🇺 Australia", contact:"Michael Johnson", email:"michael@sunriseint.com.au", phone:"+61-2-555-0401", status:"Active", source:"Website Inquiry", lastContact:"2026-11-06", nextFollowup:"2026-11-27", assigned:"Hemant", lifetimeValue:156800, ordersInHand:24600, tags:["Repeat"], healthScore:78}
+];
+
+const activities = [
+  {custId:1, date:"Nov 15", type:"Call", by:"Rakesh", text:"Discussed Q1 2027 requirements for oak dining tables. Interested in 20' container trial."},
+  {custId:2, date:"Nov 12", type:"Quote", by:"Abhishek", text:"Sent quote Q-2026-142 for $28,500 — classic sofa range, 40' HC container."},
+  {custId:3, date:"Nov 10", type:"Email", by:"Rakesh", text:"Confirmed shipping schedule for PO-2026-58. ETA Rotterdam Dec 20."},
+  {custId:4, date:"Nov 8", type:"Meeting", by:"Abhishek", text:"Virtual meeting with Sarah. Approved Q4 2026 reorder; expanding to new SKU line."},
+  {custId:5, date:"Nov 14", type:"Email", by:"Rakesh", text:"First reply sent with product catalog PDF and factory brochure."},
+  {custId:6, date:"Oct 28", type:"Visit", by:"Rakesh", text:"Thomas visited factory during Jaipur trip. Discussed new upholstery options."},
+  {custId:7, date:"Jun 15", type:"Email", by:"Abhishek", text:"Last contact — awaiting their response for reactivation inquiry."},
+  {custId:10, date:"Nov 13", type:"Call", by:"Rakesh", text:"Negotiating 3% discount on 40' HC order. Awaiting owner approval."}
+];
+
+const followups = [
+  {custId:5, date:"2026-11-18", task:"Call Claire re: catalog response", by:"Rakesh", priority:"High", status:"Due Today"},
+  {custId:12, date:"2026-11-18", task:"LinkedIn message follow-up", by:"Rakesh", priority:"Medium", status:"Due Today"},
+  {custId:2, date:"2026-11-19", task:"Chase quote approval", by:"Abhishek", priority:"High", status:"Tomorrow"},
+  {custId:8, date:"2026-11-19", task:"Send revised quote", by:"Rakesh", priority:"High", status:"Tomorrow"},
+  {custId:14, date:"2026-11-19", task:"Send catalog + factory profile", by:"Abhishek", priority:"Medium", status:"Tomorrow"},
+  {custId:1, date:"2026-11-20", task:"Share 20' trial container quote", by:"Rakesh", priority:"High", status:"Upcoming"},
+  {custId:10, date:"2026-11-20", task:"Confirm discount approval decision", by:"Rakesh", priority:"High", status:"Upcoming"}
+];
+
+const pipeStages = ["Lead","Contacted","Quoted","Negotiating","Won","Lost"];
+const pipeStageByStatus = {"Hot Lead":"Lead","Contacted":"Contacted","Quoted":"Quoted","Negotiating":"Negotiating","Active":"Won","Dormant":"Lost","Lost":"Lost"};
+
+// --- Rendering ---
+function renderCustomers() {
+  const tbl = document.getElementById('cust-tbl');
+  let h = '<thead><tr><th>Customer</th><th>Country</th><th>Status</th><th>Assigned</th><th>Last Contact</th><th>Next Follow-up</th><th>Orders in Hand</th><th>Lifetime</th><th>Health</th></tr></thead><tbody>';
+  customers.forEach(c => {
+    h += `<tr onclick="openCust(${c.id})">
+      <td><b>${c.name}</b><br/><span style="color:var(--muted);font-size:11px">${c.contact}</span></td>
+      <td>${c.country}</td>
+      <td><span class="tag ${statusClass(c.status)}">${c.status}</span></td>
+      <td>${c.assigned}</td>
+      <td>${c.lastContact || '—'}</td>
+      <td>${c.nextFollowup || '—'}</td>
+      <td>${c.ordersInHand ? '$' + c.ordersInHand.toLocaleString() : '—'}</td>
+      <td>${c.lifetimeValue ? '$' + c.lifetimeValue.toLocaleString() : '—'}</td>
+      <td>${healthBar(c.healthScore)}</td>
+    </tr>`;
+  });
+  tbl.innerHTML = h + '</tbody>';
+}
+function statusClass(s) {
+  if (s === 'Hot Lead' || s === 'Lost') return s === 'Lost' ? 'lost' : 'hot';
+  if (s === 'Quoted' || s === 'Contacted' || s === 'Negotiating') return 'warm';
+  if (s === 'Active') return 'active';
+  if (s === 'Dormant') return 'dormant';
+  return 'cold';
+}
+function healthBar(s) {
+  let color = s > 75 ? 'var(--green)' : s > 50 ? 'var(--amber)' : 'var(--red)';
+  return `<div style="display:flex;align-items:center;gap:6px"><div style="width:40px;height:6px;background:var(--line);border-radius:3px;overflow:hidden"><div style="width:${s}%;height:100%;background:${color}"></div></div><span style="font-size:11px;color:var(--muted)">${s}</span></div>`;
+}
+
+function renderRecent() {
+  const tbl = document.getElementById('recent-tbl');
+  let h = '<thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>By</th><th>Summary</th></tr></thead><tbody>';
+  activities.slice(0, 7).forEach(a => {
+    const c = customers.find(x => x.id === a.custId);
+    h += `<tr onclick="openCust(${a.custId})"><td>${a.date}</td><td><b>${c?.name || '-'}</b></td><td><span class="tag cold">${a.type}</span></td><td>${a.by}</td><td style="font-size:12px">${a.text}</td></tr>`;
+  });
+  tbl.innerHTML = h + '</tbody>';
+}
+
+function renderFollowupList() {
+  const el = document.getElementById('followup-list');
+  let h = '';
+  followups.slice(0, 5).forEach(f => {
+    const c = customers.find(x => x.id === f.custId);
+    const d = new Date(f.date);
+    const day = d.getDate(); const mon = d.toLocaleString('en', {month:'short'});
+    h += `<div class="fup-item">
+      <div class="fup-date"><div class="d">${day}</div><div class="m">${mon}</div></div>
+      <div class="fup-body"><div class="n">${c?.name}</div><div class="d">${f.task}</div></div>
+    </div>`;
+  });
+  el.innerHTML = h;
+}
+
+function renderFollowupsTable() {
+  const tbl = document.getElementById('fup-tbl');
+  let h = '<thead><tr><th>Date</th><th>Customer</th><th>Task</th><th>Priority</th><th>Assigned</th><th>Status</th></tr></thead><tbody>';
+  followups.forEach(f => {
+    const c = customers.find(x => x.id === f.custId);
+    const prClass = f.priority === 'High' ? 'hot' : 'warm';
+    h += `<tr onclick="openCust(${f.custId})"><td>${f.date}</td><td><b>${c?.name}</b></td><td>${f.task}</td><td><span class="tag ${prClass}">${f.priority}</span></td><td>${f.by}</td><td>${f.status}</td></tr>`;
+  });
+  tbl.innerHTML = h + '</tbody>';
+}
+
+function renderPipeline() {
+  const cols = document.getElementById('pipeline-cols');
+  let h = '';
+  pipeStages.forEach(stage => {
+    const inStage = customers.filter(c => pipeStageByStatus[c.status] === stage);
+    const totalVal = inStage.reduce((s,c) => s + (c.ordersInHand || c.lifetimeValue || 0), 0);
+    h += `<div class="pipe-col"><h4>${stage} <span class="n">${inStage.length}</span></h4>`;
+    inStage.forEach(c => {
+      h += `<div class="pipe-card" onclick="openCust(${c.id})">
+        <div class="n">${c.name}</div>
+        <div class="c">${c.country} · ${c.contact}</div>
+        ${c.ordersInHand ? `<div class="v">$${c.ordersInHand.toLocaleString()}</div>` : c.lifetimeValue ? `<div class="v">LTV $${(c.lifetimeValue/1000).toFixed(0)}K</div>` : ''}
+      </div>`;
+    });
+    h += `</div>`;
+  });
+  cols.innerHTML = h;
+}
+
+function renderCalendar() {
+  const grid = document.getElementById('cal-grid');
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  let h = days.map(d => `<div class="cal-day-h">${d}</div>`).join('');
+
+  // Nov 2026 starts on a Sunday (2026-11-01 is Sunday)
+  // Mon-first: 6 empty days first
+  const nov = { firstDay: 6 }; // Nov 1 2026 is Sunday → 6 if Mon-first week
+  for (let i = 0; i < nov.firstDay; i++) {
+    h += `<div class="cal-day other"></div>`;
+  }
+  for (let d = 1; d <= 30; d++) {
+    const dateStr = `2026-11-${String(d).padStart(2,'0')}`;
+    const todays = followups.filter(f => f.date === dateStr);
+    const isToday = d === 18;
+    h += `<div class="cal-day ${isToday ? 'today' : ''}"><div class="cal-num">${d}</div>`;
+    todays.slice(0,2).forEach(f => {
+      const c = customers.find(x => x.id === f.custId);
+      const cls = f.priority === 'High' ? 'red' : '';
+      h += `<div class="cal-ev ${cls}">${c?.name.split(' ')[0]}: ${f.task.slice(0,15)}…</div>`;
+    });
+    if (todays.length > 2) h += `<div style="font-size:10px;color:var(--muted);margin-top:2px">+${todays.length-2} more</div>`;
+    h += `</div>`;
+  }
+  // Add a few more pre-loaded events
+  grid.innerHTML = h;
+}
+
+// --- Modal ---
+function openCust(id) {
+  const c = customers.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('m-name').textContent = c.name;
+  document.getElementById('m-meta').textContent = `${c.country} · ${c.status} · Assigned to ${c.assigned}`;
+  document.getElementById('m-fields').innerHTML = `
+    <div class="field"><label>Primary Contact</label><div class="v">${c.contact}</div></div>
+    <div class="field"><label>Email</label><div class="v">${c.email}</div></div>
+    <div class="field"><label>Phone</label><div class="v">${c.phone}</div></div>
+    <div class="field"><label>Country</label><div class="v">${c.country}</div></div>
+    <div class="field"><label>Lead Source</label><div class="v">${c.source}</div></div>
+    <div class="field"><label>Assigned Merchant</label><div class="v">${c.assigned}</div></div>
+    <div class="field"><label>Last Contact</label><div class="v">${c.lastContact}</div></div>
+    <div class="field"><label>Next Follow-up</label><div class="v">${c.nextFollowup || '—'}</div></div>
+    <div class="field"><label>Health Score</label><div class="v">${healthBar(c.healthScore)}</div></div>
+    <div class="field"><label>Lifetime Value</label><div class="v">${c.lifetimeValue ? '$'+c.lifetimeValue.toLocaleString() : '—'}</div></div>
+    <div class="field"><label>Orders in Hand</label><div class="v">${c.ordersInHand ? '$'+c.ordersInHand.toLocaleString() : '—'}</div></div>
+    <div class="field"><label>Tags</label><div class="v">${c.tags.map(t => `<span class="tag cold" style="margin-right:4px">${t}</span>`).join('')}</div></div>
+  `;
+  const acts = activities.filter(a => a.custId === id);
+  document.getElementById('m-timeline').innerHTML = acts.map(a => `
+    <div class="tl-item">
+      <div class="tl-dot"></div>
+      <div class="tl-body">
+        <div class="t">${a.date} · ${a.type} · by ${a.by}</div>
+        <div class="m">${a.text}</div>
+      </div>
+    </div>
+  `).join('') || '<div style="color:var(--muted);font-size:13px">No activity logged yet.</div>';
+  document.getElementById('cust-modal').classList.add('open');
+}
+function closeModal() { document.getElementById('cust-modal').classList.remove('open'); }
+
+// --- View switching ---
+function showView(name, el) {
+  document.querySelectorAll('.main > div[id^="view-"]').forEach(v => v.classList.add('hidden'));
+  document.getElementById('view-' + name).classList.remove('hidden');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if (el) el.classList.add('active');
+}
+function setRole(r, el) {
+  document.querySelectorAll('.role-switch button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  // Demo: just refresh - role logic would filter data server-side in real ERP
+}
+
+// --- Init ---
+renderCustomers();
+renderRecent();
+renderFollowupList();
+renderFollowupsTable();
+renderPipeline();
+renderCalendar();
+</script>
+
+</body>
+</html>

@@ -79,6 +79,8 @@ export default function MaterialInwardListPage() {
       r.inwardNo.toLowerCase().includes(searchLower) ||
       r.materialName.toLowerCase().includes(searchLower) ||
       r.supplierName.toLowerCase().includes(searchLower) ||
+      (r.purchasedBy && r.purchasedBy.toLowerCase().includes(searchLower)) ||
+      (r.invoiceNumber && r.invoiceNumber.toLowerCase().includes(searchLower)) ||
       (r.invoiceChallanNo && r.invoiceChallanNo.toLowerCase().includes(searchLower));
 
     const matchesStatus = statusFilter === "All" || r.status === statusFilter;
@@ -173,6 +175,8 @@ export default function MaterialInwardListPage() {
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Material Name</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Quantity</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Supplier Name</th>
+                  <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Invoice No</th>
+                  <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Purchased By</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Inward Date</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Status</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569", textAlign: "right" }}>Actions</th>
@@ -187,6 +191,8 @@ export default function MaterialInwardListPage() {
                       {parseFloat(record.quantityReceived.toString()).toLocaleString()} {record.uom}
                     </td>
                     <td style={{ padding: "14px 16px", color: "#334155" }}>{record.supplierName}</td>
+                    <td style={{ padding: "14px 16px", color: "#334155" }}>{record.invoiceNumber || "—"}</td>
+                    <td style={{ padding: "14px 16px", color: "#334155" }}>{record.purchasedBy || "—"}</td>
                     <td style={{ padding: "14px 16px", color: "#475569" }}>
                       {new Date(record.inwardDate).toLocaleDateString()}
                     </td>
@@ -319,10 +325,20 @@ export default function MaterialInwardListPage() {
                     <span style={{ fontSize: 14, fontWeight: 500, color: "#0f172a" }}>{selectedRecord.supplierName}</span>
                   </div>
                   <div>
+                    <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Invoice Number</span>
+                    <span style={{ fontSize: 14, fontWeight: 500, color: "#0f172a" }}>
+                      {selectedRecord.invoiceNumber || "—"}
+                    </span>
+                  </div>
+                  <div>
                     <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Challan Number</span>
                     <span style={{ fontSize: 14, fontWeight: 500, color: "#0f172a" }}>
                       {selectedRecord.invoiceChallanNo || "—"}
                     </span>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Purchased By</span>
+                    <span style={{ fontSize: 14, fontWeight: 500, color: "#0f172a" }}>{selectedRecord.purchasedBy || "—"}</span>
                   </div>
                   <div>
                     <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Received By</span>

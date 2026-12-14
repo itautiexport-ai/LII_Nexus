@@ -36,7 +36,7 @@ export interface WorkflowRunDetail extends WorkflowRunRecord {
 
 export const flowchartApi = {
   async listRuns(params: { page?: number; pageSize?: number; workflowId?: string; status?: string }) {
-    const res = await axiosInstance.get("/flowchart/runs", { params: { page: 1, pageSize: 20, ...params } });
+    const res = await axiosInstance.get("/flowchart/runs", { params: { page: 1, pageSize: 500, ...params } });
     return { items: res.data.data as WorkflowRunRecord[], totalItems: res.data.meta.totalItems as number };
   },
   async getRunDetail(id: string): Promise<WorkflowRunDetail> {

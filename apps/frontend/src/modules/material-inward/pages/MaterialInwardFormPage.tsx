@@ -19,6 +19,7 @@ export default function MaterialInwardFormPage() {
   // Form state
   const [form, setForm] = useState({
     supplierName: "",
+    invoiceNumber: "",
     invoiceChallanNo: "",
     vehicleNumber: "",
     driverName: "",
@@ -26,6 +27,7 @@ export default function MaterialInwardFormPage() {
     materialName: "",
     quantityReceived: "",
     uom: "Pcs",
+    purchasedBy: "",
     receivedBy: "",
     remarks: "",
     photoUrl: "" as string | null,
@@ -98,11 +100,13 @@ export default function MaterialInwardFormPage() {
     try {
       const payload = {
         ...form,
+        invoiceNumber: form.invoiceNumber.trim() || null,
         invoiceChallanNo: form.invoiceChallanNo.trim() || null,
         quantityReceived: parseFloat(form.quantityReceived),
         vehicleNumber: form.vehicleNumber.trim() || null,
         driverName: form.driverName.trim() || null,
         driverContact: form.driverContact.trim() || null,
+        purchasedBy: form.purchasedBy.trim() || null,
         receivedBy: form.receivedBy || null,
         remarks: form.remarks.trim() || null,
         poNumber: null,
@@ -115,6 +119,7 @@ export default function MaterialInwardFormPage() {
       // Reset form
       setForm({
         supplierName: "",
+        invoiceNumber: "",
         invoiceChallanNo: "",
         vehicleNumber: "",
         driverName: "",
@@ -122,6 +127,7 @@ export default function MaterialInwardFormPage() {
         materialName: "",
         quantityReceived: "",
         uom: "Pcs",
+        purchasedBy: "",
         receivedBy: "",
         remarks: "",
         photoUrl: "" as string | null,
@@ -230,6 +236,21 @@ export default function MaterialInwardFormPage() {
               />
             </div>
 
+            {/* Field: Invoice Number */}
+            <div>
+              <label style={{ display: "block", fontSize: 14, fontWeight: 500, color: "#334155", marginBottom: 6 }}>
+                Invoice Number
+              </label>
+              <input
+                type="text"
+                name="invoiceNumber"
+                value={form.invoiceNumber}
+                onChange={handleInputChange}
+                placeholder="e.g. INV-2026-001"
+                style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14 }}
+              />
+            </div>
+
             {/* Field: Challan Number */}
             <div>
               <label style={{ display: "block", fontSize: 14, fontWeight: 500, color: "#334155", marginBottom: 6 }}>
@@ -288,6 +309,27 @@ export default function MaterialInwardFormPage() {
                 placeholder="10-digit mobile number"
                 style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14 }}
               />
+            </div>
+
+            {/* Field: Purchased By */}
+            <div>
+              <label style={{ display: "block", fontSize: 14, fontWeight: 500, color: "#334155", marginBottom: 6 }}>
+                Purchased By
+              </label>
+              <input
+                type="text"
+                name="purchasedBy"
+                list="purchaser-employees-list"
+                value={form.purchasedBy}
+                onChange={handleInputChange}
+                placeholder="Select or enter purchaser name"
+                style={{ width: "100%", padding: "10px 12px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14 }}
+              />
+              <datalist id="purchaser-employees-list">
+                {employees.map((emp) => (
+                  <option key={emp.id} value={emp.fullName} />
+                ))}
+              </datalist>
             </div>
 
             {/* Field: Received By (Dropdown) */}
