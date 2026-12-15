@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { fmsApi } from "../api/fmsApi";
 import { formatIndianDate, formatIndianDateTime, formatIndianShortTime } from "../../../shared/utils/dateUtils";
+import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import "./MyFmsPage.css";
 
 export function MyFmsPage() {
@@ -383,8 +384,8 @@ export function MyFmsPage() {
                     <h4 style={{ margin: 0, fontSize: "15px", fontWeight: "700", color: "#0f172a", lineHeight: "1.3" }}>
                       {t.managerName}
                     </h4>
-                    {t.formData?.aliasName && (
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>Alias: {t.formData.aliasName}</div>
+                    {(t.formData?.aliasName || t.formData?.alias_name) && (
+                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>Alias: {t.formData.aliasName || t.formData.alias_name}</div>
                     )}
                   </div>
                   <div>{renderStatusPill(t.status)}</div>
@@ -457,8 +458,8 @@ export function MyFmsPage() {
                   <tr key={t.instanceStepId}>
                     <td>
                       <div style={{ fontWeight: 700, color: "#0f172a" }}>{t.managerName}</div>
-                      {t.formData?.aliasName && (
-                        <div style={{ fontSize: "12px", color: "#64748b" }}>Alias: {t.formData.aliasName}</div>
+                      {(t.formData?.aliasName || t.formData?.alias_name) && (
+                        <div style={{ fontSize: "12px", color: "#64748b" }}>Alias: {t.formData.aliasName || t.formData.alias_name}</div>
                       )}
                     </td>
                     <td>
@@ -645,6 +646,38 @@ export function MyFmsPage() {
                       </span>
                     </div>
                   )}
+                  {selectedTask.formData && typeof selectedTask.formData === "object" &&
+                    Object.entries(selectedTask.formData)
+                      .filter(([k, v]) => k !== "orderType" && k !== "erpOrderNumber" && v !== "" && v !== null && v !== undefined)
+                      .map(([k, v]: [string, any]) => {
+                        const label = k
+                          .replace(/([A-Z])/g, " $1")
+                          .replace(/_/g, " ")
+                          .replace(/\b\w/g, (c) => c.toUpperCase())
+                          .trim();
+                        if (typeof v === "object" && v.fileUrl) {
+                          return (
+                            <div key={k} className="my-fms-detail-item">
+                              <span className="my-fms-detail-label">{label}</span>
+                              <a
+                                href={getAssetUrl(v.fileUrl)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ fontSize: "13px", color: "#2563eb", fontWeight: 600 }}
+                              >
+                                📎 {v.fileName || "View Attachment"}
+                              </a>
+                            </div>
+                          );
+                        }
+                        if (typeof v === "object") return null;
+                        return (
+                          <div key={k} className="my-fms-detail-item">
+                            <span className="my-fms-detail-label">{label}</span>
+                            <span className="my-fms-detail-val">{typeof v === "boolean" ? (v ? "Yes" : "No") : String(v)}</span>
+                          </div>
+                        );
+                      })}
                   <div className="my-fms-detail-item" style={{ gridColumn: "span 2" }}>
                     <span className="my-fms-detail-label">Current Step</span>
                     <span className="my-fms-detail-val" style={{ color: "#2563eb" }}>

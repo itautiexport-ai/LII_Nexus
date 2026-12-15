@@ -64,6 +64,21 @@ export class FmsExecutionService {
           [uuidv4(), instanceId, step.id, 'Pending']
         );
       }
+
+      const [mgrRows] = await db.query("SELECT name FROM fms_managers WHERE id = ? LIMIT 1", [fmsManagerId]);
+      const mgrName = String(mgrRows?.[0]?.name || "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (mgrName === "buyer order to carton order") {
+        const companyVal = dto.formData?.companyName || dto.formData?.company_name || null;
+        const aliasVal = dto.formData?.aliasName || dto.formData?.alias_name || null;
+        try {
+          await db.query(
+            "INSERT INTO buyer_carton_orders (id, erp_order_number, company_name, alias_name) VALUES (?, ?, ?, ?)",
+            [uuidv4(), dto.referenceTitle, companyVal, aliasVal]
+          );
+        } catch (_cartonErr) {
+          // Non-fatal if buyer_carton_orders schema differs or duplicate exists
+        }
+      }
     });
 
     // Notify initial steps
