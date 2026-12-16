@@ -294,29 +294,6 @@ export default function SharedDeckViewerPage() {
           </button>
 
           <button
-            onClick={handleDownloadPpt}
-            disabled={isDownloadingPpt}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              background: `linear-gradient(135deg, ${accentHex}, #2563eb)`,
-              border: "none",
-              color: "#fff",
-              borderRadius: 6,
-              padding: "6px 14px",
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: isDownloadingPpt ? "not-allowed" : "pointer",
-              boxShadow: "0 2px 8px rgba(37,99,235,0.3)",
-            }}
-            title="Download PowerPoint presentation file"
-          >
-            <span>{isDownloadingPpt ? "⏳" : "📥"}</span>
-            <span>{isDownloadingPpt ? "Generating..." : "Download PPT (.pptx)"}</span>
-          </button>
-
-          <button
             onClick={toggleFullscreen}
             style={{
               background: "rgba(255,255,255,0.06)",

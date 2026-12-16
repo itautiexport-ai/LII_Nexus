@@ -180,7 +180,22 @@ export class UserService {
     }
 
     const updated = await this.userRepository.update(id, updatePayload);
-    
+
+    // Sync full_name to employee record (and master tables) when renamed so all
+    // Checklists, Delegations, FMS steps, Admin views & User dashboards reflect the new name immediately
+    // without losing or reassigning any tasks!
+    if (changes.fullName && changes.fullName.trim() && changes.fullName.trim() !== existing.fullName) {
+      const newName = changes.fullName.trim();
+      await pool.query("UPDATE employees SET full_name = ? WHERE user_id = ?", [newName, id]);
+      // Best-effort sync for master_hods / master_merchants if this person was listed by name
+      try {
+        await pool.query("UPDATE master_hods SET name = ? WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))", [newName, existing.fullName]);
+      } catch {}
+      try {
+        await pool.query("UPDATE master_merchants SET name = ? WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))", [newName, existing.fullName]);
+      } catch {}
+    }
+
     // Sync email to employee record if changed
     if (changes.email && changes.email !== existing.email) {
       await pool.query("UPDATE employees SET email = ? WHERE user_id = ?", [changes.email, id]);

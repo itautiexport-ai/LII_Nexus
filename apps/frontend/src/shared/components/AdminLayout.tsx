@@ -86,7 +86,6 @@ export const SECTIONS: NavSection[] = [
           { label: "Finish Codes", to: "/admin/finish-codes" },
           { label: "QC Names", to: "/admin/qc-names" },
           { label: "Weights", to: "/admin/module-weights" },
-          { label: "PPT Themes & Front Pages", to: "/admin/ppt-themes" },
         ]
       }
     ],
@@ -156,11 +155,12 @@ export const SECTIONS: NavSection[] = [
     key: "sourcewiz",
     label: "Product Catalogue 2.0",
     items: [
-      { label: "All Products", to: "/admin/sourcewiz/products" },
-      { label: "Create Catalogue", to: "/admin/sourcewiz/create-catalogue" },
-      { label: "Product Form", to: "/admin/sourcewiz/product-form" },
-      { label: "All Catalogues", to: "/admin/sourcewiz/quotations" },
-      { label: "Buyers", to: "/admin/buyers" },
+      { label: "Products", to: "/admin/sourcewiz/products" },
+      { label: "Manage Products", to: "/admin/sourcewiz/product-form" },
+      { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
+      { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
+      { label: "Resource Library", to: "/admin/sourcewiz/resource-library" },
+      { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
     ],
   },
   {
@@ -382,7 +382,17 @@ export const SECTIONS: NavSection[] = [
       { label: "Order Dashboard", to: "/admin/order-management/summary" },
       { label: "Buyer Dashboard", to: "/admin/order-management/buyers" },
       { label: "Add Order", to: "/admin/order-management/new" },
-      { label: "List Order In Hand", to: "/admin/order-management/list" },
+      { label: "List of Orders", to: "/admin/order-management/orders-list" },
+      { label: "Order Flow", to: "/admin/order-management/order-flow" },
+    ],
+  },
+  {
+    key: "production-planning",
+    label: "Production Planning",
+    allowedRoles: ["System Admin", "CEO", "HOD", "Production Manager", "Manager"],
+    items: [
+      { label: "List of Orders", to: "/admin/production-planning/orders-list" },
+      { label: "Production Plan", to: "/admin/production-planning/plan" },
     ],
   },
   {
@@ -513,6 +523,9 @@ function findActiveSectionKey(pathname: string): string | null {
   if (pathname.startsWith("/admin/costing/")) {
     return "costing-estimation";
   }
+  if (pathname === "/admin/sourcewiz" || pathname.startsWith("/admin/sourcewiz/")) {
+    return "sourcewiz";
+  }
   return null;
 }
 
@@ -547,6 +560,22 @@ export default function AdminLayout() {
     return stored ?? null;
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("lii_sidebar_collapsed") === "true";
+  });
+
+  function toggleSidebarCollapsed() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("lii_sidebar_collapsed", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   // Auto-expand the section containing the active route (e.g. on refresh
   // or direct navigation), without overriding a user's manual choice to
@@ -623,6 +652,8 @@ export default function AdminLayout() {
                     navigate(`/admin/jarvis`);
                   } else if (section.key === 'task-center') {
                     navigate(`/admin/task-center`);
+                  } else if (section.key === 'sourcewiz') {
+                    navigate(`/admin/sourcewiz`);
                   } else {
                     navigate(`/admin/modules/${section.key}`);
                   }
@@ -678,12 +709,30 @@ export default function AdminLayout() {
 
       {mobileOpen && <div className="sidebar-backdrop" onClick={() => setMobileOpen(false)} />}
 
-      <aside className={"admin-sidebar" + (mobileOpen ? " open" : "")}>
+      <aside className={"admin-sidebar" + (mobileOpen ? " open" : "") + (sidebarCollapsed ? " collapsed" : "")}>
         {sidebarContent}
       </aside>
 
       <main className="admin-content">
         <div className="content-topbar">
+          <button
+            type="button"
+            className="sidebar-toggle-btn"
+            onClick={toggleSidebarCollapsed}
+            title={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+            aria-label={sidebarCollapsed ? "Show Sidebar" : "Hide Sidebar"}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <line x1="9" y1="3" x2="9" y2="21" />
+              {sidebarCollapsed ? (
+                <polyline points="14 9 17 12 14 15" />
+              ) : (
+                <polyline points="16 9 13 12 16 15" />
+              )}
+            </svg>
+          </button>
+          <div style={{ flex: 1 }} />
           <JarvisVoiceOrb />
           <NotificationBell />
           {/* User profile in top-right */}
@@ -840,6 +889,39 @@ const SIDEBAR_STYLES = `
     flex-direction: column;
     scrollbar-width: thin;
     scrollbar-color: #cbd5e1 transparent;
+    transition: width 0.22s ease, border-color 0.22s ease;
+  }
+  .admin-sidebar.collapsed {
+    width: 0;
+    border-right-color: transparent;
+    overflow: hidden;
+  }
+  .sidebar-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .sidebar-toggle-btn:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  @media (max-width: 768px) {
+    .sidebar-toggle-btn {
+      display: none;
+    }
+    .admin-sidebar.collapsed {
+      width: 248px;
+    }
   }
   .admin-sidebar::-webkit-scrollbar { width: 6px; }
   .admin-sidebar::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
@@ -1058,19 +1140,19 @@ const SIDEBAR_STYLES = `
   }
 
   /* Professional Darker Table Styles for default tables */
-  table:not(.sw-table) {
+  table:not(.sw-table):not(.sw-exact-table) {
     border-collapse: collapse !important;
   }
-  table:not(.sw-table) th, table:not(.sw-table) td {
+  table:not(.sw-table):not(.sw-exact-table) th, table:not(.sw-table):not(.sw-exact-table) td {
     border: 1px solid #94a3b8 !important; /* Professional Slate border color */
     padding: 12px 14px !important;
   }
-  table:not(.sw-table) th {
+  table:not(.sw-table):not(.sw-exact-table) th {
     background-color: #e2e8f0 !important; /* Slightly darker slate header */
     color: #0f172a !important; /* Bold text color */
     font-weight: 700 !important;
   }
-  table:not(.sw-table) tr:hover td {
+  table:not(.sw-table):not(.sw-exact-table) tr:hover td {
     background-color: #f1f5f9 !important; /* Hover highlight row */
   }
   

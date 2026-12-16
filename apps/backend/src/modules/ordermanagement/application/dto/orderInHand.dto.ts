@@ -1,9 +1,19 @@
+import { FactoryListItem } from "../../domain/entities/OrderInHand";
+
 export interface CreateOrderInHandDTO {
+  factoryList?: string | null;
+  aliasName?: string | null;
+  company?: string | null;
+  unit?: string | null;
+  factoryItems?: FactoryListItem[];
   orderDate: string;
-  customerName: string;
+  orderPunchingDate?: string | null;
+  customerName?: string;
   country?: string | null;
-  merchantName: string;
+  merchantName?: string;
   erpNumber?: string | null;
+  productionDate?: string | null;
+  planningMonth?: string | null;
   exFactoryDate?: string | null;
   marketplace?: 'Etsy' | 'Shopify' | 'Wholesale' | 'Amazon' | 'Website' | null;
   poNumber?: string | null;

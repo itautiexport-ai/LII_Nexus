@@ -117,13 +117,12 @@ export default function MyChecklistPage() {
       setInstances(officeChecklists || []);
       setEmployee(me);
 
-      // Filter standalone checklists assigned to current employee ID or assignee name
-      if (me) {
+      // Filter standalone checklists assigned to current employee ID or user ID (remains intact after rename)
+      if (me || user?.id) {
         const filtered = (allStandalone || []).filter((c: any) =>
-          c.assignTo === me.id ||
-          c.assignee_name === me.fullName ||
-          c.assignBy === me.id ||
-          c.assignedBy === me.id
+          (me && (c.assignTo === me.id || c.assignBy === me.id || c.assignedBy === me.id)) ||
+          (user?.id && (c.assignTo === user.id || c.assignBy === user.id || c.assignedBy === user.id)) ||
+          (me?.fullName && c.assignee_name === me.fullName)
         );
         setStandaloneList(filtered);
       } else {

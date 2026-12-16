@@ -118,6 +118,10 @@ import MeetingDashboardPage from "../../modules/meetings/pages/MeetingDashboardP
 import DocumentsListPage from "../../modules/documents/pages/DocumentsListPage";
 import DocumentFormPage from "../../modules/documents/pages/DocumentFormPage";
 import OrderInHandFormPage from "../../modules/ordermanagement/pages/OrderInHandFormPage";
+import ListOfOrdersPage from "../../modules/ordermanagement/pages/ListOfOrdersPage";
+import OrderFlowPage from "../../modules/ordermanagement/pages/OrderFlowPage";
+import ProductionPlanningPage from "../../modules/productionplanning/pages/ProductionPlanningPage";
+import ProductionPlanningOrdersListPage from "../../modules/productionplanning/pages/ProductionPlanningOrdersListPage";
 import OrdersInHandListPage from "../../modules/ordermanagement/pages/OrdersInHandListPage";
 import OrdersInHandSummaryPage from "../../modules/ordermanagement/pages/OrdersInHandSummaryPage";
 import BuyerDashboardPage from "../../modules/ordermanagement/pages/BuyerDashboardPage";
@@ -182,10 +186,12 @@ import SourcewizProductFormPage from "../../modules/sourcewiz/pages/SourcewizPro
 import SourcewizProductsPage from "../../modules/sourcewiz/pages/SourcewizProductsPage";
 import SourcewizProductDetailPage from "../../modules/sourcewiz/pages/SourcewizProductDetailPage";
 import SourcewizCreateCataloguePage from "../../modules/sourcewiz/pages/SourcewizCreateCataloguePage";
+import SourcewizCatalogueHistoryPage from "../../modules/sourcewiz/pages/SourcewizCatalogueHistoryPage";
 import SourcewizDashboardPage from "../../modules/sourcewiz/pages/SourcewizDashboardPage";
 import SourcewizHubPage from "../../modules/sourcewiz/pages/SourcewizHubPage";
 import SourcewizQuotationsPage from "../../modules/sourcewiz/pages/SourcewizQuotationsPage";
 import SourcewizRfqsPage from "../../modules/sourcewiz/pages/SourcewizRfqsPage";
+import SourcewizCataloguePreviewPage from "../../modules/sourcewiz/pages/SourcewizCataloguePreviewPage";
 import SharedDeckViewerPage from "../../modules/sourcewiz/pages/SharedDeckViewerPage";
 import NoticesPage from "../../modules/hr/pages/NoticesPage";
 import WeeklyPayrollPage from "../../modules/hr/pages/WeeklyPayrollPage";
@@ -236,6 +242,7 @@ export default function AppRouter() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/view-deck/:token" element={<SharedDeckViewerPage />} />
+      <Route path="/catalogue-preview/:id" element={<SourcewizCataloguePreviewPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route path="/admin" element={<AdminLayout />}>
@@ -316,8 +323,10 @@ export default function AppRouter() {
           <Route path="sourcewiz/products" element={<SourcewizProductsPage />} />
           <Route path="sourcewiz/products/:id" element={<SourcewizProductDetailPage />} />
           <Route path="sourcewiz/create-catalogue" element={<SourcewizCreateCataloguePage />} />
+          <Route path="sourcewiz/catalogue-history" element={<SourcewizCatalogueHistoryPage />} />
           <Route path="sourcewiz/product-form" element={<SourcewizProductFormPage />} />
           <Route path="sourcewiz/product-form/:id" element={<SourcewizProductFormPage />} />
+          <Route path="sourcewiz/resource-library" element={<SourcewizHubPage />} />
           <Route path="sourcewiz/dashboard" element={<SourcewizHubPage />} />
           <Route path="sourcewiz/quotations" element={<SourcewizQuotationsPage />} />
           <Route path="sourcewiz/rfqs" element={<SourcewizRfqsPage />} />
@@ -380,6 +389,11 @@ export default function AppRouter() {
 
           {/* Order Management Module */}
           <Route path="order-management/new" element={<OrderInHandFormPage />} />
+          <Route path="order-management/orders-list" element={<ListOfOrdersPage />} />
+          <Route path="order-management/order-flow" element={<OrderFlowPage />} />
+          <Route path="production-planning" element={<ProductionPlanningPage />} />
+          <Route path="production-planning/plan" element={<ProductionPlanningPage />} />
+          <Route path="production-planning/orders-list" element={<ProductionPlanningOrdersListPage />} />
           <Route path="order-management/list" element={<OrdersInHandListPage />} />
           <Route path="order-management/summary" element={<OrdersInHandSummaryPage />} />
           <Route path="order-management/buyers" element={<BuyerDashboardPage />} />

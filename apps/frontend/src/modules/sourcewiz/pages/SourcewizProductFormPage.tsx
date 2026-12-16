@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { documentApi } from "../../documents/api/documentApi";
+import { axiosInstance } from "../../../services/api/axiosInstance";
+import { getAssetUrl } from "../../../shared/utils/urlHelper";
+import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
 import "../Sourcewiz.css";
 
 interface ProductImage {
@@ -17,6 +20,9 @@ export default function SourcewizProductFormPage() {
   const [searchParams] = useSearchParams();
   const editId = id || searchParams.get("editId");
   const isEditMode = Boolean(editId);
+  const [uploadMode, setUploadMode] = useState<"single" | "bulk">(
+    searchParams.get("mode") === "bulk" ? "bulk" : "single"
+  );
   const [editingOriginal, setEditingOriginal] = useState<any | null>(null);
 
   // Active top-level tab ("Images" or "Details")
@@ -148,7 +154,7 @@ export default function SourcewizProductFormPage() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
       const newImgs: ProductImage[] = [];
@@ -164,19 +170,40 @@ export default function SourcewizProductFormPage() {
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        const previewUrl = URL.createObjectURL(file);
+        let finalUrl = "";
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          const res = await axiosInstance.post("/upload", fd, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          const rawUrl = res.data?.data?.fileUrl || "";
+          if (rawUrl) finalUrl = getAssetUrl(rawUrl);
+        } catch {
+          // Fallback to Data URL if backend upload unavailable
+        }
+        if (!finalUrl) {
+          finalUrl = await new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () =>
+              resolve(typeof reader.result === "string" ? reader.result : "");
+            reader.onerror = () => resolve(URL.createObjectURL(file));
+            reader.readAsDataURL(file);
+          });
+        }
         const autoLabel =
           defaultAngleLabels[images.length + i] ||
           `Product Image ${images.length + i + 1}`;
         newImgs.push({
           id: Date.now() + "_" + i + "_" + Math.random(),
           label: autoLabel,
-          url: previewUrl,
-          previewUrl: previewUrl,
+          url: finalUrl,
+          previewUrl: finalUrl,
           isMain: images.length === 0 && i === 0,
         });
       }
       setImages((prev) => [...prev, ...newImgs]);
+      e.target.value = "";
     }
   };
 
@@ -309,29 +336,92 @@ export default function SourcewizProductFormPage() {
             </div>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", marginLeft: "auto" }}>
-            <button
-              onClick={handleSubmit}
-              style={{
-                background: isEditMode ? "#0284c7" : "#0d9488",
-                color: "#ffffff",
-                border: "none",
-                borderRadius: "8px",
-                padding: "9px 20px",
-                fontWeight: 600,
-                fontSize: "0.90rem",
-                cursor: "pointer",
-                boxShadow: isEditMode
-                  ? "0 2px 4px rgba(2, 132, 199, 0.2)"
-                  : "0 2px 4px rgba(13, 148, 136, 0.2)",
-              }}
-            >
-              {isEditMode ? "Update Product" : "Save Product"}
-            </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginLeft: "auto", flexWrap: "wrap" }}>
+            {!isEditMode && (
+              <div
+                style={{
+                  display: "inline-flex",
+                  background: "#f1f5f9",
+                  padding: "4px",
+                  borderRadius: "9px",
+                  border: "1px solid #e2e8f0",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("single")}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: "6px",
+                    border: "none",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    background: uploadMode === "single" ? "#ffffff" : "transparent",
+                    color: uploadMode === "single" ? "#0f766e" : "#64748b",
+                    boxShadow:
+                      uploadMode === "single"
+                        ? "0 1px 2px rgba(15, 23, 42, 0.08)"
+                        : "none",
+                  }}
+                >
+                  Single Upload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("bulk")}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: "6px",
+                    border: "none",
+                    fontSize: "0.84rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    background: uploadMode === "bulk" ? "#ffffff" : "transparent",
+                    color: uploadMode === "bulk" ? "#0f766e" : "#64748b",
+                    boxShadow:
+                      uploadMode === "bulk"
+                        ? "0 1px 2px rgba(15, 23, 42, 0.08)"
+                        : "none",
+                  }}
+                >
+                  Bulk Upload
+                </button>
+              </div>
+            )}
+
+            {(isEditMode || uploadMode === "single") && (
+              <button
+                onClick={handleSubmit}
+                style={{
+                  background: isEditMode ? "#0284c7" : "#0d9488",
+                  color: "#ffffff",
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "9px 20px",
+                  fontWeight: 600,
+                  fontSize: "0.90rem",
+                  cursor: "pointer",
+                  boxShadow: isEditMode
+                    ? "0 2px 4px rgba(2, 132, 199, 0.2)"
+                    : "0 2px 4px rgba(13, 148, 136, 0.2)",
+                }}
+              >
+                {isEditMode ? "Update Product" : "Save Product"}
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Tab Navigation (Images vs Details) */}
+        {!isEditMode && uploadMode === "bulk" ? (
+          <div style={{ marginTop: 16 }}>
+            <SourcewizBulkUploadPanel
+              onProductsAdded={() => navigate("/admin/sourcewiz/products")}
+            />
+          </div>
+        ) : (
+          <>
+            {/* Tab Navigation (Images vs Details) */}
         <div
           style={{
             display: "flex",
@@ -1509,6 +1599,8 @@ export default function SourcewizProductFormPage() {
               </button>
             </div>
           </form>
+        )}
+          </>
         )}
       </div>
     </div>

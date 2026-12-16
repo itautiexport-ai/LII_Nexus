@@ -1,4 +1,5 @@
 import { v4 as uuid } from "uuid";
+import { pool } from "../../../../infrastructure/database/mysql/connection";
 import { IEmployeeRepository } from "../../domain/repositories/IEmployeeRepository";
 import { IDepartmentRepository } from "../../domain/repositories/IDepartmentRepository";
 import { IDesignationRepository } from "../../domain/repositories/IDesignationRepository";
@@ -75,6 +76,16 @@ export class EmployeeService {
     await this.assertUserLinkIsValid(changes.userId, id);
 
     const updated = await this.employeeRepo.update(id, changes);
+    // Keep linked login account (users table) in sync when fullName or email is updated from Employees
+    const linkedUserId = updated.userId || existing.userId;
+    if (linkedUserId) {
+      if (changes.fullName && changes.fullName.trim() && changes.fullName.trim() !== existing.fullName) {
+        await pool.query("UPDATE users SET full_name = ? WHERE id = ?", [changes.fullName.trim(), linkedUserId]);
+      }
+      if (changes.email && changes.email.trim() && changes.email.trim() !== existing.email) {
+        await pool.query("UPDATE users SET email = ? WHERE id = ?", [changes.email.trim(), linkedUserId]);
+      }
+    }
     await AuditService.record({
       actorUserId: actorId,
       action: "EMPLOYEE_UPDATED",
