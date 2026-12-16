@@ -76,7 +76,7 @@ export function UserFmsPage() {
               {fmsTasks.map(t => (
                 <tr key={t.instanceStepId}>
                   <td>{t.referenceTitle}</td>
-                  <td>{t.formData?.aliasName || t.formData?.alias_name || t.managerName}</td>
+                  <td>{t.formData?.aliasName || t.managerName}</td>
                   <td>{t.stepName}</td>
                   <td>{t.timelineHours} {t.timelineUnit}</td>
                   <td>{new Date(t.assignedAt).toLocaleString()}</td>

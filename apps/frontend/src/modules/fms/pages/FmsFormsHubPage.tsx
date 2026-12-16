@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import BuyerCartonOrderFormPage from "../../ordermanagement/pages/BuyerCartonOrderFormPage";
 import { fmsApi, FmsManager, CreateFmsManagerDto } from "../api/fmsApi";
 import { FmsFormBuilder } from "../components/FmsFormBuilder";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { axiosInstance } from "../../../services/api/axiosInstance";
-import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import "./Fms.css";
 
 export function GenericFmsForm({ fms }: { fms: FmsManager }) {
@@ -147,14 +147,14 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
                     <div style={{ marginTop: 10 }}>
                       {field.type === "image" && (
                         <img
-                          src={getAssetUrl(formData[field.name].fileUrl)}
+                          src={formData[field.name].fileUrl}
                           alt={formData[field.name].fileName}
                           style={{ maxWidth: "100%", maxHeight: 180, borderRadius: 6, border: "1px solid #e2e8f0", display: "block", marginBottom: 6 }}
                         />
                       )}
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <a
-                          href={getAssetUrl(formData[field.name].fileUrl)}
+                          href={formData[field.name].fileUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ fontSize: 13, color: "#2563eb", fontWeight: 600, wordBreak: "break-all" }}
@@ -194,7 +194,6 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
                                 : "text"
                   }
                   required={field.required}
-                  placeholder={field.placeholder || `Enter ${field.label}`}
                   value={formData[field.name] || ""}
                   onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
                   style={{ width: "100%", padding: "10px", borderRadius: "6px", border: "1px solid #ced4da", boxSizing: "border-box" }}
@@ -301,7 +300,13 @@ export function FmsFormsHubPage() {
           </div>
         </div>
         <div style={{ background: "#fff", borderRadius: "8px", boxShadow: "0 2px 4px rgba(0,0,0,0.1)", overflow: "auto" }}>
-          <GenericFmsForm fms={activeFms} />
+          {activeFms.name && activeFms.name.replace(/\s+/g, " ").trim().toLowerCase() === "buyer order to carton order" ? (
+            <div style={{ padding: "20px" }}>
+              <BuyerCartonOrderFormPage />
+            </div>
+          ) : (
+            <GenericFmsForm fms={activeFms} />
+          )}
         </div>
       </div>
     );

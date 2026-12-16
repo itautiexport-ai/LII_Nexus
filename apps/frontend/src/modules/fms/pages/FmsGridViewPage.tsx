@@ -7,7 +7,6 @@ import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { useTableFreeze } from "../../../shared/hooks/useTableFreeze";
 import { formatIndianShortDateTime, parseUtcDateTime } from "../../../shared/utils/dateUtils";
-import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import "./Fms.css";
 
 const isTaskOwnerMerchant = (employee: EmployeeRecord) =>
@@ -561,7 +560,7 @@ export function FmsGridViewPage() {
                           <td style={getStickyCellStyle(0, { customStyle: { ...cellStyle, textAlign: "center", width: "44px" } })}>
                             <input
                               type="checkbox"
-                              aria-label={`Select order ${instance.referenceTitle}${(instance.formData?.aliasName || instance.formData?.alias_name) ? " — " + (instance.formData?.aliasName || instance.formData?.alias_name) : ""}`}
+                              aria-label={`Select order ${instance.referenceTitle}${instance.formData?.aliasName ? " — " + instance.formData.aliasName : ""}`}
                               checked={selectedInstances.includes(instance.id)}
                               onChange={(e) => {
                                 if (e.target.checked) setSelectedInstances(previous => previous.includes(instance.id) ? previous : [...previous, instance.id]);
@@ -573,26 +572,9 @@ export function FmsGridViewPage() {
                         )}
                         <td style={getStickyCellStyle(isSystemAdmin ? 1 : 0, { customStyle: { ...cellStyle, minWidth: "140px" } })}>
                           <span style={{ fontWeight: 600, color: "#0f172a", fontSize: "0.8rem" }}>{instance.referenceTitle}</span>
-                          {instance.formData && typeof instance.formData === "object" && (
-                            <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 2 }}>
-                              {Object.entries(instance.formData)
-                                .filter(([, v]: [string, any]) => v && typeof v === "object" && v.fileUrl)
-                                .map(([k, v]: [string, any]) => (
-                                  <a
-                                    key={k}
-                                    href={getAssetUrl(v.fileUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ fontSize: "0.7rem", color: "#2563eb", fontWeight: 600, textDecoration: "none" }}
-                                  >
-                                    📎 {v.fileName || k.replace(/_/g, " ")}
-                                  </a>
-                                ))}
-                            </div>
-                          )}
                         </td>
                         <td style={getStickyCellStyle(isSystemAdmin ? 2 : 1, { customStyle: { ...cellStyle, minWidth: "160px" } })}>
-                          <span style={{ color: "#334155", fontSize: "0.8rem" }}>{instance.formData?.aliasName || instance.formData?.alias_name || "-"}</span>
+                          <span style={{ color: "#334155", fontSize: "0.8rem" }}>{instance.formData?.aliasName || "-"}</span>
                         </td>
                         <td style={getStickyCellStyle(isSystemAdmin ? 3 : 2, { customStyle: { ...cellStyle, minWidth: "140px" } })}>
                           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -1239,7 +1221,7 @@ export function FmsGridViewPage() {
             <p>Remaining merchant tasks will go to the new owner. Other users’ assigned steps, Created By and completed history stay unchanged.</p>
             <ul style={{ maxHeight: 150, overflowY: "auto", paddingLeft: 20 }}>
               {instances.filter(instance => selectedInstances.includes(instance.id)).map(instance => (
-                <li key={instance.id}>{instance.referenceTitle}{(instance.formData?.aliasName || instance.formData?.alias_name) ? " / " + (instance.formData?.aliasName || instance.formData?.alias_name) : ""} — {instance.taskOwnerName || instance.creatorName || "Unassigned"}</li>
+                <li key={instance.id}>{instance.referenceTitle}{instance.formData?.aliasName ? " / " + instance.formData.aliasName : ""} — {instance.taskOwnerName || instance.creatorName || "Unassigned"}</li>
               ))}
             </ul>
             <label style={{ display: "block", marginTop: 12 }}>Search employee
