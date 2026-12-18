@@ -1558,7 +1558,7 @@ export default function SourcewizProductsPage() {
                     {/* Bottom Metadata Info */}
                     <div style={{ marginTop: "14px", borderTop: "1px solid #f3f4f6", paddingTop: "12px" }}>
                       <div style={{ fontSize: "15px", fontWeight: 700, color: "#111827", letterSpacing: "-0.01em" }}>
-                        ID : {product.id}
+                        ID : {product.sku || product.fullDetails?.productId || "—"}
                       </div>
                       <div style={{ fontSize: "12.5px", color: "#6b7280", marginTop: "4px" }}>
                         Added on {formatProductDate(product.createdAt)}
