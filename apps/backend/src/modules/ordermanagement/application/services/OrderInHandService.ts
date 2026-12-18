@@ -13,12 +13,20 @@ export class OrderInHandService {
     return this.repository.findById(id);
   }
 
+  async getNextFactoryList(): Promise<string> {
+    return this.repository.generateFactoryListNumber();
+  }
+
   async createOrder(data: CreateOrderInHandDTO): Promise<OrderInHand> {
     return this.repository.create(data);
   }
 
   async updateOrder(id: string, data: UpdateOrderInHandDTO): Promise<OrderInHand | null> {
     return this.repository.update(id, data);
+  }
+
+  async assignPlanningMonth(orderIds: string[], planningMonth: string | null): Promise<number> {
+    return this.repository.assignPlanningMonth(orderIds, planningMonth);
   }
 
   async deleteOrder(id: string): Promise<void> {

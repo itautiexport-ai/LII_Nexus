@@ -115,11 +115,13 @@ export class StandaloneChecklistService {
 
     const [rows] = await pool.query<any[]>(
       `SELECT c.*,
-        e1.full_name as assigner_name,
-        e2.full_name as assignee_name
+        COALESCE(u1.full_name, e1.full_name) as assigner_name,
+        COALESCE(u2.full_name, e2.full_name) as assignee_name
        FROM standalone_checklists c
-       LEFT JOIN employees e1 ON e1.id = c.assigned_by
-       LEFT JOIN employees e2 ON e2.id = c.assign_to
+       LEFT JOIN employees e1 ON e1.id = c.assigned_by OR (e1.user_id = c.assigned_by AND e1.deleted_at IS NULL)
+       LEFT JOIN users u1 ON u1.id = COALESCE(e1.user_id, c.assigned_by)
+       LEFT JOIN employees e2 ON e2.id = c.assign_to OR (e2.user_id = c.assign_to AND e2.deleted_at IS NULL)
+       LEFT JOIN users u2 ON u2.id = COALESCE(e2.user_id, c.assign_to)
        ${whereClause}
        ORDER BY c.created_at DESC`,
       queryParams
@@ -529,4 +531,3 @@ function getNextOccurrenceDate(current: Date, frequency: string): Date {
 
   return new Date(nextIstCalendar.getTime() - 330 * 60 * 1000);
 }
-

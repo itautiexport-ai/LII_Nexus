@@ -1,26 +1,51 @@
+import { formatProductPrice, formatProductNumber } from "./productValues";
 import pptxgen from "pptxgenjs";
 import { getProductImageUrls } from "./productImages";
 
 export interface CatalogProductItem {
   id: string;
   sku: string;
+  buyerCode?: string;
   name: string;
+  description?: string;
   category: string;
   subCategory?: string;
   collectionName?: string;
+  color?: string;
+  productionTechnique?: string;
   material?: string;
   woodFinish?: string;
   metalFinish?: string;
+  finishImage?: string;
   sizeCm?: string;
   dimensions?: string;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
   fobPriceUsd: number;
   moq: number;
   cbm: number;
   gp40ft?: number;
+  netWeight?: string;
+  grossWeight?: string;
+  loadability40hc?: string;
+  container20ft?: string;
   assembledKd?: string;
+  theme?: string;
+  season?: string;
+  productCost?: string;
+  searchKeywords?: string;
+  vendorName?: string;
+  priceFromVendor?: string;
+  samplingTime?: string;
+  productionTime?: string;
+  remarks?: string;
+  buyerSessionNotes?: string;
+  exclusiveFor?: string;
   image?: string;
   images?: Array<string | { url: string; previewUrl?: string; id?: string; label?: string; isMain?: boolean }>;
   stockStatus?: string;
+  fullDetails?: Record<string, any>;
   createdAt?: string;
   addedDate?: string;
 }
@@ -799,7 +824,7 @@ export async function generateProductPptx(
       });
 
       if (fields.includePricing) {
-        pSlide.addText(`$${Number(p.fobPriceUsd || 0).toFixed(2)} USD`, {
+        pSlide.addText(formatProductPrice(p), {
           x: 5.45,
           y: cardY + 0.05,
           w: 2.2,
@@ -809,7 +834,7 @@ export async function generateProductPptx(
           color: theme.product.priceColor,
         });
         if (fields.includeMoq) {
-          pSlide.addText(`MOQ: ${p.moq || 10} Pcs`, {
+          pSlide.addText(`MOQ: ${formatProductNumber(p.moq)} Pcs`, {
             x: 5.45,
             y: cardY + 0.37,
             w: 2.2,
@@ -819,7 +844,7 @@ export async function generateProductPptx(
           });
         }
       } else if (fields.includeMoq) {
-        pSlide.addText(`MOQ: ${p.moq || 10} Pcs`, {
+        pSlide.addText(`MOQ: ${formatProductNumber(p.moq)} Pcs`, {
           x: 5.45,
           y: cardY + 0.15,
           w: 2.2,
@@ -883,19 +908,19 @@ export async function generateProductPptx(
     if (fields.includeAssembly) {
       tableRows.push([
         { text: "Assembly", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.assembledKd || "KD", options: { color: theme.product.tableValColor } },
+        { text: p.assembledKd || "—", options: { color: theme.product.tableValColor } },
       ]);
     }
     if (fields.includeCbm) {
       tableRows.push([
         { text: "Unit CBM", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: `${Number(p.cbm || 0).toFixed(3)} m³`, options: { color: theme.product.tableHighlightColor, bold: true } },
+        { text: `${p.fullDetails?.cbm || formatProductNumber(p.cbm,3)} m³`, options: { color: theme.product.tableHighlightColor, bold: true } },
       ]);
     }
     if (fields.includeContainerQty) {
       tableRows.push([
         { text: "40ft GP Qty", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: `${p.gp40ft || 0} Pcs`, options: { color: theme.product.tableHighlightColor, bold: true } },
+        { text: `${formatProductNumber(p.gp40ft)} Pcs`, options: { color: theme.product.tableHighlightColor, bold: true } },
       ]);
     }
 

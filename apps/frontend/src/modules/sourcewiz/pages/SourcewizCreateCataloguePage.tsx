@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import { catalogueRecordsApi } from "../api/catalogueRecordsApi";
+import type { CatalogueRecord } from "./SourcewizCatalogueHistoryPage";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { masterDataApi } from "../../admin/masterdata/api/masterDataApi";
@@ -15,11 +17,11 @@ import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
 import { catalogueError, catalogueProductsApi } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
 
-const FALLBACK_IMG = "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=800&q=80";
+const FALLBACK_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" text-anchor="middle" fill="#64748b">No image</text></svg>');
 
 const DEFAULT_BUYERS: {name: string; email?: string}[] = [];
 
-function formatProductDate(dateStr?: string, defaultFallback = "Nov 13, 26"): string {
+function formatProductDate(dateStr?: string, defaultFallback = "—"): string {
   if (!dateStr) return defaultFallback;
   try {
     const d = new Date(dateStr);
@@ -95,14 +97,20 @@ export default function SourcewizCreateCataloguePage() {
   const [searchParams] = useSearchParams();
   const user = useAuthStore((s) => s.user);
 
-  // Wizard Step: Defaults directly to Step 2 (Select Products) as requested by user, unless ?step=1 is explicitly passed
-  const initialStep = searchParams.get("step") === "1" ? 1 : 2;
+  // Wizard: Step 1 = buyer details form, Step 2 = select products.
+  // Opening a saved catalogue from history (?id=...) jumps straight to Step 2.
+  const editingCatalogueId = searchParams.get("id") || "";
+  const initialStep = editingCatalogueId || searchParams.get("step") === "2" ? 2 : 1;
   const [step, setStep] = useState<1 | 2>(initialStep);
+  const catalogueIdentity = useRef(editingCatalogueId || `cat-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const savedCatalogue = useRef<CatalogueRecord | null>(null);
+  const saveQueue = useRef<Promise<CatalogueRecord | null>>(Promise.resolve(null));
+  const [catalogueId, setCatalogueId] = useState<string>(catalogueIdentity.current);
 
   // Step 1 Form Fields
-  const [buyerCompany, setBuyerCompany] = useState(searchParams.get("buyer") || "ELIAS Global Sourcing");
+  const [buyerCompany, setBuyerCompany] = useState(searchParams.get("buyer") || "");
   const [buyerEmail, setBuyerEmail] = useState(searchParams.get("email") || "");
-  const [catalogueName, setCatalogueName] = useState(searchParams.get("name") || "test for test");
+  const [catalogueName, setCatalogueName] = useState(searchParams.get("name") || "");
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [buyerOptions, setBuyerOptions] = useState<{ name: string; email?: string }[]>(DEFAULT_BUYERS);
   const [isBuyerDropdownOpen, setIsBuyerDropdownOpen] = useState(false);
@@ -133,6 +141,7 @@ export default function SourcewizCreateCataloguePage() {
   const [isMoreFiltersOpen, setIsMoreFiltersOpen] = useState(false);
   const [isSmartSearchOpen, setIsSmartSearchOpen] = useState(false);
   const [smartSearchQuery, setSmartSearchQuery] = useState("");
+  const [isReviewDrawerOpen, setIsReviewDrawerOpen] = useState(false);
 
   // Presentation Settings & Export
   const [selectedThemeId, setSelectedThemeId] = useState<ThemeId>("obsidian");
@@ -161,6 +170,22 @@ export default function SourcewizCreateCataloguePage() {
         // Fallback to default buyers
       });
   }, []);
+
+  // Reload saved drafts/settings from the shared database.
+  useEffect(() => {
+    if (!editingCatalogueId) return;
+    let cancelled = false;
+    catalogueRecordsApi.get(editingCatalogueId).then(rec => {
+      if (cancelled) return;
+      savedCatalogue.current = rec;
+      setCatalogueId(rec.id);
+      setBuyerCompany(rec.buyerCompany || "");setBuyerEmail(rec.buyerEmail || "");
+      setCatalogueName(rec.catalogueName);setSelectedProductIds(rec.productIds || []);
+      if (rec.themeId) setSelectedThemeId(rec.themeId);
+      if (rec.fieldsConfig) setFieldsConfig(prev => ({...prev,...rec.fieldsConfig}));
+    }).catch(error => setFormError(catalogueError(error)));
+    return () => { cancelled = true; };
+  }, [editingCatalogueId]);
 
   // Read the same server catalogue as the product form, list and detail pages.
   useEffect(() => {
@@ -256,7 +281,7 @@ export default function SourcewizCreateCataloguePage() {
     setIsBuyerDropdownOpen(false);
   };
 
-  const handleNextStep = (e: React.FormEvent) => {
+  const handleNextStep = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!buyerCompany.trim()) {
       setFormError("Please select or enter the Buyer Company.");
@@ -267,13 +292,13 @@ export default function SourcewizCreateCataloguePage() {
       return;
     }
     setFormError("");
-    setStep(2);
+    if (await saveCatalogueRecord("Draft", undefined, { silent: true, statusOverride: "Draft" })) setStep(2);
   };
 
   const toggleProductSelect = (id: string) => {
-    setSelectedProductIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
+    const next = selectedProductIds.includes(id) ? selectedProductIds.filter(i => i !== id) : [...selectedProductIds, id];
+    setSelectedProductIds(next);
+    void saveCatalogueRecord("Draft", undefined, { silent: true, statusOverride: "Draft", productIdsOverride: next });
   };
 
   const handleSelectAll = () => {
@@ -345,7 +370,7 @@ export default function SourcewizCreateCataloguePage() {
       });
       setGeneratedDeck(result);
       setCopySuccess(false);
-      saveCatalogueRecord("Generated Web Link", result.token);
+      await saveCatalogueRecord("Generated Web Link", result.token, { statusOverride: "Active" });
     } catch (err: any) {
       console.error("Failed to generate share link:", err);
       alert("Failed to create presentation link: " + (err?.response?.data?.error?.message || err?.message));
@@ -363,27 +388,63 @@ export default function SourcewizCreateCataloguePage() {
     });
   };
 
-  // Save record in local storage history
-  const saveCatalogueRecord = (formatType: string, token?: string) => {
-    try {
-      const existing = JSON.parse(localStorage.getItem("lii_created_catalogues") || "[]");
-      const record = {
-        id: "cat-" + Date.now(),
-        buyerCompany,
-        buyerEmail,
-        catalogueName,
-        formatType,
-        token: token || "",
-        productCount: selectedProducts.length,
-        themeId: selectedThemeId,
-        createdAt: new Date().toISOString(),
-      };
-      localStorage.setItem("lii_created_catalogues", JSON.stringify([record, ...existing]));
-      setSaveSuccessMsg(`Catalogue "${catalogueName}" saved successfully!`);
-      setTimeout(() => setSaveSuccessMsg(""), 4000);
-    } catch (e) {
-      console.error("Failed to save catalogue record:", e);
+  // Serialize saves so product-selection changes cannot overwrite newer drafts.
+  const saveCatalogueRecord = (
+    formatType: string, token?: string,
+    opts?: { silent?: boolean; statusOverride?: "Active" | "Draft"; productIdsOverride?: string[] }
+  ): Promise<CatalogueRecord | null> => {
+    const productIds = [...(opts?.productIdsOverride ?? selectedProductIds)];
+    const snapshot = { catalogueName, buyerCompany, buyerEmail, themeId: selectedThemeId, formatType, productIds, fieldsConfig };
+    const job = saveQueue.current.then(async () => {
+      try {
+        const previous = savedCatalogue.current;
+        const record = await catalogueRecordsApi.save({
+          ...previous, ...snapshot,
+          id: previous?.id || catalogueId || catalogueIdentity.current,
+          token: token || previous?.token,
+          status: opts?.statusOverride || previous?.status || "Draft",
+          productCount: productIds.length,
+          createdAt: previous?.createdAt || new Date().toISOString(),
+        });
+        savedCatalogue.current = record;setCatalogueId(record.id);
+        if (!opts?.silent) setSaveSuccessMsg(`Catalogue "${record.catalogueName}" saved to database.`);
+        return record;
+      } catch (error) { setFormError(catalogueError(error));return null; }
+    });
+    saveQueue.current = job;
+    return job;
+  };
+
+  const handleSaveAsDraft = async () => {
+    if (!await saveCatalogueRecord("Draft", undefined, { statusOverride: "Draft" })) return;
+    navigate("/admin/sourcewiz/catalogue-history?tab=drafts");
+  };
+
+  // Finalize catalogue (creates live share token if backend succeeds, marks ACTIVE, and opens All Catalogues)
+  const handleAddToCatalogue = async () => {
+    if (selectedProducts.length === 0) {
+      alert("Please select at least 1 product to add to the catalogue.");
+      return;
     }
+    setIsGeneratingLink(true);
+    let token = "";
+    try {
+      const result = await catalogueShareApi.createSharedDeck({
+        title: catalogueName || "Catalogue",
+        customerName: buyerCompany || "",
+        themeId: selectedThemeId,
+        includePricing: fieldsConfig.includePricing,
+        fieldsConfig,
+        products: selectedProducts,
+      });
+      token = result.token || "";
+    } catch (error) {
+      setFormError(catalogueError(error));return;
+    } finally {
+      setIsGeneratingLink(false);
+    }
+    if (!await saveCatalogueRecord("Active", token || undefined, { statusOverride: "Active" })) return;
+    navigate("/admin/sourcewiz/catalogue-history");
   };
 
   return (
@@ -396,61 +457,6 @@ export default function SourcewizCreateCataloguePage() {
         color: "#111827",
       }}
     >
-      {/* ── TOP HEADER STATUS BAR (STATUS PILL & AVATAR) ── */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          alignItems: "center",
-          gap: 12,
-          marginBottom: 12,
-        }}
-      >
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-            background: "#e6f4ea",
-            color: "#137333",
-            padding: "5px 14px",
-            borderRadius: "9999px",
-            fontSize: "13px",
-            fontWeight: 500,
-          }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "#16a34a",
-              display: "inline-block",
-            }}
-          />
-          <span>1 Task in progress</span>
-        </div>
-
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            background: "#86efac",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#166534",
-          }}
-          title={user?.fullName || "User Profile"}
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </div>
-      </div>
-
       {saveSuccessMsg && (
         <div
           style={{
@@ -500,7 +506,7 @@ export default function SourcewizCreateCataloguePage() {
             <span style={{ fontWeight: 600, color: "#111827" }}>Create Catalogues</span>
           </div>
 
-          <div style={{ maxWidth: 640 }}>
+          <div style={{ maxWidth: 560, margin: "28px auto 0" }}>
             {/* Title & Subtitle */}
             <h1
               style={{
@@ -595,19 +601,20 @@ export default function SourcewizCreateCataloguePage() {
                     onClick={() => setIsBuyerDropdownOpen(!isBuyerDropdownOpen)}
                     style={{
                       position: "absolute",
-                      right: 14,
+                      right: 12,
                       top: "50%",
                       transform: "translateY(-50%)",
                       background: "none",
                       border: "none",
+                      borderLeft: "1px solid #d1d5db",
                       cursor: "pointer",
                       color: "#9ca3af",
                       display: "flex",
                       alignItems: "center",
-                      padding: 0,
+                      padding: "2px 2px 2px 10px",
                     }}
                   >
-                    <IconChevronDown size={16} color="#9ca3af" />
+                    <IconChevronDown size={15} color="#9ca3af" />
                   </button>
                 </div>
 
@@ -749,15 +756,14 @@ export default function SourcewizCreateCataloguePage() {
                 <button
                   type="submit"
                   style={{
-                    background: "#115e59",
+                    background: "#1B836B",
                     color: "#ffffff",
                     border: "none",
-                    borderRadius: "8px",
-                    padding: "10px 42px",
+                    borderRadius: "6px",
+                    padding: "10px 44px",
                     fontSize: "15px",
                     fontWeight: 600,
                     cursor: "pointer",
-                    boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
                     transition: "all 0.15s ease",
                   }}
                 >
@@ -854,17 +860,18 @@ export default function SourcewizCreateCataloguePage() {
               <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
                 <h1
                   style={{
-                    fontSize: "28px",
-                    fontWeight: 700,
-                    color: "#111827",
+                    fontSize: "23px",
+                    fontWeight: 600,
+                    color: "#1A1A1A",
                     margin: 0,
-                    letterSpacing: "-0.02em",
+                    letterSpacing: "-0.015em",
                     cursor: "pointer",
                   }}
                   onClick={() => setIsEditingTitle(true)}
                   title="Click to edit catalogue name"
                 >
-                  {catalogueName || "test for test"}
+                  {catalogueName || "Catalogue"}
+                  {buyerCompany ? ` for ${buyerCompany}` : ""}
                 </h1>
                 <button
                   type="button"
@@ -1406,12 +1413,74 @@ export default function SourcewizCreateCataloguePage() {
             </div>
           )}
 
+          {/* Sourcewiz Blue Selection Bar (Exact match to step 113) */}
+          {selectedProductIds.length > 0 && (
+            <div
+              style={{
+                background: "#BDD3F7",
+                borderRadius: 6,
+                padding: "10px 18px",
+                marginTop: 18,
+                display: "flex",
+                alignItems: "center",
+                gap: 32,
+                fontSize: 13.5,
+                color: "#1F2937",
+              }}
+            >
+              <span style={{ fontWeight: 500 }}>
+                {selectedProductIds.length} {selectedProductIds.length === 1 ? "product" : "products"} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedProductIds([]);
+                  saveCatalogueRecord("Draft", undefined, {
+                    silent: true,
+                    statusOverride: "Draft",
+                    productIdsOverride: [],
+                  });
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  background: "none",
+                  border: "none",
+                  color: "#1F2937",
+                  fontSize: 13.5,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: 16,
+                    height: 16,
+                    borderRadius: "50%",
+                    background: "#111827",
+                    color: "#ffffff",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 11,
+                    lineHeight: 1,
+                  }}
+                >
+                  ×
+                </span>
+                <span>Clear selection</span>
+              </button>
+            </div>
+          )}
+
           {/* Showing Counter: Showing 1-99 of 2085 Products */}
           <div style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500, margin: "20px 0 16px 0" }}>
             {productsLoading ? "Loading catalogue… " : productsError ? `Catalogue error: ${productsError} ` : ""}Showing {displayedProducts.length ? 1 : 0}-{displayedProducts.length} of {products.length} Products
           </div>
 
-          {/* ── 4-COLUMN PRODUCT CARDS GRID (EXACT SCREENSHOT LAYOUT) ── */}
+          {/* ── 4-COLUMN PRODUCT CARDS GRID (EXACT SOURCEWIZ SCREENSHOT LAYOUT) ── */}
           <div
             style={{
               display: "grid",
@@ -1431,37 +1500,34 @@ export default function SourcewizCreateCataloguePage() {
                   onMouseLeave={() => setHoveredCardId(null)}
                   style={{
                     background: "#ffffff",
-                    border: isSelected ? "1.5px solid #0d7a5f" : "1px solid #e5e7eb",
-                    borderRadius: "14px",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "10px",
                     padding: "16px",
                     position: "relative",
                     display: "flex",
                     flexDirection: "column",
-                    boxShadow: isSelected
-                      ? "0 4px 16px rgba(13, 122, 95, 0.14)"
-                      : isOverlayVisible
-                      ? "0 4px 14px rgba(0,0,0,0.06)"
-                      : "0 1px 3px rgba(0,0,0,0.02)",
+                    boxShadow: isOverlayVisible
+                      ? "0 6px 18px rgba(0,0,0,0.06)"
+                      : "none",
                     transition: "all 0.18s ease",
                   }}
                 >
-                  {/* Subtle Selected Indicator Badge (top-right) */}
+                  {/* Top-Left Soft Mint Square Checkmark Badge when Selected (exact match to step 113) */}
                   {isSelected && (
                     <div
                       style={{
                         position: "absolute",
-                        top: 12,
-                        right: 12,
+                        top: 14,
+                        left: 14,
                         zIndex: 4,
-                        background: "#0d7a5f",
+                        background: "#BDD3CC",
                         color: "#ffffff",
-                        width: 24,
-                        height: 24,
-                        borderRadius: "50%",
+                        width: 22,
+                        height: 22,
+                        borderRadius: 4,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        boxShadow: "0 2px 4px rgba(13, 122, 95, 0.3)",
                       }}
                       title="Product Selected"
                     >
@@ -1496,15 +1562,15 @@ export default function SourcewizCreateCataloguePage() {
                         maxHeight: "100%",
                         maxWidth: "100%",
                         objectFit: "contain",
-                        transition: "transform 0.25s ease",
-                        transform: isOverlayVisible ? "scale(1.02)" : "scale(1)",
+                        opacity: isSelected && isOverlayVisible ? 0.35 : isSelected ? 0.55 : 1,
+                        transition: "opacity 0.2s ease",
                       }}
                       onError={(e) => {
                         (e.target as HTMLImageElement).src = FALLBACK_IMG;
                       }}
                     />
 
-                    {/* Action Overlay: Select product & View details (matching screenshot exactly) */}
+                    {/* Action Overlay: Select/Deselect product & View details (matching step 96 & step 113) */}
                     {isOverlayVisible && (
                       <div
                         onClick={(e) => e.stopPropagation()}
@@ -1515,15 +1581,12 @@ export default function SourcewizCreateCataloguePage() {
                           flexDirection: "column",
                           alignItems: "center",
                           justifyContent: "center",
-                          gap: 9,
-                          background: "rgba(255, 255, 255, 0.4)",
-                          backdropFilter: "blur(0.5px)",
+                          gap: 10,
+                          background: "rgba(255, 255, 255, 0.52)",
                           padding: "0 18px",
                           zIndex: 10,
-                          animation: "fadeIn 0.15s ease",
                         }}
                       >
-                        {/* 1. Select Product Button */}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1532,38 +1595,23 @@ export default function SourcewizCreateCataloguePage() {
                           }}
                           style={{
                             width: "100%",
-                            maxWidth: "205px",
+                            maxWidth: "215px",
                             padding: "9px 14px",
-                            background: "#0d7a5f",
-                            color: "#ffffff",
-                            border: "none",
+                            background: isSelected ? "#ffffff" : "#1B836B",
+                            color: isSelected ? "#EF4444" : "#ffffff",
+                            border: isSelected ? "1px solid #F87171" : "none",
                             borderRadius: "4px",
                             fontSize: "13.5px",
-                            fontWeight: 600,
+                            fontWeight: 500,
                             cursor: "pointer",
-                            boxShadow: "0 2px 5px rgba(13, 122, 95, 0.25)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            gap: 6,
-                            transition: "background 0.15s ease, transform 0.1s ease",
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.background = "#0b664f")}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = "#0d7a5f")}
                         >
-                          {isSelected ? (
-                            <>
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                                <polyline points="20 6 9 17 4 12" />
-                              </svg>
-                              <span>Selected</span>
-                            </>
-                          ) : (
-                            <span>Select product</span>
-                          )}
+                          <span>{isSelected ? "Deselect product" : "Select product"}</span>
                         </button>
 
-                        {/* 2. View details Button */}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1572,23 +1620,19 @@ export default function SourcewizCreateCataloguePage() {
                           }}
                           style={{
                             width: "100%",
-                            maxWidth: "205px",
-                            padding: "8px 14px",
+                            maxWidth: "215px",
+                            padding: "9px 14px",
                             background: "#ffffff",
-                            color: "#0d7a5f",
-                            border: "1px solid #0d7a5f",
+                            color: "#1F2937",
+                            border: "1px solid #D1D5DB",
                             borderRadius: "4px",
                             fontSize: "13.5px",
-                            fontWeight: 600,
+                            fontWeight: 500,
                             cursor: "pointer",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            gap: 6,
-                            transition: "background 0.15s ease",
                           }}
-                          onMouseEnter={(e) => (e.currentTarget.style.background = "#f0fdf4")}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = "#ffffff")}
                         >
                           <span>View details</span>
                         </button>
@@ -1597,11 +1641,24 @@ export default function SourcewizCreateCataloguePage() {
                   </div>
 
                   {/* Bottom Metadata Info */}
-                  <div style={{ marginTop: 14, borderTop: "1px solid #f3f4f6", paddingTop: 12 }}>
-                    <div style={{ fontSize: "15px", fontWeight: 700, color: "#111827", letterSpacing: "-0.01em" }}>
-                      ID : {product.id}
+                  <div style={{ marginTop: 14, paddingTop: 10 }}>
+                    <div
+                      style={{
+                        fontSize: "15px",
+                        fontWeight: 600,
+                        color: isSelected ? "#9CA3AF" : "#111827",
+                        letterSpacing: "-0.01em",
+                      }}
+                    >
+                      ID : {product.sku || product.id}
                     </div>
-                    <div style={{ fontSize: "12.5px", color: "#6b7280", marginTop: 4 }}>
+                    <div
+                      style={{
+                        fontSize: "12.5px",
+                        color: isSelected ? "#D1D5DB" : "#6b7280",
+                        marginTop: 4,
+                      }}
+                    >
                       Added on {formatProductDate(product.createdAt)}
                     </div>
                   </div>
@@ -1610,137 +1667,284 @@ export default function SourcewizCreateCataloguePage() {
             })}
           </div>
 
-          {/* ── FLOATING ACTION DOCK (AVAILABLE WHEN PRODUCTS ARE SELECTED) ── */}
+          {/* ── BOTTOM-RIGHT FLOATING DARK CATALOGUE TRAY (EXACT MATCH TO STEP 113) ── */}
           {selectedProductIds.length > 0 && (
             <div
               style={{
                 position: "fixed",
-                bottom: 24,
-                left: "50%",
-                transform: "translateX(-50%)",
-                zIndex: 50,
-                background: "#090d16",
-                borderRadius: "14px",
-                padding: "12px 24px",
-                display: "flex",
-                alignItems: "center",
-                gap: 20,
-                boxShadow: "0 12px 36px rgba(0,0,0,0.35)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                maxWidth: "94vw",
-                flexWrap: "wrap",
+                bottom: 20,
+                right: 24,
+                zIndex: 60,
+                background: "#262626",
+                borderRadius: 8,
+                padding: "14px 16px",
+                width: 300,
+                boxShadow: "0 12px 32px rgba(0, 0, 0, 0.32)",
               }}
             >
-              {/* Left Count & Selection Control */}
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                 <span
                   style={{
-                    background: "#0f766e",
                     color: "#ffffff",
-                    padding: "3px 10px",
-                    borderRadius: "9999px",
-                    fontSize: "12px",
-                    fontWeight: 700,
+                    fontSize: 16,
+                    fontWeight: 600,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    maxWidth: 190,
                   }}
                 >
-                  {selectedProductIds.length}
+                  {catalogueName || "Catalogue"}
                 </span>
-                <div style={{ color: "#ffffff", fontSize: "13.5px", fontWeight: 600 }}>
-                  {selectedProductIds.length} Products Selected for <strong style={{ color: "#2dd4bf" }}>{buyerCompany}</strong>
-                </div>
                 <button
                   type="button"
-                  onClick={handleSelectAll}
+                  onClick={() => setIsReviewDrawerOpen(true)}
                   style={{
-                    background: "rgba(255,255,255,0.1)",
+                    background: "#1B836B",
+                    color: "#ffffff",
                     border: "none",
-                    color: "#cbd5e1",
-                    fontSize: "12px",
-                    padding: "4px 10px",
-                    borderRadius: "6px",
+                    borderRadius: 4,
+                    padding: "5px 14px",
+                    fontSize: 13,
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
-                  {selectedProductIds.length === displayedProducts.length ? "Deselect All" : "Select All"}
+                  View
                 </button>
               </div>
 
-              <div style={{ width: "1px", height: "24px", background: "rgba(255,255,255,0.15)" }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto" }}>
+                {selectedProducts.slice(0, 4).map((sp) => (
+                  <div
+                    key={sp.id}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 6,
+                      background: "#ffffff",
+                      flexShrink: 0,
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 2,
+                    }}
+                  >
+                    <img
+                      src={getProductImageUrls(sp)[0] || FALLBACK_IMG}
+                      alt=""
+                      style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                    />
+                  </div>
+                ))}
+                {selectedProducts.length > 4 && (
+                  <div
+                    onClick={() => setIsReviewDrawerOpen(true)}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      borderRadius: 6,
+                      background: "rgba(255,255,255,0.14)",
+                      color: "#ffffff",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                    }}
+                  >
+                    +{selectedProducts.length - 4}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-              {/* Right Export Actions */}
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
+          {/* ── RIGHT SLIDE-OVER REVIEW & GENERATE CATALOGUE DRAWER (OPENS ON CLICKING "View") ── */}
+          {isReviewDrawerOpen && (
+            <div
+              onClick={() => setIsReviewDrawerOpen(false)}
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(0, 0, 0, 0.45)",
+                zIndex: 120,
+                display: "flex",
+                justifyContent: "flex-end",
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: 440,
+                  maxWidth: "94vw",
+                  height: "100vh",
+                  background: "#ffffff",
+                  display: "flex",
+                  flexDirection: "column",
+                  boxShadow: "-10px 0 30px rgba(0,0,0,0.18)",
+                }}
+              >
+                <div
                   style={{
-                    background: "rgba(16, 185, 129, 0.16)",
-                    border: "1px solid rgba(16, 185, 129, 0.35)",
-                    color: "#6ee7b7",
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  Export Excel
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleGenerateShareLink}
-                  disabled={isGeneratingLink}
-                  style={{
-                    background: "rgba(168, 85, 247, 0.16)",
-                    border: "1px solid rgba(168, 85, 247, 0.35)",
-                    color: "#d8b4fe",
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    cursor: isGeneratingLink ? "not-allowed" : "pointer",
-                  }}
-                >
-                  {isGeneratingLink ? "Creating..." : "Share Link"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleDownloadPptx}
-                  disabled={isExportingPpt}
-                  style={{
-                    background: "#0f766e",
-                    border: "none",
-                    color: "#ffffff",
-                    padding: "7px 18px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    cursor: isExportingPpt ? "not-allowed" : "pointer",
-                    display: "inline-flex",
+                    padding: "18px 22px",
+                    borderBottom: "1px solid #EFEFEF",
+                    display: "flex",
+                    justifyContent: "space-between",
                     alignItems: "center",
-                    gap: 6,
                   }}
                 >
-                  <span>{isExportingPpt ? exportProgressMsg || "Building PPT..." : `Download PPT (${selectedProductIds.length})`}</span>
-                </button>
+                  <div>
+                    <div style={{ fontSize: 18, fontWeight: 700, color: "#111111" }}>
+                      {catalogueName || "Catalogue"}
+                    </div>
+                    <div style={{ fontSize: 13, color: "#6B7280", marginTop: 2 }}>
+                      {selectedProducts.length} {selectedProducts.length === 1 ? "product" : "products"} for {buyerCompany}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsReviewDrawerOpen(false)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      fontSize: 22,
+                      color: "#6B7280",
+                      cursor: "pointer",
+                    }}
+                  >
+                    ×
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => saveCatalogueRecord("Draft")}
+                <div style={{ flex: 1, overflowY: "auto", padding: "14px 22px" }}>
+                  {selectedProducts.map((sp) => (
+                    <div
+                      key={sp.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 12,
+                        padding: "10px 0",
+                        borderBottom: "1px solid #F3F4F6",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: 52,
+                          height: 52,
+                          borderRadius: 6,
+                          border: "1px solid #E5E7EB",
+                          background: "#ffffff",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: 3,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <img
+                          src={getProductImageUrls(sp)[0] || FALLBACK_IMG}
+                          alt=""
+                          style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+                        />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 14, fontWeight: 600, color: "#111827" }}>
+                          ID : {sp.sku || sp.id}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: "#6B7280", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {sp.name}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleProductSelect(sp.id)}
+                        style={{
+                          background: "none",
+                          border: "1px solid #FCA5A5",
+                          color: "#EF4444",
+                          borderRadius: 4,
+                          padding: "4px 10px",
+                          fontSize: 12,
+                          fontWeight: 500,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div
                   style={{
-                    background: "rgba(255,255,255,0.08)",
-                    border: "1px solid rgba(255,255,255,0.14)",
-                    color: "#cbd5e1",
-                    padding: "7px 14px",
-                    borderRadius: "8px",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    cursor: "pointer",
+                    padding: "16px 22px",
+                    borderTop: "1px solid #EFEFEF",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 10,
                   }}
                 >
-                  Save Catalogue
-                </button>
+                  <button
+                    type="button"
+                    disabled={isGeneratingLink || selectedProducts.length === 0}
+                    onClick={handleAddToCatalogue}
+                    style={{
+                      width: "100%",
+                      height: 42,
+                      background: "#1B836B",
+                      color: "#ffffff",
+                      border: "none",
+                      borderRadius: 6,
+                      fontSize: 14.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {isGeneratingLink ? "Generating Catalogue..." : "Generate Catalogue"}
+                  </button>
+
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <button
+                      type="button"
+                      onClick={handleExportExcel}
+                      style={{
+                        flex: 1,
+                        height: 38,
+                        background: "#ffffff",
+                        color: "#1F2937",
+                        border: "1px solid #D1D5DB",
+                        borderRadius: 6,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Download Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveAsDraft}
+                      style={{
+                        flex: 1,
+                        height: 38,
+                        background: "#ffffff",
+                        color: "#1F2937",
+                        border: "1px solid #D1D5DB",
+                        borderRadius: 6,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Save as Draft
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}

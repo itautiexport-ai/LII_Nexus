@@ -1,3 +1,6 @@
+import { ForbiddenError } from "../../../../core/domain/errors/DomainError";
+import { isSystemAdminUser } from "../../../../shared/middlewares/rbac.middleware";
+import { catalogueRecordService, publicCatalogueProduct } from "../../application/services/CatalogueRecordService";
 import { Request, Response } from "express";
 import crypto from "crypto";
 import { v4 as uuid } from "uuid";
@@ -8,6 +11,9 @@ import { MySqlNotificationRepository } from "../../../notifications/infrastructu
 
 export class CatalogueShareController {
   private notificationService: NotificationService;
+  private static productsTableEnsured = false;
+  private static templatesTableEnsured = false;
+  private static documentsTableEnsured = false;
 
   constructor() {
     this.notificationService = new NotificationService(new MySqlNotificationRepository());
@@ -31,6 +37,12 @@ export class CatalogueShareController {
     if (!Array.isArray(products) || products.length === 0) {
       return res.status(400).json({ success: false, error: { message: "At least one product is required to generate a presentation deck." } });
     }
+
+    const ids=[...new Set<string>(products.map((product:any)=>String(product.id)))];
+    if(ids.length>3000)return res.status(400).json({success:false,error:{message:'Too many products.'}});
+    const [sourceProducts]=await pool.query<any[]>('SELECT id,product_json FROM catalogue_products WHERE id IN (?) AND deleted_at IS NULL',[ids]);
+    if(sourceProducts.length!==ids.length)return res.status(400).json({success:false,error:{message:'Some selected products are missing or deleted. Reload first.'}});
+    const currentProducts=ids.map(id=>{const row=sourceProducts.find(p=>p.id===id)!;return {...(typeof row.product_json==='string'?JSON.parse(row.product_json):row.product_json),id};});
 
     // Lookup user's name
     let creatorName = "Team Member";
@@ -58,7 +70,7 @@ export class CatalogueShareController {
         themeId,
         includePricing ? 1 : 0,
         fieldsConfig ? JSON.stringify(fieldsConfig) : null,
-        JSON.stringify(products),
+        JSON.stringify(currentProducts.map(product => publicCatalogueProduct(product, Boolean(includePricing)))),
         userId,
         creatorName,
       ]
@@ -82,6 +94,7 @@ export class CatalogueShareController {
   };
 
   getSharedDeckByToken = async (req: Request, res: Response) => {
+    await catalogueRecordService.authorizeToken(req.params.token, req.get("X-Catalogue-Passcode"));
     const { token } = req.params;
     if (!token) {
       return res.status(400).json({ success: false, error: { message: "Token is required." } });
@@ -106,6 +119,17 @@ export class CatalogueShareController {
     } catch {
       parsedProducts = [];
     }
+
+    const ids=parsedProducts.map((product:any)=>product.id).filter(Boolean);
+    if(ids.length){
+      const [current]=await pool.query<any[]>('SELECT id,product_json,deleted_at FROM catalogue_products WHERE id IN (?)',[ids]);
+      parsedProducts=parsedProducts.map((product:any)=>{
+        const row=current.find(item=>item.id===product.id);
+        if(row?.deleted_at)return null;
+        return row?{...(typeof row.product_json==='string'?JSON.parse(row.product_json):row.product_json),id:row.id}:product;
+      }).filter(Boolean);
+    }
+    parsedProducts = parsedProducts.map((product: any) => publicCatalogueProduct(product, Boolean(deck.include_pricing)));
 
     let parsedFieldsConfig = null;
     try {
@@ -136,6 +160,7 @@ export class CatalogueShareController {
   };
 
   recordDeckView = async (req: Request, res: Response) => {
+    await catalogueRecordService.authorizeToken(req.params.token, req.get("X-Catalogue-Passcode"));
     const { token } = req.params;
     if (!token) {
       return res.status(400).json({ success: false, error: { message: "Token is required." } });
@@ -236,4 +261,72 @@ export class CatalogueShareController {
       })),
     });
   };
+
+  requestCatalogueApproval = async (req: AuthenticatedRequest, res: Response) => {
+    const userId = req.user?.sub || req.user?.id || "";
+    const record=await catalogueRecordService.get(String(req.body?.catalogueId||''));
+    if(record.createdById!==userId&&!await isSystemAdminUser(userId))throw new ForbiddenError();
+    req.body={catalogueId:record.id,catalogueName:record.catalogueName,buyerCompany:record.buyerCompany,productCount:record.productCount};
+    const {
+      catalogueId = "",
+      catalogueName = "Untitled Catalogue",
+      buyerCompany = "",
+      productCount = 0,
+    } = req.body || {};
+
+    let requesterName = "Team Member";
+    try {
+      if (userId) {
+        const [uRows] = await pool.query<any[]>("SELECT full_name, email FROM users WHERE id = ?", [userId]);
+        if (uRows.length > 0) {
+          requesterName = uRows[0].full_name || uRows[0].email || requesterName;
+        }
+      }
+    } catch {
+      // fallback
+    }
+
+    let notifiedAdmins = 0;
+    try {
+      const [admins] = await pool.query<any[]>(
+        `SELECT DISTINCT u.id
+         FROM users u
+         LEFT JOIN user_roles ur ON ur.user_id = u.id
+         LEFT JOIN roles r ON r.id = ur.role_id
+         WHERE r.name = 'System Admin' OR u.email = 'admin@liinexus.com'`
+      );
+
+      const targetAdminIds = (admins || []).map((a) => a.id).filter(Boolean);
+      for (const adminId of targetAdminIds) {
+        await this.notificationService.notify({
+          type: "catalogue_approval_requested" as any,
+          module: "crm",
+          referenceType: "catalogue",
+          referenceId: String(catalogueId || uuid()),
+          title: `📋 Catalogue Approval Requested: ${catalogueName}`,
+          description: `${requesterName} sent "${catalogueName}"${
+            buyerCompany ? ` (Buyer: ${buyerCompany})` : ""
+          } with ${productCount} product(s) for admin approval.`,
+          priority: "high",
+          assignedUserId: adminId,
+          actionLabel: "Review Catalogue",
+          actionUrl: catalogueId
+            ? `/admin/sourcewiz/edit-catalogue/${encodeURIComponent(String(catalogueId))}`
+            : `/admin/sourcewiz/catalogue-history`,
+        });
+        notifiedAdmins++;
+      }
+    } catch (err) {
+      console.warn("Catalogue approval notification warning:", err);
+    }
+
+    return res.json({
+      success: true,
+      data: {
+        notifiedAdmins,
+        status: "Pending Approval",
+      },
+    });
+  };
+
 }

@@ -65,3 +65,22 @@ export const catalogueProductsApi = {
 export function catalogueError(error: any): string {
   return error?.response?.data?.error?.message || error?.response?.data?.message || error?.message || "Catalogue request failed. Please retry.";
 }
+
+// In-memory render snapshot only; MySQL remains authoritative. Never use browser storage.
+export const CATALOGUE_PRODUCTS_UPDATED_EVENT = "lii-catalogue-products-updated";
+let currentProducts: StoredCatalogueProduct[] = [];
+export function readCachedCatalogueProducts(_fallback: CatalogProductItem[] = []): StoredCatalogueProduct[] { return currentProducts; }
+export async function fetchCatalogueProductsFromDb(_fallback: CatalogProductItem[] = []) {
+ currentProducts=await catalogueProductsApi.list();return currentProducts;
+}
+export async function persistCatalogueProductsEverywhere(_all: CatalogProductItem[], changed: CatalogProductItem[] = _all) {
+ for(const product of changed){
+  const images=(product.images||[]).map((image:any,index:number)=>typeof image==='string'?{id:`image-${index}`,label:'',url:image,previewUrl:image}:image);
+  await catalogueProductsApi.save({...product,images},product.id);
+ }
+ await fetchCatalogueProductsFromDb();window.dispatchEvent(new Event(CATALOGUE_PRODUCTS_UPDATED_EVENT));
+ return currentProducts;
+}
+export async function deleteCatalogueProductsEverywhere(ids:string[],_remaining?:CatalogProductItem[]) {
+ await catalogueProductsApi.remove(ids);await fetchCatalogueProductsFromDb();window.dispatchEvent(new Event(CATALOGUE_PRODUCTS_UPDATED_EVENT));
+}

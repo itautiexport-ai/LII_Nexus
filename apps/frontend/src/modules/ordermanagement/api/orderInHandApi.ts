@@ -1,13 +1,49 @@
 import { axiosInstance as api } from "../../../services/api/axiosInstance";
 
+export interface FactoryListItem {
+  id: string;
+  groupRef?: string | null;
+  picture?: string | null;
+  itemCode?: string | null;
+  description?: string | null;
+  buyerCode?: string | null;
+  lengthCm?: number | null;
+  widthCm?: number | null;
+  heightCm?: number | null;
+  qty?: number | null;
+  cbmPerPc?: number | null;
+  totalCbm?: number | null;
+  woodFinish?: string | null;
+  metalFinish?: string | null;
+  finish?: string | null;
+  finishImage?: string | null;
+  material?: string | null;
+  updateNote?: string | null;
+  remarks?: string | null;
+  productionStatus?: 'Pending' | 'In Progress' | 'Completed' | null;
+  qcStatus?: 'Pending' | 'Passed' | 'Failed' | null;
+  packingStatus?: 'Pending' | 'Completed' | null;
+  dispatchStatus?: 'Under Process' | 'Dispatched' | null;
+  dispatchQty?: number | null;
+  shutOutQty?: number | null;
+}
+
 export interface OrderInHandRecord {
   id: string;
   orderId: string;
+  factoryList?: string | null;
+  aliasName?: string | null;
+  company?: string | null;
+  unit?: string | null;
+  factoryItems?: FactoryListItem[];
   orderDate: string;
+  orderPunchingDate?: string | null;
   customerName: string;
   country?: string | null;
   merchantName: string;
   erpNumber?: string | null;
+  productionDate?: string | null;
+  planningMonth?: string | null;
   exFactoryDate?: string | null;
   marketplace?: 'Etsy' | 'Shopify' | 'Wholesale' | 'Amazon' | 'Website' | null;
   poNumber: string | null;
@@ -38,6 +74,11 @@ class OrderInHandApi {
     return data;
   }
 
+  async getNextFactoryList(): Promise<string> {
+    const { data } = await api.get("/orders-in-hand/next-factory-list");
+    return data.factoryList;
+  }
+
   async getById(id: string): Promise<OrderInHandRecord> {
     const { data } = await api.get(`/orders-in-hand/${id}`);
     return data;
@@ -50,6 +91,17 @@ class OrderInHandApi {
 
   async update(id: string, payload: Partial<OrderInHandRecord>): Promise<OrderInHandRecord> {
     const { data } = await api.put(`/orders-in-hand/${id}`, payload);
+    return data;
+  }
+
+  async assignPlanningMonth(
+    orderIds: string[],
+    planningMonth: string | null
+  ): Promise<{ updated: number; planningMonth: string | null }> {
+    const { data } = await api.post("/orders-in-hand/assign-planning-month", {
+      orderIds,
+      planningMonth,
+    });
     return data;
   }
 

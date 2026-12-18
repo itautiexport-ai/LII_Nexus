@@ -302,7 +302,7 @@ export function FmsFormsHubPage() {
         <div style={{ background: "#fff", borderRadius: "8px", boxShadow: "0 2px 4px rgba(0,0,0,0.1)", overflow: "auto" }}>
           {activeFms.name && activeFms.name.replace(/\s+/g, " ").trim().toLowerCase() === "buyer order to carton order" ? (
             <div style={{ padding: "20px" }}>
-              <BuyerCartonOrderFormPage />
+              <BuyerCartonOrderFormPage fms={activeFms} />
             </div>
           ) : (
             <GenericFmsForm fms={activeFms} />

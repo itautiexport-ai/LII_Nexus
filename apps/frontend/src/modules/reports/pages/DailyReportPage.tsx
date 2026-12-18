@@ -56,6 +56,37 @@ interface DeptSummary {
   entryCount: number;
 }
 
+interface DeptGroup {
+  groupName: string;
+  order: number;
+  rows: DeptSummary[];
+  uom: string;
+  target: number;
+  achievement: number;
+  achievementPct: number | null;
+}
+
+function getDepartmentGroup(deptName: string): { groupName: string; order: number } {
+  const upper = deptName.trim().toUpperCase().replace(/\s+/g, " ");
+
+  if (/\bWOOD\b/.test(upper)) return { groupName: "WOOD STORE", order: 10 };
+  if (/\bMS\b/.test(upper) || upper.includes("MACHINE SHOP")) return { groupName: "MS", order: 20 };
+  if (/\bIRON\b/.test(upper) || /\bMETAL\b/.test(upper)) return { groupName: "IRON / METAL", order: 30 };
+  if (upper.includes("ASSEMBLY")) return { groupName: "ASSEMBLY", order: 40 };
+  if (upper.includes("SANDING")) return { groupName: "SANDING", order: 50 };
+  if (upper.includes("FINISHING")) return { groupName: "FINISHING", order: 60 };
+  if (upper.includes("PACKING") || upper.includes("PACKAGING")) return { groupName: "PACKING", order: 70 };
+
+  // Fallback: strip leading PRIMARY/SECONDARY and trailing numbers/floor names so future departments group automatically
+  const cleaned = upper
+    .replace(/^(PRIMARY|SECONDARY|TERTIARY)\s+/i, "")
+    .replace(/\s*(GROUND|FIRST|SECOND|THIRD|\d+(ST|ND|RD|TH))\s*FLOOR$/i, "")
+    .replace(/[\s\-_#]*\d+$/g, "")
+    .trim();
+
+  return { groupName: cleaned || upper, order: 100 };
+}
+
 export default function DailyReportPage() {
   const today = useMemo(() => getLocalDateStr(0), []);
   const yesterday = useMemo(() => getLocalDateStr(-1), []);
@@ -63,6 +94,8 @@ export default function DailyReportPage() {
 
   const [mode, setMode] = useState<ReportMode>("daily");
   const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [weekFromDate, setWeekFromDate] = useState<string>(() => getWeekRange(today).start);
+  const [weekToDate, setWeekToDate] = useState<string>(() => getWeekRange(today).end);
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonth);
   const [entries, setEntries] = useState<DprEntryRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -73,10 +106,12 @@ export default function DailyReportPage() {
       return { start: selectedDate, end: selectedDate };
     }
     if (mode === "weekly") {
-      return getWeekRange(selectedDate);
+      const start = weekFromDate <= weekToDate ? weekFromDate : weekToDate;
+      const end = weekFromDate <= weekToDate ? weekToDate : weekFromDate;
+      return { start, end };
     }
     return getMonthRange(selectedMonth);
-  }, [mode, selectedDate, selectedMonth]);
+  }, [mode, selectedDate, weekFromDate, weekToDate, selectedMonth]);
 
   const loadData = async () => {
     setLoading(true);
@@ -105,7 +140,7 @@ export default function DailyReportPage() {
 
   useEffect(() => {
     loadData();
-  }, [mode, selectedDate, selectedMonth]);
+  }, [mode, selectedDate, weekFromDate, weekToDate, selectedMonth]);
 
   // Group Detailed DPR entries by Department + UOM
   const departmentRows = useMemo<DeptSummary[]>(() => {
@@ -145,8 +180,46 @@ export default function DailyReportPage() {
         ...v,
         achievementPct: v.target > 0 ? Number(((v.achievement / v.target) * 100).toFixed(1)) : null,
       }))
-      .sort((a, b) => a.departmentName.localeCompare(b.departmentName));
+      .sort((a, b) =>
+        a.departmentName.localeCompare(b.departmentName, undefined, { numeric: true, sensitivity: "base" })
+      );
   }, [entries]);
+
+  const departmentGroups = useMemo<DeptGroup[]>(() => {
+    const groupMap = new Map<string, { groupName: string; order: number; rows: DeptSummary[] }>();
+
+    for (const row of departmentRows) {
+      const { groupName, order } = getDepartmentGroup(row.departmentName);
+      const existing = groupMap.get(groupName);
+      if (existing) {
+        existing.rows.push(row);
+      } else {
+        groupMap.set(groupName, { groupName, order, rows: [row] });
+      }
+    }
+
+    return Array.from(groupMap.values())
+      .sort((a, b) => (a.order !== b.order ? a.order - b.order : a.groupName.localeCompare(b.groupName)))
+      .map((g) => {
+        const sortedRows = [...g.rows].sort((a, b) =>
+          a.departmentName.localeCompare(b.departmentName, undefined, { numeric: true, sensitivity: "base" })
+        );
+        const target = sortedRows.reduce((s, r) => s + r.target, 0);
+        const achievement = sortedRows.reduce((s, r) => s + r.achievement, 0);
+        const achievementPct = target > 0 ? Number(((achievement / target) * 100).toFixed(1)) : null;
+        const uniqueUoms = Array.from(new Set(sortedRows.map((r) => r.uom)));
+        const uom = uniqueUoms.length === 1 ? uniqueUoms[0] : "Mixed";
+        return {
+          groupName: g.groupName,
+          order: g.order,
+          rows: sortedRows,
+          uom,
+          target,
+          achievement,
+          achievementPct,
+        };
+      });
+  }, [departmentRows]);
 
   const totals = useMemo(() => {
     const totalTarget = departmentRows.reduce((s, r) => s + r.target, 0);
@@ -192,18 +265,36 @@ export default function DailyReportPage() {
           ? "Weekly Production Report"
           : "Monthly Production Report";
 
-    const rowsHtml = departmentRows
-      .map(
-        (r, idx) => `
+    let serial = 0;
+    const rowsHtml = departmentGroups
+      .map((group) => {
+        const groupItemRows = group.rows
+          .map((r) => {
+            serial += 1;
+            return `
           <tr>
-            <td style="text-align:center;">${idx + 1}</td>
+            <td style="text-align:center;">${serial}</td>
             <td style="font-weight:600;">${r.departmentName}</td>
             <td style="text-align:center;">${r.uom}</td>
             <td style="text-align:right;">${formatNum(r.target)}</td>
             <td style="text-align:right;font-weight:700;color:#047857;">${formatNum(r.achievement)}</td>
             <td style="text-align:right;font-weight:700;">${r.achievementPct !== null ? `${r.achievementPct}%` : "—"}</td>
-          </tr>`
-      )
+          </tr>`;
+          })
+          .join("");
+
+        const subtotalRow = `
+          <tr style="background:#e0e7ff;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+            <td></td>
+            <td style="color:#1e1b4b;">${group.groupName} TOTAL</td>
+            <td style="text-align:center;color:#312e81;">${group.uom}</td>
+            <td style="text-align:right;color:#1e1b4b;">${formatNum(group.target)}</td>
+            <td style="text-align:right;color:#047857;">${formatNum(group.achievement)}</td>
+            <td style="text-align:right;color:#1e1b4b;">${group.achievementPct !== null ? `${group.achievementPct}%` : "—"}</td>
+          </tr>`;
+
+        return groupItemRows + subtotalRow;
+      })
       .join("");
 
     const html = `<!DOCTYPE html>
@@ -259,7 +350,7 @@ export default function DailyReportPage() {
     <tbody>${rowsHtml}</tbody>
     <tfoot>
       <tr>
-        <td colspan="2">TOTAL (${departmentRows.length} ${departmentRows.length === 1 ? "Department" : "Departments"})</td>
+        <td colspan="2">GRAND TOTAL</td>
         <td style="text-align:center;">—</td>
         <td style="text-align:right;">${formatNum(totals.totalTarget)}</td>
         <td style="text-align:right;">${formatNum(totals.totalAchievement)}</td>
@@ -289,10 +380,12 @@ export default function DailyReportPage() {
   };
 
   const shiftWeek = (deltaWeeks: number) => {
-    const d = new Date(selectedDate + "T00:00:00");
-    d.setDate(d.getDate() + deltaWeeks * 7);
-    const next = formatLocalYmd(d);
-    setSelectedDate(next > today ? today : next);
+    const startObj = new Date(weekFromDate + "T00:00:00");
+    startObj.setDate(startObj.getDate() + deltaWeeks * 7);
+    const endObj = new Date(weekToDate + "T00:00:00");
+    endObj.setDate(endObj.getDate() + deltaWeeks * 7);
+    setWeekFromDate(formatLocalYmd(startObj));
+    setWeekToDate(formatLocalYmd(endObj));
   };
 
   const shiftMonth = (deltaMonths: number) => {
@@ -455,13 +548,29 @@ export default function DailyReportPage() {
             </button>
             <button
               type="button"
-              onClick={() => setSelectedDate(today)}
+              onClick={() => {
+                const thisWeek = getWeekRange(today);
+                setWeekFromDate(thisWeek.start);
+                setWeekToDate(thisWeek.end);
+              }}
               style={{
                 padding: "8px 12px",
                 borderRadius: 8,
-                border: activeRange.start === getWeekRange(today).start ? "1px solid #2563eb" : "1px solid #cbd5e1",
-                background: activeRange.start === getWeekRange(today).start ? "#eff6ff" : "#ffffff",
-                color: activeRange.start === getWeekRange(today).start ? "#1d4ed8" : "#334155",
+                border:
+                  activeRange.start === getWeekRange(today).start &&
+                  activeRange.end === getWeekRange(today).end
+                    ? "1px solid #2563eb"
+                    : "1px solid #cbd5e1",
+                background:
+                  activeRange.start === getWeekRange(today).start &&
+                  activeRange.end === getWeekRange(today).end
+                    ? "#eff6ff"
+                    : "#ffffff",
+                color:
+                  activeRange.start === getWeekRange(today).start &&
+                  activeRange.end === getWeekRange(today).end
+                    ? "#1d4ed8"
+                    : "#334155",
                 fontWeight: 600,
                 fontSize: 13,
                 cursor: "pointer",
@@ -469,25 +578,55 @@ export default function DailyReportPage() {
             >
               This Week
             </button>
-            <input
-              type="date"
-              value={selectedDate}
-              max={today}
-              onChange={(e) => {
-                if (e.target.value) setSelectedDate(e.target.value);
-              }}
+            <div
               style={{
-                padding: "7px 12px",
-                borderRadius: 8,
-                border: "1px solid #cbd5e1",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
                 background: "#ffffff",
-                fontSize: 13.5,
-                fontWeight: 600,
-                color: "#0f172a",
-                cursor: "pointer",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                padding: "4px 10px",
               }}
-              title="Pick any date to view its week (Mon–Sun)"
-            />
+            >
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#64748b" }}>From</span>
+              <input
+                type="date"
+                value={weekFromDate}
+                onChange={(e) => {
+                  if (e.target.value) setWeekFromDate(e.target.value);
+                }}
+                style={{
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#0f172a",
+                  cursor: "pointer",
+                }}
+                title="Start date"
+              />
+              <span style={{ fontSize: 12, fontWeight: 600, color: "#94a3b8" }}>to</span>
+              <input
+                type="date"
+                value={weekToDate}
+                min={weekFromDate}
+                onChange={(e) => {
+                  if (e.target.value) setWeekToDate(e.target.value);
+                }}
+                style={{
+                  border: "none",
+                  outline: "none",
+                  background: "transparent",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#0f172a",
+                  cursor: "pointer",
+                }}
+                title="End date"
+              />
+            </div>
           </>
         )}
 
@@ -644,7 +783,7 @@ export default function DailyReportPage() {
           </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 14 }}>
+            <table data-no-enhance="true" style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 14 }}>
               <thead>
                 <tr style={{ background: "#f8fafc", borderBottom: "2px solid #e2e8f0" }}>
                   <th style={{ padding: "14px 18px", fontWeight: 700, color: "#334155" }}>Department Name</th>
@@ -655,53 +794,105 @@ export default function DailyReportPage() {
                 </tr>
               </thead>
               <tbody>
-                {departmentRows.map((row) => (
-                  <tr key={row.key} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                    <td style={{ padding: "14px 18px", fontWeight: 600, color: "#0f172a" }}>
-                      {row.departmentName}
-                    </td>
-                    <td style={{ padding: "14px 18px", textAlign: "center" }}>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          padding: "3px 10px",
-                          borderRadius: 999,
-                          background: "#f1f5f9",
-                          color: "#334155",
-                          fontSize: 12,
-                          fontWeight: 700,
-                        }}
-                      >
-                        {row.uom}
-                      </span>
-                    </td>
-                    <td style={{ padding: "14px 18px", textAlign: "right", fontWeight: 600, color: "#334155" }}>
-                      {formatNum(row.target)}
-                    </td>
-                    <td style={{ padding: "14px 18px", textAlign: "right", fontWeight: 700, color: "#059669" }}>
-                      {formatNum(row.achievement)}
-                    </td>
-                    <td style={{ padding: "14px 18px", textAlign: "right" }}>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          padding: "4px 10px",
-                          borderRadius: 999,
-                          fontWeight: 700,
-                          fontSize: 12.5,
-                          ...getPctStyle(row.achievementPct),
-                        }}
-                      >
-                        {row.achievementPct !== null ? `${row.achievementPct}%` : "—"}
-                      </span>
-                    </td>
-                  </tr>
+                {departmentGroups.map((group) => (
+                  <React.Fragment key={group.groupName}>
+                    {group.rows.map((row) => (
+                      <tr key={row.key} style={{ borderBottom: "1px solid #f1f5f9" }}>
+                        <td style={{ padding: "13px 18px", fontWeight: 600, color: "#0f172a" }}>
+                          {row.departmentName}
+                        </td>
+                        <td style={{ padding: "13px 18px", textAlign: "center" }}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "3px 10px",
+                              borderRadius: 999,
+                              background: "#f1f5f9",
+                              color: "#334155",
+                              fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {row.uom}
+                          </span>
+                        </td>
+                        <td style={{ padding: "13px 18px", textAlign: "right", fontWeight: 600, color: "#334155" }}>
+                          {formatNum(row.target)}
+                        </td>
+                        <td style={{ padding: "13px 18px", textAlign: "right", fontWeight: 700, color: "#059669" }}>
+                          {formatNum(row.achievement)}
+                        </td>
+                        <td style={{ padding: "13px 18px", textAlign: "right" }}>
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "4px 10px",
+                              borderRadius: 999,
+                              fontWeight: 700,
+                              fontSize: 12.5,
+                              ...getPctStyle(row.achievementPct),
+                            }}
+                          >
+                            {row.achievementPct !== null ? `${row.achievementPct}%` : "—"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+
+                    {/* Category Subtotal Row */}
+                    <tr
+                      style={{
+                        background: "#e0e7ff",
+                        borderTop: "1.5px solid #a5b4fc",
+                        borderBottom: "2px solid #818cf8",
+                      }}
+                    >
+                      <td style={{ padding: "12px 18px", fontWeight: 800, color: "#1e1b4b", fontSize: 13.5 }}>
+                        {group.groupName} TOTAL
+                      </td>
+                      <td style={{ padding: "12px 18px", textAlign: "center" }}>
+                        <span
+                          style={{
+                            display: "inline-block",
+                            padding: "3px 10px",
+                            borderRadius: 999,
+                            background: "#c7d2fe",
+                            color: "#312e81",
+                            fontSize: 12,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {group.uom}
+                        </span>
+                      </td>
+                      <td style={{ padding: "12px 18px", textAlign: "right", fontWeight: 800, color: "#1e1b4b" }}>
+                        {formatNum(group.target)}
+                      </td>
+                      <td style={{ padding: "12px 18px", textAlign: "right", fontWeight: 800, color: "#047857" }}>
+                        {formatNum(group.achievement)}
+                      </td>
+                      <td style={{ padding: "12px 18px", textAlign: "right" }}>
+                        <span
+                          style={{
+                            display: "inline-block",
+                            padding: "4px 10px",
+                            borderRadius: 999,
+                            fontWeight: 700,
+                            fontSize: 12.5,
+                            ...getPctStyle(group.achievementPct),
+                          }}
+                        >
+                          {group.achievementPct !== null ? `${group.achievementPct}%` : "—"}
+                        </span>
+                      </td>
+                    </tr>
+                  </React.Fragment>
                 ))}
               </tbody>
               <tfoot>
                 <tr style={{ background: "#0f172a", color: "#ffffff", fontWeight: 800 }}>
                   <td style={{ padding: "15px 18px", fontSize: 14.5 }}>
-                    TOTAL ({departmentRows.length} {departmentRows.length === 1 ? "Department" : "Departments"})
+                    GRAND TOTAL
                   </td>
                   <td style={{ padding: "15px 18px", textAlign: "center", color: "#94a3b8" }}>—</td>
                   <td style={{ padding: "15px 18px", textAlign: "right", fontSize: 15 }}>

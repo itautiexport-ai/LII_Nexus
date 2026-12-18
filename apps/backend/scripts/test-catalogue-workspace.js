@@ -1,0 +1,41 @@
+require('express-async-errors');
+const assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto'),express=require('express'),cookieParser=require('cookie-parser');
+const {pool}=require('../dist/infrastructure/database/mysql/connection'),{env}=require('../dist/config/env'),{JwtService}=require('../dist/infrastructure/security/jwt.service');
+const {CatalogueWorkspaceService}=require('../dist/modules/catalogue/application/services/CatalogueWorkspaceService'),{CatalogueProductService}=require('../dist/modules/catalogue/application/services/CatalogueProductService'),{CatalogueRecordService}=require('../dist/modules/catalogue/application/services/CatalogueRecordService');
+const router=require('../dist/modules/catalogue/presentation/routes/catalogue.routes').default;
+const users=[],tokens=[],recordIds=[];let server,before;
+const tables=['catalogue_workspace_records','catalogue_buyer_shortlists','catalogue_records','catalogue_record_tokens','catalogue_products','catalogue_shared_decks','users','employees','audit_logs'];
+const snapshot=async()=>{const all=[];for(const table of tables)all.push((await pool.query('SELECT * FROM '+table+' ORDER BY 1,2'))[0]);return createHash('sha256').update(JSON.stringify(all)).digest('hex');};
+(async()=>{
+ assert.ok(['localhost','127.0.0.1','::1'].includes(env.db.host)&&env.nodeEnv!=='production','Local fixtures only');before=await snapshot();
+ for(let i=0;i<2;i++){const id=randomUUID();users.push(id);await pool.query("INSERT INTO users(id,email,password_hash,full_name,status) VALUES(?,?,?,?,'active')",[id,id+'@workspace.invalid','unusable fixture','Catalogue workspace fixture']);}
+ const service=new CatalogueWorkspaceService(),products=new CatalogueProductService(),records=new CatalogueRecordService();
+ const doc={docType:'quotation',buyerName:'Fixture buyer',buyerEmail:'fixture@invalid',currency:'USD',items:[{qty:2,unitPrice:10}]};
+ const ids=[randomUUID(),randomUUID()];const docs=await Promise.all(ids.map(id=>service.save('documents',id,doc,users[0])));assert.notEqual(docs[0].enquiryId,docs[1].enquiryId);
+ assert.equal((await new CatalogueWorkspaceService().get('documents',ids[0],users[0])).buyerName,'Fixture buyer');
+ await assert.rejects(service.save('documents',ids[0],{...docs[0],buyerName:'Other editor'},users[1]),e=>e.statusCode===403);
+ const changed=await service.save('documents',ids[0],{...docs[0],buyerName:'Updated'},users[0]);assert.equal(changed.enquiryId,docs[0].enquiryId);await assert.rejects(service.save('documents',ids[0],docs[0],users[0]),e=>e.statusCode===409);
+ const tid=randomUUID();const tpl=await service.save('templates',tid,{name:'Fixture template',attributes:['MOQ','Net Weight']},users[0]);assert.deepEqual(tpl.attributes,['MOQ','Net Weight']);await assert.rejects(service.remove('templates',tid,users[1]),e=>e.statusCode===403);await service.remove('templates',tid,users[0]);assert.equal(await service.get('templates',tid,users[0]),null);await assert.rejects(service.save('templates',tid,{name:'Deleted',attributes:['MOQ']},users[0]),e=>e.statusCode===409);
+ const product=(await products.create({sku:randomUUID(),name:'Buyer fixture product',images:[],image:'',fullDetails:{vendorName:'Secret supplier',internalCostPriceVal:'999',netWeight:'4.2'}},users[0])).product;
+ const rid=randomUUID();recordIds.push(rid);let record=await records.save(rid,{catalogueName:'Protected fixture',status:'Active',productIds:[product.id],selectedAttributes:['Net Weight'],linkPasscode:'fixture-password'},users[0]);
+ const token=randomUUID().replace(/-/g,'');tokens.push(token);await pool.query('INSERT INTO catalogue_shared_decks(id,token,title,customer_name,theme_id,include_pricing,products_json,created_by_user_id,created_by_name) VALUES(?,?,?,?,?,0,?,?,?)',[randomUUID(),token,'Fixture','Fixture buyer','studio',JSON.stringify([product]),users[0],'Fixture']);record=await records.save(rid,{...record,token},users[0]);
+ const app=express();app.use(express.json());app.use(cookieParser());app.use('/catalogue',router);app.use((err,req,res,next)=>res.status(err.statusCode||500).json({error:{message:err.message}}));server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));});
+ async function request(path,actor,method='GET',body,headers={}){const jwt=actor===null?null:JwtService.signAccessToken({sub:users[actor],email:'fixture@invalid',roles:[]});const res=await fetch('http://127.0.0.1:'+server.address().port+'/catalogue'+path,{method,headers:{'Content-Type':'application/json',...headers,...(jwt?{Authorization:'Bearer '+jwt}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};}
+ for(const route of ['/products','/documents','/excel-templates','/settings/defaults'])assert.equal((await request(route,null)).status,401);
+ const setting=await request('/settings/fixture',0,'PUT',{value:{selectedAttributes:['MOQ'],labels:{format:'details_qr'}}});assert.equal(setting.status,200);assert.equal((await request('/settings/fixture',1)).body.data,null);assert.deepEqual((await request('/settings/fixture',0)).body.data.value.selectedAttributes,['MOQ']);
+ assert.equal((await request('/buyer-shortlist',null,'POST',{token})).status,401);
+ const pass={'X-Catalogue-Passcode':'fixture-password'};const first=await request('/buyer-shortlist',null,'POST',{token},pass);assert.equal(first.status,200);assert.ok(first.cookie);
+ const saved=await request('/buyer-shortlist',null,'POST',{token,action:'save',ids:[product.id,'forged'],notes:{[product.id]:'Custom size',forged:'ignore'}},{...pass,Cookie:first.cookie});assert.deepEqual(saved.body.data.ids,[product.id]);assert.deepEqual(Object.keys(saved.body.data.notes),[product.id]);
+ assert.deepEqual((await request('/buyer-shortlist',null,'POST',{token},{...pass,Cookie:first.cookie})).body.data.ids,[product.id]);assert.deepEqual((await request('/buyer-shortlist',null,'POST',{token},pass)).body.data.ids,[]);
+ const shared=await request('/shared-decks/'+token,null,'GET',null,pass);assert.equal(shared.status,200);assert.equal(shared.body.data.products[0].fullDetails,undefined);assert.equal(shared.body.data.products[0].netWeight,'4.2');assert.equal(JSON.stringify(shared.body).includes('Secret supplier'),false);assert.equal(shared.body.data.products[0].fobPriceUsd,undefined);
+ const enquiry=await request('/shared-decks/enquiry',null,'POST',{token,buyerEmail:'buyer@example.com',buyerCompany:'Fixture enquiry buyer',items:[{id:product.id,qty:3,fobPriceUsd:12345}]},pass);assert.equal(enquiry.status,200);const stored=await service.get('documents',enquiry.body.data.id,users[0]);assert.equal(stored.items[0].unitPrice,null);assert.equal(stored.items[0].name,product.name);
+ assert.equal((await request('/shared-decks/enquiry',null,'POST',{token,buyerEmail:'buyer@example.com',items:[{id:'forged'}]},pass)).status,400);
+ record=await records.save(rid,{...record,linkDeactivated:true},users[0]);assert.equal((await request('/buyer-shortlist',null,'POST',{token},{...pass,Cookie:first.cookie})).status,404);
+ console.log('PASS: MySQL documents/templates/settings persistence; concurrent numbering; ownership/version/soft-delete; authenticated access; visitor-isolated shortlist with membership/password/deactivation checks; server-authoritative enquiries; public private fields excluded.');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
+ if(server)await new Promise(resolve=>server.close(resolve));
+ if(tokens.length){await pool.query('DELETE FROM catalogue_buyer_shortlists WHERE catalogue_key IN (?)',[tokens.map(t=>'token:'+t)]);await pool.query('DELETE FROM catalogue_record_tokens WHERE token IN (?)',[tokens]);await pool.query('DELETE FROM catalogue_shared_decks WHERE token IN (?)',[tokens]);}
+ if(recordIds.length)await pool.query('DELETE FROM catalogue_records WHERE id IN (?)',[recordIds]);
+ if(users.length){await pool.query('DELETE FROM catalogue_workspace_records WHERE created_by IN (?)',[users]);await pool.query('DELETE FROM catalogue_products WHERE created_by IN (?)',[users]);await pool.query('DELETE FROM users WHERE id IN (?)',[users]);}
+ if(before){assert.equal(await snapshot(),before);console.log('PASS: fixtures removed; existing records unchanged.');}await pool.end();
+});

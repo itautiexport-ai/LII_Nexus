@@ -1,3 +1,4 @@
+import { formatProductPrice } from "../utils/productValues";
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { CatalogProductItem } from "../utils/pptxExport";
@@ -6,7 +7,7 @@ import { getProductImageUrls } from "../utils/productImages";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 
-const FALLBACK_IMG = "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1000&q=80";
+const FALLBACK_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" text-anchor="middle" fill="#64748b">No image</text></svg>');
 
 export default function SourcewizProductDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -83,70 +84,6 @@ export default function SourcewizProductDetailPage() {
         color: "#111827",
       }}
     >
-      {/* TOP HEADER: STATUS PILL & AVATAR */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          alignItems: "center",
-          gap: "12px",
-          marginBottom: "12px",
-        }}
-      >
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            background: "#e6f4ea",
-            color: "#137333",
-            padding: "5px 14px",
-            borderRadius: "9999px",
-            fontSize: "13px",
-            fontWeight: 500,
-          }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "#16a34a",
-              display: "inline-block",
-            }}
-          />
-          <span>1 Task in progress</span>
-        </div>
-
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            background: "#86efac",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "#166534",
-          }}
-          title={user?.fullName || "User Profile"}
-        >
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
-        </div>
-      </div>
-
       {/* PRODUCT TITLE & ACTIONS BAR */}
       <div
         style={{
@@ -367,7 +304,7 @@ export default function SourcewizProductDetailPage() {
 
           {/* Edit Mode Button */}
           <Link
-            to={`/admin/sourcewiz/product-form?editId=${product.id}`}
+            to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
             style={{
               padding: "8px 18px",
               borderRadius: "8px",
@@ -618,7 +555,7 @@ export default function SourcewizProductDetailPage() {
                 Base selling price
               </div>
               <div style={{ fontSize: "16px", fontWeight: 700, color: "#111827", marginBottom: "18px" }}>
-                {product.fobPriceUsd ? `$${product.fobPriceUsd.toFixed(2)}` : "-- --"}
+                {formatProductPrice(product)}
               </div>
 
               <div style={{ fontSize: "12px", color: "#6b7280", fontWeight: 500, marginBottom: "4px" }}>
@@ -707,7 +644,7 @@ export default function SourcewizProductDetailPage() {
                   CBM
                 </span>
                 <span style={{ fontSize: "14px", fontWeight: 600, color: "#111827" }}>
-                  {product.cbm ?? "—"}
+                  {product.fullDetails?.cbm || (product.cbm ?? "—")}
                 </span>
               </div>
 
@@ -721,6 +658,41 @@ export default function SourcewizProductDetailPage() {
                   </span>
                 </div>
               )}
+
+              {[
+                { label: "Color", val: product.color || product.fullDetails?.color },
+                { label: "Production Technique", val: product.productionTechnique || product.fullDetails?.productionTechnique },
+                { label: "20'ft", val: product.container20ft || product.fullDetails?.ft20 || product.fullDetails?.container20ft },
+                { label: "Loadability (40'ft HC)", val: product.loadability40hc || product.fullDetails?.loadability40ftHc },
+                { label: "40'ft GP", val: product.gp40ft ? `${product.gp40ft}` : product.fullDetails?.gp40ft },
+                { label: "Net Weight (KG)", val: product.netWeight || product.fullDetails?.netWeight },
+                { label: "Gross Weight (KG)", val: product.grossWeight || product.fullDetails?.grossWeight },
+                { label: "Theme", val: product.theme || product.fullDetails?.theme },
+                { label: "Season", val: product.season || product.fullDetails?.season },
+                { label: "Product Cost", val: product.productCost || product.fullDetails?.internalCostPriceVal },
+                { label: "Search keywords", val: product.searchKeywords || product.fullDetails?.searchKeywords },
+                { label: "Vendor Name", val: product.vendorName || product.fullDetails?.vendorName },
+                { label: "Price from Vendor", val: product.priceFromVendor || product.fullDetails?.priceFromVendorVal },
+                { label: "Exclusive For", val: product.exclusiveFor || product.fullDetails?.exclusiveFor },
+                { label: "Sampling Time", val: product.samplingTime || product.fullDetails?.samplingTime },
+                { label: "Production Time", val: product.productionTime || product.fullDetails?.productionTime || product.fullDetails?.leadTimeDays },
+                { label: "Remarks", val: product.remarks || product.fullDetails?.remarks },
+                { label: "Buyer session notes", val: product.buyerSessionNotes || product.fullDetails?.buyerSessionNotes },
+              ]
+                .filter((row) => row.val !== undefined && row.val !== null && String(row.val).trim() !== "")
+                .map((row) => (
+                  <div
+                    key={row.label}
+                    style={{ display: "grid", gridTemplateColumns: "160px 1fr", alignItems: "baseline" }}
+                  >
+                    <span style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500 }}>
+                      {row.label}
+                    </span>
+                    <span style={{ fontSize: "14px", fontWeight: 600, color: "#111827" }}>
+                      {row.val}
+                    </span>
+                  </div>
+                ))}
 
               {product.moq && (
                 <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", alignItems: "baseline" }}>
@@ -793,7 +765,7 @@ export default function SourcewizProductDetailPage() {
                 CBM per Carton
               </div>
               <div style={{ fontSize: "18px", fontWeight: 700, color: "#0f172a", marginTop: "8px" }}>
-                {product.cbm ?? "—"} m³
+                {product.fullDetails?.cbm || (product.cbm ?? "—")} m³
               </div>
               <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px" }}>
                 Weight details not provided
@@ -834,10 +806,10 @@ export default function SourcewizProductDetailPage() {
                 FOB Price Summary
               </h4>
               <div style={{ fontSize: "28px", fontWeight: 800, color: "#0f766e", margin: "12px 0" }}>
-                ${product.fobPriceUsd ? product.fobPriceUsd.toFixed(2) : "0.00"}
+                {formatProductPrice(product)}
               </div>
               <p style={{ fontSize: "12.5px", color: "#115e59", margin: "0 0 16px 0" }}>
-                MOQ: {product.moq ?? 0} pcs.
+                MOQ: {product.moq ?? "—"} pcs.
               </p>
               <Link
                 to="/costing"
@@ -869,7 +841,7 @@ export default function SourcewizProductDetailPage() {
         </div>
       )}
 
-      {/* DOWNLOAD LABEL PRINTABLE MODAL */}
+      {/* DOWNLOAD LABEL MODAL — ALL 3 SOURCEWIZ PDF FORMATS */}
       {showLabelModal && (
         <div
           style={{
@@ -891,21 +863,20 @@ export default function SourcewizProductDetailPage() {
           <div
             style={{
               background: "#ffffff",
-              borderRadius: "16px",
-              maxWidth: "460px",
+              borderRadius: "12px",
+              maxWidth: "480px",
               width: "100%",
-              padding: "28px",
+              padding: "26px 28px",
               boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
               border: "1px solid #e2e8f0",
-              textAlign: "center",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ fontSize: "18px", fontWeight: 700, color: "#111827", margin: "0 0 6px 0" }}>
-              Print Product Barcode & Label
+              Download Product Label PDF
             </h3>
-            <p style={{ fontSize: "13px", color: "#6b7280", margin: "0 0 20px 0" }}>
-              Ready to print export hang-tag label or packaging barcode.
+            <p style={{ fontSize: "13px", color: "#6b7280", margin: "0 0 18px 0" }}>
+              Choose one of the 3 label formats for ID: <strong>{product.sku || product.id}</strong>
             </p>
 
             {/* Label Preview Card */}
@@ -928,7 +899,7 @@ export default function SourcewizProductDetailPage() {
                 {product.name ?? "—"}
               </div>
               <div style={{ fontSize: "11.5px", color: "#6b7280", margin: "4px 0 14px 0" }}>
-                Dim: {product.sizeCm || product.dimensions || "—"} • CBM: {product.cbm ?? "—"}
+                Dim: {product.sizeCm || product.dimensions || "—"} • CBM: {product.fullDetails?.cbm || (product.cbm ?? "—")}
               </div>
 
               {/* Barcode Mock Graphic */}
@@ -946,7 +917,7 @@ export default function SourcewizProductDetailPage() {
               </div>
             </div>
 
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 onClick={() => setShowLabelModal(false)}
@@ -962,24 +933,6 @@ export default function SourcewizProductDetailPage() {
                 }}
               >
                 Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  window.print();
-                }}
-                style={{
-                  background: "#0f766e",
-                  border: "none",
-                  padding: "9px 20px",
-                  borderRadius: "8px",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  color: "#ffffff",
-                  cursor: "pointer",
-                }}
-              >
-                Print Label
               </button>
             </div>
           </div>

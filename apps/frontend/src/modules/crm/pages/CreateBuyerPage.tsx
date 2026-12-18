@@ -125,6 +125,7 @@ export default function CreateBuyerPage() {
         buyer_name: mb.name,
         buyer_code: mb.buyer_code || "",
         alias_name: mb.alias_name || "",
+        country: mb.country || prev.country,
       }));
     }
   };

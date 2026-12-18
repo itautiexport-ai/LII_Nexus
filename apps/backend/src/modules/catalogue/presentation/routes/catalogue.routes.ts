@@ -14,6 +14,7 @@ router.post("/shared-decks/:token/view", asyncHandler(controller.recordDeckView)
 // Authenticated routes for internal users to create and manage shared decks
 router.post("/share-deck", authMiddleware, asyncHandler(controller.createSharedDeck));
 router.get("/my-shared-decks", authMiddleware, asyncHandler(controller.getMySharedDecks));
+router.post("/request-approval", authMiddleware, asyncHandler(controller.requestCatalogueApproval));
 router.use("/", catalogueProductRoutes);
 
 export default router;

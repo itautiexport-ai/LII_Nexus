@@ -1,3 +1,4 @@
+import { formatProductPrice } from "../utils/productValues";
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import "../Sourcewiz.css";
@@ -18,10 +19,16 @@ import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 import { catalogueError, catalogueProductsApi } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
+import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  deleteCatalogueProductsEverywhere,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 
-const FALLBACK_IMG = "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&auto=format&fit=crop&q=80";
+const FALLBACK_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" text-anchor="middle" fill="#64748b">No image</text></svg>');
 
-const INITIAL_MOCK_PRODUCTS: CatalogProductItem[] = [];
 
 /* ==========================================================================
    Executive SVG Icons (Lucide-grade vector icons)
@@ -231,7 +238,7 @@ function IconFilterBars({ size = 13, color = "currentColor" }: { size?: number; 
 }
 
 
-function formatProductDate(dateStr?: string, defaultFallback = "Nov 13, 26"): string {
+function formatProductDate(dateStr?: string, defaultFallback = "—"): string {
   if (!dateStr) return defaultFallback;
   try {
     const d = new Date(dateStr);
@@ -278,6 +285,9 @@ export default function SourcewizProductsPage() {
   const [isSubCategoryDropdownOpen, setIsSubCategoryDropdownOpen] = useState(false);
   const [isCollectionDropdownOpen, setIsCollectionDropdownOpen] = useState(false);
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const [isAddProductMenuOpen, setIsAddProductMenuOpen] = useState(false);
+  const [isBulkUploadModalOpen, setIsBulkUploadModalOpen] = useState(false);
+  const [bulkUploadSuccessMsg, setBulkUploadSuccessMsg] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"table" | "grid">("grid");
 
@@ -286,7 +296,7 @@ export default function SourcewizProductsPage() {
   const [bulkDeleteConfirmation, setBulkDeleteConfirmation] = useState(false);
 
   const handleEditProduct = (productId: string) => {
-    navigate(`/admin/sourcewiz/product-form?editId=${productId}`);
+    navigate(`/admin/sourcewiz/product-details/edit/${encodeURIComponent(productId)}/basic`);
   };
 
   const handleDeleteProduct = (productId: string, productName: string) => {
@@ -343,6 +353,12 @@ export default function SourcewizProductsPage() {
   useEffect(() => {
     pptMasterApi.getThemes().then((data) => setCustomThemes(data || [])).catch(console.error);
     pptMasterApi.getFrontPages().then((data) => setCustomFrontPages(data || [])).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    const closeAddMenu = () => setIsAddProductMenuOpen(false);
+    window.addEventListener("click", closeAddMenu);
+    return () => window.removeEventListener("click", closeAddMenu);
   }, []);
 
   // Combined themes map (Built-ins + Custom Master Themes)
@@ -634,52 +650,32 @@ export default function SourcewizProductsPage() {
     <div style={{ padding: "20px 32px 60px", maxWidth: "1440px", margin: "0 auto", fontFamily: "var(--sw-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)", color: "#111827" }}>
       {productsLoading && <p role="status">Loading shared catalogue…</p>}
       {productsError && <div role="alert">{productsError} <button type="button" onClick={() => void loadProducts()}>Retry</button></div>}
-      {/* TOP HEADER BAR: STATUS PILL & USER AVATAR */}
-      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
+      {bulkUploadSuccessMsg && (
         <div
           style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "7px",
-            background: "#e6f4ea",
-            color: "#137333",
-            padding: "5px 14px",
-            borderRadius: "9999px",
-            fontSize: "13px",
-            fontWeight: 500,
-          }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: "50%",
-              background: "#16a34a",
-              display: "inline-block",
-            }}
-          />
-          <span>1 Task in progress</span>
-        </div>
-
-        <div
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            background: "#86efac",
+            background: "#f0fdfa",
+            border: "1.5px solid #5eead4",
+            color: "#0f766e",
+            padding: "11px 18px",
+            borderRadius: "10px",
+            fontSize: "13.5px",
+            fontWeight: 600,
+            marginBottom: "16px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
-            color: "#166534",
+            justifyContent: "space-between",
           }}
-          title={user?.fullName || "User Profile"}
         >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-            <circle cx="12" cy="7" r="4" />
-          </svg>
+          <span>✓ {bulkUploadSuccessMsg}</span>
+          <button
+            type="button"
+            onClick={() => setBulkUploadSuccessMsg("")}
+            style={{ background: "none", border: "none", color: "#0f766e", fontSize: 16, cursor: "pointer" }}
+          >
+            ×
+          </button>
         </div>
-      </div>
+      )}
 
       {/* NAVIGATION TABS: ALL PRODUCTS & CATEGORIES */}
       <div
@@ -812,33 +808,109 @@ export default function SourcewizProductsPage() {
               </button>
             </div>
 
-            {/* Right Buttons: Add Product & Manage Products */}
+            {/* Right Buttons: Add Product (Single Upload / Bulk Upload) & Manage Products */}
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <Link
-                to="/admin/sourcewiz/product-form"
-                style={{
-                  background: "#f0fdfa",
-                  border: "1.5px solid #2dd4bf",
-                  color: "#0f766e",
-                  fontSize: "13.5px",
-                  fontWeight: 600,
-                  padding: "8px 20px",
-                  borderRadius: "8px",
-                  textDecoration: "none",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                }}
+              <div
+                style={{ position: "relative" }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <span>Add Product</span>
-              </Link>
+                <button
+                  type="button"
+                  onClick={() => setIsAddProductMenuOpen((v) => !v)}
+                  style={{
+                    background: "#f0fdfa",
+                    border: "1.5px solid #2dd4bf",
+                    color: "#0f766e",
+                    fontSize: "13.5px",
+                    fontWeight: 600,
+                    padding: "8px 18px",
+                    borderRadius: "8px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "7px",
+                    cursor: "pointer",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <span>Add Product</span>
+                  <IconChevronDown size={13} color="#0f766e" />
+                </button>
+
+                {isAddProductMenuOpen && (
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "calc(100% + 6px)",
+                      left: 0,
+                      minWidth: 165,
+                      background: "#ffffff",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "8px",
+                      boxShadow: "0 10px 24px rgba(15, 23, 42, 0.12)",
+                      zIndex: 60,
+                      padding: "4px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddProductMenuOpen(false);
+                        navigate("/admin/sourcewiz/product-details/add");
+                      }}
+                      style={{
+                        width: "100%",
+                        display: "block",
+                        padding: "9px 14px",
+                        background: "transparent",
+                        border: "none",
+                        borderRadius: "6px",
+                        textAlign: "left",
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        color: "#111827",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f0fdfa")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                    >
+                      Single Upload
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAddProductMenuOpen(false);
+                        setIsBulkUploadModalOpen(true);
+                      }}
+                      style={{
+                        width: "100%",
+                        display: "block",
+                        padding: "9px 14px",
+                        background: "transparent",
+                        border: "none",
+                        borderRadius: "6px",
+                        textAlign: "left",
+                        fontSize: 13.5,
+                        fontWeight: 600,
+                        color: "#111827",
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f0fdfa")}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                    >
+                      Bulk Upload
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"
-                onClick={() => setManageMode(!manageMode)}
+                onClick={() => navigate("/admin/sourcewiz/manage-products")}
                 style={{
-                  background: manageMode ? "#0f766e" : "#115e59",
+                  background: "#115e59",
                   border: "none",
                   color: "#ffffff",
                   fontSize: "13.5px",
@@ -852,7 +924,7 @@ export default function SourcewizProductsPage() {
                   transition: "all 0.15s ease",
                 }}
               >
-                <span>{manageMode ? "Exit Manage" : "Manage Products"}</span>
+                <span>Manage Products</span>
               </button>
             </div>
           </div>
@@ -1408,33 +1480,6 @@ export default function SourcewizProductsPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (!selectedIds.includes(product.id)) {
-                            setSelectedIds([...selectedIds, product.id]);
-                          }
-                          setIsPptModalOpen(true);
-                        }}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          background: "rgba(255,255,255,0.9)",
-                          border: "1px solid #e5e7eb",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                          color: "#475569",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
-                        }}
-                        title="Preview in presentation deck"
-                      >
-                        <IconEye size={13} color="#475569" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
                           handleEditProduct(product.id);
                         }}
                         style={{
@@ -1538,44 +1583,10 @@ export default function SourcewizProductsPage() {
               gap: "24px",
             }}
           >
-            {[
-              {
-                name: "Chairs",
-                desc: "Lounge armchairs, accent chairs & dining seating",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "chairs").length || 3,
-                img: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=600&q=80",
-              },
-              {
-                name: "Storage",
-                desc: "Solid wood sideboards, buffets & cabinets",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "storage").length || 1,
-                img: "https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=600&q=80",
-              },
-              {
-                name: "Tables",
-                desc: "Dining tables, coffee tables & console accents",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "tables").length || 0,
-                img: "https://images.unsplash.com/photo-1530018607912-eff2daa1bac4?auto=format&fit=crop&w=600&q=80",
-              },
-              {
-                name: "Sofas",
-                desc: "Modular sectionals, loveseats & upholstered daybeds",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "sofas").length || 0,
-                img: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80",
-              },
-              {
-                name: "Outdoor",
-                desc: "Weather-resistant teak, rope & powder-coated sets",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "outdoor").length || 0,
-                img: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80",
-              },
-              {
-                name: "Decor",
-                desc: "Architectural lighting, mirrors & ceramic accents",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "decor").length || 0,
-                img: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80",
-              },
-            ].map((cat) => (
+            {Array.from(new Set(products.map(p=>p.category).filter(Boolean))).map(name=>{
+              const members=products.filter(p=>p.category===name);
+              return {name,desc:'',count:members.length,img:members.find(p=>p.image)?.image||FALLBACK_IMG};
+            }).map((cat) => (
               <div
                 key={cat.name}
                 onClick={() => {
@@ -1709,29 +1720,6 @@ export default function SourcewizProductsPage() {
 
             <button
               type="button"
-              onClick={() => setIsPptModalOpen(true)}
-              disabled={selectedIds.length === 0}
-              style={{
-                background: "rgba(255,255,255,0.08)",
-                border: "1px solid rgba(255,255,255,0.14)",
-                color: "#e2e8f0",
-                padding: "7px 14px",
-                borderRadius: "8px",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                cursor: selectedIds.length === 0 ? "not-allowed" : "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                opacity: selectedIds.length === 0 ? 0.5 : 1,
-              }}
-            >
-              <IconPalette size={13} color="#e2e8f0" />
-              <span>Theme & Preview</span>
-            </button>
-
-            <button
-              type="button"
               onClick={handleExportExcel}
               disabled={selectedIds.length === 0}
               style={{
@@ -1774,29 +1762,6 @@ export default function SourcewizProductsPage() {
             >
               <IconShare size={13} color="#d8b4fe" />
               <span>{isGeneratingLink ? "Creating..." : "Share Link"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleDownloadPptx()}
-              disabled={selectedIds.length === 0 || isExportingPpt}
-              style={{
-                background: "#0f766e",
-                border: "none",
-                color: "#ffffff",
-                padding: "7px 16px",
-                borderRadius: "8px",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                cursor: selectedIds.length === 0 || isExportingPpt ? "not-allowed" : "pointer",
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                opacity: selectedIds.length === 0 ? 0.5 : 1,
-              }}
-            >
-              <IconDownload size={13} color="#ffffff" />
-              <span>{isExportingPpt ? exportProgressMsg || "Generating..." : `Download PPT (${selectedIds.length})`}</span>
             </button>
 
             {isAdmin && selectedIds.length > 0 && (
@@ -2933,7 +2898,7 @@ export default function SourcewizProductsPage() {
                               <div style={{ textAlign: "right" }}>
                                 {fieldsConfig.includePricing && (
                                   <span style={{ fontSize: "1.05rem", fontWeight: 800, color: `#${currentTheme.product.priceColor}`, display: "block" }}>
-                                    ${product.fobPriceUsd.toFixed(2)} USD
+                                    {formatProductPrice(product)}
                                   </span>
                                 )}
                                 {fieldsConfig.includeSku && (
@@ -4151,32 +4116,6 @@ export default function SourcewizProductsPage() {
                   <IconShare size={15} color="#7e22ce" />
                   <span>Share Link</span>
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFieldsModalOpen(false);
-                    handleDownloadPptx();
-                  }}
-                  disabled={isExportingPpt}
-                  style={{
-                    padding: "8px 18px",
-                    background: "#2563eb",
-                    border: "none",
-                    borderRadius: "6px",
-                    color: "#ffffff",
-                    fontSize: "0.80rem",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    boxShadow: "0 2px 8px rgba(37, 99, 235, 0.3)",
-                  }}
-                >
-                  <IconDownload size={15} color="#ffffff" />
-                  <span>Download PPT ({selectedIds.length})</span>
-                </button>
               </div>
             </div>
           </div>
@@ -4369,6 +4308,22 @@ export default function SourcewizProductsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* BULK UPLOAD PRODUCTS MODAL */}
+      {isBulkUploadModalOpen && (
+        <SourcewizBulkUploadPanel
+          isModal
+          onClose={() => setIsBulkUploadModalOpen(false)}
+          onProductsAdded={(added) => {
+            setProducts((prev) => [...new Map([...prev, ...added].map(product => [product.id, product])).values()]);
+            setIsBulkUploadModalOpen(false);
+            setBulkUploadSuccessMsg(
+              `${added.length} ${added.length === 1 ? "product" : "products"} uploaded successfully!`
+            );
+            setTimeout(() => setBulkUploadSuccessMsg(""), 5000);
+          }}
+        />
       )}
     </div>
   );

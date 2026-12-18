@@ -46,14 +46,25 @@ export class MasterDataService {
     return await this.repo.getBuyers();
   }
 
-  async createBuyer(name: string, buyerCode?: string | null, aliasName?: string | null) {
+  async createBuyer(
+    name: string,
+    buyerCode?: string | null,
+    aliasName?: string | null,
+    country?: string | null
+  ) {
     if (!name) throw new Error("Name is required");
-    return await this.repo.createBuyer(name, buyerCode, aliasName);
+    return await this.repo.createBuyer(name, buyerCode, aliasName, country);
   }
 
-  async updateBuyer(id: string, name: string, buyerCode?: string | null, aliasName?: string | null) {
+  async updateBuyer(
+    id: string,
+    name: string,
+    buyerCode?: string | null,
+    aliasName?: string | null,
+    country?: string | null
+  ) {
     if (!name) throw new Error("Name is required");
-    return await this.repo.updateBuyer(id, name, buyerCode, aliasName);
+    return await this.repo.updateBuyer(id, name, buyerCode, aliasName, country);
   }
 
   async deleteBuyer(id: string) {
