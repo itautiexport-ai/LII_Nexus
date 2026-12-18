@@ -49,4 +49,27 @@ export const catalogueShareApi = {
     const res = await axiosInstance.get("/catalogue/my-shared-decks");
     return res.data.data;
   },
+
+  async requestCatalogueApproval(payload: {
+    catalogueId: string;
+    catalogueName: string;
+    buyerCompany?: string;
+    productCount?: number;
+  }): Promise<{ notifiedAdmins: number; status: string }> {
+    const res = await axiosInstance.post("/catalogue/request-approval", payload);
+    return res.data.data;
+  },
+
+  async submitBuyerQuoteEnquiry(payload: {
+    token?: string;
+    catalogueName?: string;
+    buyerCompany?: string;
+    buyerEmail: string;
+    requirements?: string;
+    items: Array<any>;
+  }): Promise<{ enquiryId: string; id: string }> {
+    // Public axios call so external unauthenticated buyers can submit enquiries cleanly
+    const res = await axios.post(`${env.apiBaseUrl}/catalogue/shared-decks/enquiry`, payload);
+    return res.data.data;
+  },
 };

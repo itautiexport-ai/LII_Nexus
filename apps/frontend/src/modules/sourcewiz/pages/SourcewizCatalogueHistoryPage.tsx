@@ -7,8 +7,17 @@ import {
   DEFAULT_PRESENTATION_FIELDS,
   generateProductPptx,
 } from "../utils/pptxExport";
-import { exportProductsToExcel } from "../utils/excelExport";
+import {
+  exportCatalogueWithSelectedAttributesToExcel,
+  exportProductsToExcel,
+  mapSelectedAttributesToPptFields,
+} from "../utils/excelExport";
 import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 import { DEFAULT_SOURCEWIZ_PRODUCTS } from "./SourcewizProductsPage";
 
 interface CatalogueProductSummary {
@@ -40,6 +49,8 @@ export interface CatalogueRecord {
   productIds?: string[];
   productSummaries?: CatalogueProductSummary[];
   themeId?: string;
+  selectedAttributes?: string[];
+  approvalStatus?: string;
   linkDeactivated?: boolean;
   linkExpiryDate?: string;
   linkPasscode?: string;
@@ -173,7 +184,18 @@ export default function SourcewizCatalogueHistoryPage() {
 
   useEffect(() => {
     setRecords(loadCatalogueRecords());
-    setAllProducts(loadAllCatalogProducts());
+    setAllProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
+      setAllProducts(fresh);
+      setRecords(loadCatalogueRecords());
+    });
+
+    const onRefresh = () => {
+      setAllProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+      setRecords(loadCatalogueRecords());
+    };
+    window.addEventListener("storage", onRefresh);
+    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onRefresh);
 
     catalogueShareApi
       .getMySharedDecks()
@@ -189,6 +211,11 @@ export default function SourcewizCatalogueHistoryPage() {
       .catch(() => {
         // non-blocking
       });
+
+    return () => {
+      window.removeEventListener("storage", onRefresh);
+      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onRefresh);
+    };
   }, []);
 
   useEffect(() => {
@@ -421,11 +448,16 @@ export default function SourcewizCatalogueHistoryPage() {
     setDownloadingPptId(rec.id);
     showToast(`Preparing PPT for "${rec.catalogueName}"...`);
     try {
+      const customFields =
+        Array.isArray(rec.selectedAttributes) && rec.selectedAttributes.length > 0
+          ? mapSelectedAttributesToPptFields(rec.selectedAttributes)
+          : undefined;
       await generateProductPptx(prods, {
         themeId: rec.themeId || "studio",
         customerName: rec.buyerCompany || "Valued Partner",
         deckTitle: rec.catalogueName || "Product Catalogue",
-        includePricing: true,
+        includePricing: customFields ? customFields.includePricing : true,
+        fields: customFields,
       });
       showToast(`PPT downloaded for "${rec.catalogueName}"`);
     } catch (err: any) {
@@ -442,12 +474,19 @@ export default function SourcewizCatalogueHistoryPage() {
       alert("No products in this catalogue yet.");
       return;
     }
-    exportProductsToExcel(prods, {
-      deckTitle: rec.catalogueName || "Product_Catalogue",
-      customerName: rec.buyerCompany || "",
-      includePricing: true,
-      fields: DEFAULT_PRESENTATION_FIELDS,
-    });
+    if (Array.isArray(rec.selectedAttributes) && rec.selectedAttributes.length > 0) {
+      exportCatalogueWithSelectedAttributesToExcel(prods, rec.selectedAttributes, {
+        deckTitle: rec.catalogueName || "Product_Catalogue",
+        customerName: rec.buyerCompany || "",
+      });
+    } else {
+      exportProductsToExcel(prods, {
+        deckTitle: rec.catalogueName || "Product_Catalogue",
+        customerName: rec.buyerCompany || "",
+        includePricing: true,
+        fields: DEFAULT_PRESENTATION_FIELDS,
+      });
+    }
     showToast(`Excel downloaded for "${rec.catalogueName}"`);
   };
 
@@ -850,7 +889,7 @@ export default function SourcewizCatalogueHistoryPage() {
                       <div
                         onClick={() =>
                           isDraft
-                            ? navigate(`/admin/sourcewiz/create-catalogue?id=${encodeURIComponent(rec.id)}`)
+                            ? navigate(`/admin/sourcewiz/edit-catalogue/${encodeURIComponent(rec.id)}`)
                             : handleOpenPreviewNewTab(rec)
                         }
                         style={{
@@ -923,7 +962,7 @@ export default function SourcewizCatalogueHistoryPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              navigate(`/admin/sourcewiz/create-catalogue?id=${encodeURIComponent(rec.id)}`)
+                              navigate(`/admin/sourcewiz/edit-catalogue/${encodeURIComponent(rec.id)}`)
                             }
                             style={iconSquareBtn}
                             title="Edit catalogue products"
@@ -993,7 +1032,7 @@ export default function SourcewizCatalogueHistoryPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              navigate(`/admin/sourcewiz/create-catalogue?id=${encodeURIComponent(rec.id)}`)
+                              navigate(`/admin/sourcewiz/edit-catalogue/${encodeURIComponent(rec.id)}`)
                             }
                             style={iconSquareBtn}
                             title="Edit catalogue products"

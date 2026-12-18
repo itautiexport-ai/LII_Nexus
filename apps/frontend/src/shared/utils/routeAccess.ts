@@ -242,6 +242,7 @@ export function getFirstAllowedAdminPath(
     if (!hasSectionAccess(section, userRoles)) continue;
     if (section.key === "task-center") return "/admin/task-center";
     if (section.key === "jarvis") return "/admin/jarvis";
+    if (section.key === "sourcewiz") return "/admin/sourcewiz";
 
     const sectionPrefix = `Menu: ${section.label}`;
     const findFirstLeaf = (items: NavItem[], parentPrefix: string): string | null => {

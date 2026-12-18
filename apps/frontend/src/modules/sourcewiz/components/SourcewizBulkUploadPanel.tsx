@@ -3,12 +3,18 @@ import * as XLSX from "xlsx";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import { documentApi } from "../../documents/api/documentApi";
+import {
+  persistCatalogueProductsEverywhere,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 import { CatalogProductItem } from "../utils/pptxExport";
 
 export interface DraftBulkProduct {
   tempId: string;
   sku: string;
+  buyerCode: string;
   name: string;
+  description: string;
   category: string;
   subCategory: string;
   collectionName: string;
@@ -98,7 +104,9 @@ export default function SourcewizBulkUploadPanel({
     const headers = [
       [
         "Product ID / SKU",
+        "Buyer Code",
         "Product Name",
+        "Description",
         "Category",
         "Sub Category",
         "Collection Name",
@@ -166,12 +174,22 @@ export default function SourcewizBulkUploadPanel({
           "code",
           "artno",
         ]);
+        const buyerCode = pickCell(norm, [
+          "buyercode",
+          "buyercodeartno",
+          "artno",
+          "articlecode",
+        ]);
         const name = pickCell(norm, [
           "productname",
           "name",
           "itemname",
-          "description",
           "title",
+        ]);
+        const description = pickCell(norm, [
+          "description",
+          "productdescription",
+          "specs",
         ]);
         const category = pickCell(norm, ["category", "productcategory"]);
         const subCategory = pickCell(norm, ["subcategory", "subcat"]);
@@ -207,7 +225,9 @@ export default function SourcewizBulkUploadPanel({
         parsedRows.push({
           tempId: `bulk-xls-${Date.now()}-${idx}`,
           sku: sku || `SKU-${idx + 1}`,
-          name: name || sku || `Product ${idx + 1}`,
+          buyerCode,
+          name: name || description || sku || `Product ${idx + 1}`,
+          description: description || name || "",
           category: category || "Furniture",
           subCategory,
           collectionName,
@@ -292,7 +312,9 @@ export default function SourcewizBulkUploadPanel({
         created.push({
           tempId: `bulk-img-${Date.now()}-${i}`,
           sku: baseName,
+          buyerCode: "",
           name: baseName,
+          description: baseName,
           category: defaultCategory.trim() || "Furniture",
           subCategory: defaultSubCategory.trim(),
           collectionName: defaultCollection.trim(),
@@ -364,7 +386,9 @@ export default function SourcewizBulkUploadPanel({
         return {
           id: `PF-${Date.now()}-${idx}`,
           sku: cleanSku,
+          buyerCode: r.buyerCode.trim() || undefined,
           name: r.name.trim() || cleanSku,
+          description: r.description.trim() || r.name.trim() || undefined,
           category: r.category.trim() || "Furniture",
           subCategory: r.subCategory.trim() || undefined,
           collectionName: r.collectionName.trim() || undefined,
@@ -385,21 +409,9 @@ export default function SourcewizBulkUploadPanel({
         };
       });
 
-      const savedRaw =
-        localStorage.getItem("lii_product_catalogue_items") ||
-        localStorage.getItem("lii_product_catalog_items") ||
-        "[]";
-      let existing: CatalogProductItem[] = [];
-      try {
-        const parsed = JSON.parse(savedRaw);
-        if (Array.isArray(parsed)) existing = parsed;
-      } catch {
-        existing = [];
-      }
-
+      const existing = readCachedCatalogueProducts();
       const updatedList = [...newItems, ...existing];
-      localStorage.setItem("lii_product_catalogue_items", JSON.stringify(updatedList));
-      localStorage.setItem("lii_product_catalog_items", JSON.stringify(updatedList));
+      await persistCatalogueProductsEverywhere(updatedList, newItems);
 
       // Best-effort sync to backend products table (non-blocking)
       Promise.allSettled(
@@ -746,7 +758,9 @@ export default function SourcewizBulkUploadPanel({
                   <tr>
                     <th style={{ width: 72, textAlign: "center" }}>Photo</th>
                     <th>Product ID / SKU *</th>
+                    <th>Buyer Code</th>
                     <th>Product Name</th>
+                    <th>Description</th>
                     <th>Category</th>
                     <th>Sub Category</th>
                     <th>Material</th>
@@ -811,8 +825,28 @@ export default function SourcewizBulkUploadPanel({
                       <td>
                         <input
                           type="text"
+                          value={r.buyerCode}
+                          onChange={(e) =>
+                            updateRowField(r.tempId, "buyerCode", e.target.value)
+                          }
+                          style={cellInputStyle}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
                           value={r.name}
                           onChange={(e) => updateRowField(r.tempId, "name", e.target.value)}
+                          style={cellInputStyle}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          type="text"
+                          value={r.description}
+                          onChange={(e) =>
+                            updateRowField(r.tempId, "description", e.target.value)
+                          }
                           style={cellInputStyle}
                         />
                       </td>

@@ -13,6 +13,8 @@ export interface FactoryListItem {
   qty?: number | null;
   cbmPerPc?: number | null;
   totalCbm?: number | null;
+  woodFinish?: string | null;
+  metalFinish?: string | null;
   finish?: string | null;
   finishImage?: string | null;
   material?: string | null;

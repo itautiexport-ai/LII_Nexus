@@ -37,7 +37,8 @@ function downloadFactoryListExcel(order: OrderInHandRecord) {
     "Qty",
     "CBM / Pc",
     "Total CBM",
-    "Finish",
+    "Wood Finish",
+    "Metal Finish",
     "Material",
     "Remarks",
   ]);
@@ -52,6 +53,12 @@ function downloadFactoryListExcel(order: OrderInHandRecord) {
     const totalCbm = Number(it.totalCbm ?? Number((qty * cbmPerPc).toFixed(3))) || 0;
     sumQty += qty;
     sumCbm += totalCbm;
+    const woodFin = it.woodFinish ?? (it.finish ? String(it.finish).split(" / ")[0] : "");
+    const metalFin =
+      it.metalFinish ??
+      (it.finish && String(it.finish).includes(" / ")
+        ? String(it.finish).split(" / ").slice(1).join(" / ")
+        : "");
 
     rows.push([
       it.itemCode || "",
@@ -63,7 +70,8 @@ function downloadFactoryListExcel(order: OrderInHandRecord) {
       qty || "",
       cbmPerPc ? Number(cbmPerPc.toFixed(3)) : "",
       totalCbm ? Number(totalCbm.toFixed(3)) : "",
-      it.finish || "",
+      woodFin || "",
+      metalFin || "",
       it.material || "",
       it.remarks || "",
     ]);
@@ -82,6 +90,7 @@ function downloadFactoryListExcel(order: OrderInHandRecord) {
     "",
     "",
     "",
+    "",
   ]);
 
   const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -95,7 +104,8 @@ function downloadFactoryListExcel(order: OrderInHandRecord) {
     { wch: 10 }, // Qty
     { wch: 12 }, // CBM/Pc
     { wch: 12 }, // Total CBM
-    { wch: 22 }, // Finish
+    { wch: 18 }, // Wood Finish
+    { wch: 18 }, // Metal Finish
     { wch: 16 }, // Material
     { wch: 32 }, // Remarks
   ];
@@ -118,6 +128,12 @@ function downloadFactoryListPdf(order: OrderInHandRecord) {
     .map((it) => {
       const picUrl = it.picture ? getAssetUrl(it.picture) : "";
       const finishUrl = it.finishImage ? getAssetUrl(it.finishImage) : "";
+      const woodFin = it.woodFinish ?? (it.finish ? String(it.finish).split(" / ")[0] : "");
+      const metalFin =
+        it.metalFinish ??
+        (it.finish && String(it.finish).includes(" / ")
+          ? String(it.finish).split(" / ").slice(1).join(" / ")
+          : "");
       return `
         <tr>
           <td style="text-align:center;">
@@ -132,8 +148,9 @@ function downloadFactoryListPdf(order: OrderInHandRecord) {
           <td style="text-align:center;font-weight:600;">${escapeHtml(it.qty ?? "-")}</td>
           <td style="text-align:center;">${it.cbmPerPc !== null && it.cbmPerPc !== undefined ? Number(it.cbmPerPc).toFixed(3) : "-"}</td>
           <td style="text-align:center;font-weight:700;">${it.totalCbm !== null && it.totalCbm !== undefined ? Number(it.totalCbm).toFixed(3) : "-"}</td>
+          <td>${escapeHtml(woodFin || "-")}</td>
           <td>
-            <div>${escapeHtml(it.finish || "-")}</div>
+            <div>${escapeHtml(metalFin || "-")}</div>
             ${finishUrl ? `<img src="${escapeHtml(finishUrl)}" style="width:28px;height:28px;object-fit:cover;border-radius:3px;border:1px solid #cbd5e1;margin-top:4px;" />` : ""}
           </td>
           <td>${escapeHtml(it.material || "-")}</td>
@@ -192,13 +209,14 @@ function downloadFactoryListPdf(order: OrderInHandRecord) {
         <th style="text-align:center;">Qty</th>
         <th style="text-align:center;">CBM/Pc</th>
         <th style="text-align:center;">Total CBM</th>
-        <th>Finish</th>
+        <th>Wood Finish</th>
+        <th>Metal Finish</th>
         <th>Material</th>
         <th>Remarks</th>
       </tr>
     </thead>
     <tbody>
-      ${itemRowsHtml || `<tr><td colspan="13" style="text-align:center;padding:18px;">No line items</td></tr>`}
+      ${itemRowsHtml || `<tr><td colspan="14" style="text-align:center;padding:18px;">No line items</td></tr>`}
     </tbody>
     <tfoot>
       <tr>
@@ -206,7 +224,7 @@ function downloadFactoryListPdf(order: OrderInHandRecord) {
         <td style="text-align:center;">${escapeHtml(order.totalQty ?? 0)}</td>
         <td></td>
         <td style="text-align:center;">${Number(order.totalCbm || 0).toFixed(3)}</td>
-        <td colspan="3"></td>
+        <td colspan="4"></td>
       </tr>
     </tfoot>
   </table>
@@ -635,13 +653,22 @@ export default function ListOfOrdersPage() {
                         <th style={{ ...thStyle, textAlign: "center" }}>Qty</th>
                         <th style={{ ...thStyle, textAlign: "center" }}>CBM / Pc</th>
                         <th style={{ ...thStyle, textAlign: "center" }}>Total CBM</th>
-                        <th style={thStyle}>Finish</th>
+                        <th style={thStyle}>Wood Finish</th>
+                        <th style={thStyle}>Metal Finish</th>
                         <th style={thStyle}>Material</th>
                         <th style={thStyle}>Remarks</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {viewingOrder.factoryItems.map((it: FactoryListItem, i: number) => (
+                      {viewingOrder.factoryItems.map((it: FactoryListItem, i: number) => {
+                        const woodFin =
+                          it.woodFinish ?? (it.finish ? String(it.finish).split(" / ")[0] : "");
+                        const metalFin =
+                          it.metalFinish ??
+                          (it.finish && String(it.finish).includes(" / ")
+                            ? String(it.finish).split(" / ").slice(1).join(" / ")
+                            : "");
+                        return (
                         <tr key={it.id || i} style={{ background: i % 2 === 0 ? "#fff" : "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
                           <td style={{ ...tdStyle, textAlign: "center" }}>
                             {it.picture ? (
@@ -668,8 +695,9 @@ export default function ListOfOrdersPage() {
                           <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, color: "#312e81" }}>
                             {it.totalCbm !== null && it.totalCbm !== undefined ? Number(it.totalCbm).toFixed(3) : "-"}
                           </td>
+                          <td style={tdStyle}>{woodFin || "-"}</td>
                           <td style={tdStyle}>
-                            <div>{it.finish || "-"}</div>
+                            <div>{metalFin || "-"}</div>
                             {it.finishImage && (
                               <img
                                 src={getAssetUrl(it.finishImage)}
@@ -682,7 +710,8 @@ export default function ListOfOrdersPage() {
                           <td style={tdStyle}>{it.material || "-"}</td>
                           <td style={{ ...tdStyle, whiteSpace: "pre-wrap", minWidth: 150 }}>{it.remarks || "-"}</td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                     <tfoot>
                       <tr style={{ background: "#f1f5f9", borderTop: "2px solid #cbd5e1" }}>
@@ -692,7 +721,7 @@ export default function ListOfOrdersPage() {
                         <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, color: "#312e81" }}>
                           {Number(viewingOrder.totalCbm || 0).toFixed(3)}
                         </td>
-                        <td colSpan={3} style={tdStyle} />
+                        <td colSpan={4} style={tdStyle} />
                       </tr>
                     </tfoot>
                   </table>

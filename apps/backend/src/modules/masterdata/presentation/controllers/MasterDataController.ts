@@ -57,7 +57,8 @@ export class MasterDataController {
     const name = req.body.name;
     const buyerCode = req.body.buyer_code || req.body.buyerCode || null;
     const aliasName = req.body.alias_name || req.body.aliasName || null;
-    const data = await this.service.createBuyer(name, buyerCode, aliasName);
+    const country = req.body.country || null;
+    const data = await this.service.createBuyer(name, buyerCode, aliasName, country);
     res.json({ success: true, data });
   }
 
@@ -65,7 +66,8 @@ export class MasterDataController {
     const name = req.body.name;
     const buyerCode = req.body.buyer_code !== undefined ? req.body.buyer_code : (req.body.buyerCode !== undefined ? req.body.buyerCode : null);
     const aliasName = req.body.alias_name !== undefined ? req.body.alias_name : (req.body.aliasName !== undefined ? req.body.aliasName : null);
-    const data = await this.service.updateBuyer(req.params.id, name, buyerCode, aliasName);
+    const country = req.body.country !== undefined ? req.body.country : null;
+    const data = await this.service.updateBuyer(req.params.id, name, buyerCode, aliasName, country);
     res.json({ success: true, data });
   }
 
@@ -90,8 +92,9 @@ export class MasterDataController {
       const name = row["Name"] || row["name"] || row["Buyer Name"] || row["buyer_name"];
       const buyerCode = row["Buyer Code"] || row["buyer_code"] || row["Code"] || row["code"] || null;
       const aliasName = row["Alias Name"] || row["alias_name"] || row["Alias"] || row["alias"] || null;
+      const country = row["Country"] || row["country"] || row["Country Name"] || row["country_name"] || null;
       if (name) {
-        await this.service.createBuyer(name, buyerCode, aliasName);
+        await this.service.createBuyer(name, buyerCode, aliasName, country);
         count++;
       }
     }

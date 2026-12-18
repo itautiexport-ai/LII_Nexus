@@ -1,9 +1,114 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { FactoryListItem, orderInHandApi, OrderInHandRecord } from "../api/orderInHandApi";
-import { masterDataApi, Merchant } from "../../admin/masterdata/api/masterDataApi";
+import { Buyer, masterDataApi, Merchant } from "../../admin/masterdata/api/masterDataApi";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
+import { CatalogProductItem } from "../../sourcewiz/utils/pptxExport";
+import { DEFAULT_SOURCEWIZ_PRODUCTS } from "../../sourcewiz/pages/SourcewizProductsPage";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../../sourcewiz/api/catalogueProductsApi";
+
+function loadCatalogue2Products(): CatalogProductItem[] {
+  return readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
+}
+
+function parseDimensionsLWH(
+  prod: CatalogProductItem
+): { lengthCm: number | null; widthCm: number | null; heightCm: number | null } {
+  const fd = prod.fullDetails || {};
+  const explicitL = prod.lengthCm ?? (fd.lengthCm ? parseFloat(fd.lengthCm) : null);
+  const explicitW = prod.widthCm ?? (fd.widthCm ? parseFloat(fd.widthCm) : null);
+  const explicitH = prod.heightCm ?? (fd.heightCm ? parseFloat(fd.heightCm) : null);
+  if (
+    explicitL &&
+    !isNaN(Number(explicitL)) &&
+    explicitW &&
+    !isNaN(Number(explicitW)) &&
+    explicitH &&
+    !isNaN(Number(explicitH))
+  ) {
+    return {
+      lengthCm: Number(explicitL),
+      widthCm: Number(explicitW),
+      heightCm: Number(explicitH),
+    };
+  }
+
+  const rawSize = String(prod.sizeCm || prod.dimensions || fd.sizeCm || "").trim();
+  if (rawSize) {
+    const matches = rawSize.match(/\d+(?:\.\d+)?/g);
+    if (matches && matches.length >= 3) {
+      return {
+        lengthCm: parseFloat(matches[0]),
+        widthCm: parseFloat(matches[1]),
+        heightCm: parseFloat(matches[2]),
+      };
+    }
+    if (matches && matches.length === 2) {
+      return {
+        lengthCm: parseFloat(matches[0]),
+        widthCm: parseFloat(matches[1]),
+        heightCm: null,
+      };
+    }
+  }
+
+  return { lengthCm: null, widthCm: null, heightCm: null };
+}
+
+function extractCatalogueMainPicture(prod: CatalogProductItem): string {
+  if (typeof prod.image === "string" && prod.image.trim() && !prod.image.startsWith("blob:")) {
+    return prod.image.trim();
+  }
+  if (Array.isArray(prod.images) && prod.images.length > 0) {
+    const mainObj = prod.images.find(
+      (im: any) => typeof im === "object" && im && im.isMain
+    );
+    const first = mainObj || prod.images[0];
+    if (typeof first === "string" && !first.startsWith("blob:")) return first;
+    if (typeof first === "object" && first) {
+      const u = first.url || first.previewUrl || "";
+      if (typeof u === "string" && !u.startsWith("blob:")) return u;
+    }
+  }
+  return "";
+}
+
+function extractCatalogueSwatchImage(prod: CatalogProductItem): string {
+  const fd = prod.fullDetails || {};
+  const direct = prod.finishImage || fd.finishImage || "";
+  if (typeof direct === "string" && direct.trim() && !direct.startsWith("blob:")) {
+    return direct.trim();
+  }
+  if (Array.isArray(prod.images)) {
+    const swatchImg = prod.images.find((im: any) => {
+      if (!im || typeof im !== "object") return false;
+      const lbl = String(im.label || "").toLowerCase();
+      return lbl.includes("swatch") || lbl.includes("finish");
+    });
+    if (swatchImg) {
+      const u = swatchImg.url || swatchImg.previewUrl || "";
+      if (typeof u === "string" && !u.startsWith("blob:")) return u;
+    }
+  }
+  return "";
+}
+
+function extractCatalogueFinishes(prod: CatalogProductItem): {
+  woodFinish: string;
+  metalFinish: string;
+  combinedFinish: string;
+} {
+  const fd = prod.fullDetails || {};
+  const woodFinish = String(prod.woodFinish ?? fd.woodFinish ?? "").trim();
+  const metalFinish = String(prod.metalFinish ?? fd.metalFinish ?? "").trim();
+  const combinedFinish = [woodFinish, metalFinish].filter(Boolean).join(" / ");
+  return { woodFinish, metalFinish, combinedFinish };
+}
 
 function createEmptyItem(groupRef = ""): FactoryListItem {
   return {
@@ -19,6 +124,8 @@ function createEmptyItem(groupRef = ""): FactoryListItem {
     qty: null,
     cbmPerPc: null,
     totalCbm: 0,
+    woodFinish: "",
+    metalFinish: "",
     finish: "",
     finishImage: "",
     material: "",
@@ -63,6 +170,10 @@ export default function OrderInHandFormPage() {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [merchants, setMerchants] = useState<Merchant[]>([]);
+  const [masterBuyers, setMasterBuyers] = useState<Buyer[]>([]);
+  const [catalogueProducts, setCatalogueProducts] = useState<CatalogProductItem[]>(() =>
+    loadCatalogue2Products()
+  );
 
   const [form, setForm] = useState<Partial<OrderInHandRecord>>({
     factoryList: "",
@@ -101,12 +212,195 @@ export default function OrderInHandFormPage() {
 
   useEffect(() => {
     loadMerchants();
+    loadMasterBuyers();
+    setCatalogueProducts(loadCatalogue2Products());
+    fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
+      setCatalogueProducts(fresh);
+    });
     if (isEditMode && id) {
       loadOrder(id);
     } else {
       loadNextFactoryList();
     }
+
+    const syncCatalogue = () => setCatalogueProducts(loadCatalogue2Products());
+    const syncCatalogueFromDb = () => {
+      fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) =>
+        setCatalogueProducts(fresh)
+      );
+    };
+    window.addEventListener("focus", syncCatalogueFromDb);
+    window.addEventListener("storage", syncCatalogue);
+    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, syncCatalogue);
+    return () => {
+      window.removeEventListener("focus", syncCatalogueFromDb);
+      window.removeEventListener("storage", syncCatalogue);
+      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, syncCatalogue);
+    };
   }, [id]);
+
+  async function loadMasterBuyers() {
+    try {
+      const mBuyers = await masterDataApi.getBuyers();
+      setMasterBuyers(Array.isArray(mBuyers) ? mBuyers : []);
+    } catch (err) {
+      console.error("Failed to load master buyers:", err);
+    }
+  }
+
+  // Strictly include ONLY non-empty Alias Names from Manage Buyers master
+  const aliasBuyerOptions = useMemo(() => {
+    const byKey = new Map<
+      string,
+      { id: string; aliasValue: string; buyerName: string; country: string }
+    >();
+
+    masterBuyers.forEach((b) => {
+      const aliasVal = b.alias_name ? b.alias_name.trim() : "";
+      if (!aliasVal) return;
+      const key = aliasVal.toLowerCase();
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          id: b.id,
+          aliasValue: aliasVal,
+          buyerName: (b.name || "").trim(),
+          country: (b.country || "").trim(),
+        });
+      }
+    });
+
+    return Array.from(byKey.values()).sort((a, b) =>
+      a.aliasValue.localeCompare(b.aliasValue)
+    );
+  }, [masterBuyers]);
+
+  const handleSelectAliasName = (selectedAlias: string) => {
+    if (!selectedAlias) {
+      setForm((prev) => ({
+        ...prev,
+        aliasName: "",
+        country: "",
+        customerName: "",
+      }));
+      return;
+    }
+    const matched = aliasBuyerOptions.find(
+      (opt) => opt.aliasValue.toLowerCase() === selectedAlias.toLowerCase()
+    );
+    setForm((prev) => ({
+      ...prev,
+      aliasName: selectedAlias,
+      country: matched?.country || "",
+      customerName: matched?.buyerName || "",
+    }));
+  };
+
+  // Auto-sync country & customerName when aliasBuyerOptions finishes loading
+  useEffect(() => {
+    if (!form.aliasName || aliasBuyerOptions.length === 0) return;
+    const matched = aliasBuyerOptions.find(
+      (opt) => opt.aliasValue.toLowerCase() === form.aliasName!.toLowerCase()
+    );
+    if (!matched) return;
+    setForm((prev) => {
+      const nextCountry = matched.country || prev.country || "";
+      const nextCustomer = matched.buyerName || prev.customerName || "";
+      if (nextCountry === prev.country && nextCustomer === prev.customerName) {
+        return prev;
+      }
+      return {
+        ...prev,
+        country: nextCountry,
+        customerName: nextCustomer,
+      };
+    });
+  }, [form.aliasName, aliasBuyerOptions]);
+
+  const catalogueSkuOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ sku: string; label: string; product: CatalogProductItem }> = [];
+    catalogueProducts.forEach((p) => {
+      const skuVal = String(p.sku || p.id || "").trim();
+      if (!skuVal) return;
+      const key = skuVal.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push({
+        sku: skuVal,
+        label: skuVal,
+        product: p,
+      });
+    });
+    return list;
+  }, [catalogueProducts]);
+
+  const handleSelectCatalogueItemCode = (index: number, selectedSku: string) => {
+    setItems((prev) =>
+      prev.map((row, i) => {
+        if (i !== index) return row;
+        if (!selectedSku) {
+          return {
+            ...createEmptyItem(row.groupRef || ""),
+            id: row.id,
+          };
+        }
+        const hit = catalogueSkuOptions.find(
+          (opt) => opt.sku.toLowerCase() === selectedSku.toLowerCase()
+        );
+        if (!hit) {
+          return { ...row, itemCode: selectedSku };
+        }
+
+        const prod = hit.product;
+        const fd = prod.fullDetails || {};
+        const dims = parseDimensionsLWH(prod);
+        const calcCbmFromDims = computeCbmPerPc(
+          dims.lengthCm,
+          dims.widthCm,
+          dims.heightCm
+        );
+        const nextCbmPerPc =
+          calcCbmFromDims > 0
+            ? calcCbmFromDims
+            : Number(prod.cbm || fd.cbm) || 0;
+        const nextTotalCbm = computeRowTotalCbm(row.qty, nextCbmPerPc);
+        const finishes = extractCatalogueFinishes(prod);
+        const fallbackTitle = [
+          prod.collectionName || fd.collectionName,
+          prod.subCategory || fd.subCategory,
+          prod.category || fd.category,
+        ]
+          .filter(Boolean)
+          .join(" - ");
+
+        return {
+          ...row,
+          itemCode: hit.sku,
+          buyerCode: String(prod.buyerCode || fd.buyerCode || "").trim(),
+          picture: extractCatalogueMainPicture(prod),
+          lengthCm: dims.lengthCm,
+          widthCm: dims.widthCm,
+          heightCm: dims.heightCm,
+          cbmPerPc: nextCbmPerPc,
+          totalCbm: nextTotalCbm,
+          woodFinish: finishes.woodFinish,
+          metalFinish: finishes.metalFinish,
+          finish: finishes.combinedFinish,
+          finishImage: extractCatalogueSwatchImage(prod),
+          material: String(prod.material || fd.material || "").trim(),
+          description: String(
+            prod.description ||
+              fd.description ||
+              prod.name ||
+              fd.productName ||
+              fallbackTitle ||
+              ""
+          ).trim(),
+          remarks: String(prod.remarks || fd.remarks || row.remarks || "").trim(),
+        };
+      })
+    );
+  };
 
   async function loadNextFactoryList() {
     try {
@@ -150,9 +444,24 @@ export default function OrderInHandFormPage() {
               (Number(it.heightCm) || 0) > 0
                 ? computeCbmPerPc(it.lengthCm, it.widthCm, it.heightCm)
                 : Number(it.cbmPerPc) || 0;
+            const hasExplicitFinishes =
+              it.woodFinish !== undefined || it.metalFinish !== undefined;
+            let resolvedWoodFinish = String(it.woodFinish ?? "");
+            let resolvedMetalFinish = String(it.metalFinish ?? "");
+            if (!hasExplicitFinishes && it.finish) {
+              const parts = String(it.finish).split(" / ");
+              resolvedWoodFinish = (parts[0] || "").trim();
+              resolvedMetalFinish = parts.slice(1).join(" / ").trim();
+            }
             return {
               ...createEmptyItem(),
               ...it,
+              woodFinish: resolvedWoodFinish,
+              metalFinish: resolvedMetalFinish,
+              finish:
+                [resolvedWoodFinish, resolvedMetalFinish].filter(Boolean).join(" / ") ||
+                it.finish ||
+                "",
               cbmPerPc: calcCbm,
               totalCbm: computeRowTotalCbm(it.qty, calcCbm),
             };
@@ -233,6 +542,11 @@ export default function OrderInHandFormPage() {
           updated.totalCbm = computeRowTotalCbm(updated.qty, updated.cbmPerPc);
         } else if (field === "qty" || field === "cbmPerPc") {
           updated.totalCbm = computeRowTotalCbm(updated.qty, updated.cbmPerPc);
+        } else if (field === "woodFinish" || field === "metalFinish") {
+          updated.finish = [updated.woodFinish, updated.metalFinish]
+            .map((v) => String(v || "").trim())
+            .filter(Boolean)
+            .join(" / ");
         }
         return updated;
       })
@@ -411,39 +725,38 @@ export default function OrderInHandFormPage() {
 
             <div>
               <label style={labelStyle}>Alias Name</label>
-              <input
-                type="text"
+              <select
                 value={form.aliasName || ""}
-                onChange={(e) => setForm({ ...form, aliasName: e.target.value })}
+                onChange={(e) => handleSelectAliasName(e.target.value)}
                 style={inputStyle}
-              />
+              >
+                <option value="">Select Alias Name...</option>
+                {form.aliasName &&
+                  !aliasBuyerOptions.some((opt) => opt.aliasValue === form.aliasName) && (
+                    <option value={form.aliasName}>{form.aliasName}</option>
+                  )}
+                {aliasBuyerOptions.map((opt) => (
+                  <option key={opt.id} value={opt.aliasValue}>
+                    {opt.aliasValue}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
               <label style={labelStyle}>Country</label>
               <input
                 type="text"
-                list="factory-country-list"
+                readOnly
                 value={form.country || ""}
-                onChange={(e) => setForm({ ...form, country: e.target.value })}
-                style={inputStyle}
+                style={{
+                  ...inputStyle,
+                  background: "#f1f5f9",
+                  color: "#334155",
+                  fontWeight: 600,
+                  cursor: "not-allowed",
+                }}
               />
-              <datalist id="factory-country-list">
-                <option value="NL" />
-                <option value="Netherlands" />
-                <option value="USA" />
-                <option value="UK" />
-                <option value="Germany" />
-                <option value="France" />
-                <option value="Spain" />
-                <option value="Italy" />
-                <option value="Belgium" />
-                <option value="Australia" />
-                <option value="Canada" />
-                <option value="UAE" />
-                <option value="India" />
-                <option value="Japan" />
-              </datalist>
             </div>
 
             <div>
@@ -626,12 +939,30 @@ export default function OrderInHandFormPage() {
                     >
                       <div>
                         <label style={labelStyle}>Item Code</label>
-                        <input
-                          type="text"
+                        <select
                           value={item.itemCode || ""}
-                          onChange={(e) => updateItemField(idx, "itemCode", e.target.value)}
+                          onChange={(e) =>
+                            handleSelectCatalogueItemCode(idx, e.target.value)
+                          }
                           style={inputStyle}
-                        />
+                        >
+                          <option value="">Select Item Code...</option>
+                          {item.itemCode &&
+                            !catalogueSkuOptions.some(
+                              (opt) =>
+                                opt.sku.toLowerCase() ===
+                                item.itemCode!.toLowerCase()
+                            ) && (
+                              <option value={item.itemCode}>
+                                {item.itemCode}
+                              </option>
+                            )}
+                          {catalogueSkuOptions.map((opt) => (
+                            <option key={opt.sku} value={opt.sku}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
@@ -802,21 +1133,31 @@ export default function OrderInHandFormPage() {
                       </div>
                     </div>
 
-                    {/* Grid Row 3: Finish & Material */}
+                    {/* Grid Row 3: Wood Finish, Metal Finish & Material */}
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
                         gap: 14,
                       }}
                     >
                       <div>
-                        <label style={labelStyle}>Finish</label>
+                        <label style={labelStyle}>Wood Finish</label>
+                        <input
+                          type="text"
+                          value={item.woodFinish || ""}
+                          onChange={(e) => updateItemField(idx, "woodFinish", e.target.value)}
+                          style={inputStyle}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={labelStyle}>Metal Finish</label>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <input
                             type="text"
-                            value={item.finish || ""}
-                            onChange={(e) => updateItemField(idx, "finish", e.target.value)}
+                            value={item.metalFinish || ""}
+                            onChange={(e) => updateItemField(idx, "metalFinish", e.target.value)}
                             style={inputStyle}
                           />
                           {item.finishImage ? (
@@ -835,6 +1176,17 @@ export default function OrderInHandFormPage() {
                                 }}
                                 title="View finish swatch"
                               />
+                              <label style={miniLinkBtn}>
+                                Replace
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  style={{ display: "none" }}
+                                  onChange={(e) =>
+                                    handleImageUpload(idx, "finishImage", e.target.files?.[0])
+                                  }
+                                />
+                              </label>
                               <button
                                 type="button"
                                 onClick={() => updateItemField(idx, "finishImage", "")}
@@ -965,9 +1317,15 @@ export default function OrderInHandFormPage() {
                 <label style={labelStyle}>Customer / Buyer Name</label>
                 <input
                   type="text"
+                  readOnly
                   value={form.customerName || ""}
-                  onChange={(e) => setForm({ ...form, customerName: e.target.value })}
-                  style={inputStyle}
+                  style={{
+                    ...inputStyle,
+                    background: "#f1f5f9",
+                    color: "#334155",
+                    fontWeight: 600,
+                    cursor: "not-allowed",
+                  }}
                 />
               </div>
 

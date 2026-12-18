@@ -87,16 +87,16 @@ export default function SourcewizHubPage() {
     <div
       style={{
         padding: "44px 48px",
-        maxWidth: 1320,
+        maxWidth: 1020,
         margin: "0 auto",
         fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
       }}
     >
-      {/* ── Sourcewiz 3-Column Cards Grid (without Buyers) ── */}
+      {/* ── Product Catalogue 2.0 Main Dashboard Cards (2x2 Grid) ── */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
           gap: 28,
         }}
       >

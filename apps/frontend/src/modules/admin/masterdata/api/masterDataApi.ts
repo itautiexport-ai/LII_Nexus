@@ -54,6 +54,7 @@ export interface Buyer {
   name: string;
   buyer_code?: string | null;
   alias_name?: string | null;
+  country?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -98,12 +99,31 @@ export const masterDataApi = {
     const res = await axiosInstance.get("/buyers");
     return res.data.data;
   },
-  async createBuyer(payload: string | { name: string; buyer_code?: string | null; alias_name?: string | null }): Promise<Buyer> {
+  async createBuyer(
+    payload:
+      | string
+      | {
+          name: string;
+          buyer_code?: string | null;
+          alias_name?: string | null;
+          country?: string | null;
+        }
+  ): Promise<Buyer> {
     const body = typeof payload === "string" ? { name: payload } : payload;
     const res = await axiosInstance.post("/buyers", body);
     return res.data.data;
   },
-  async updateBuyer(id: string, payload: string | { name: string; buyer_code?: string | null; alias_name?: string | null }): Promise<Buyer> {
+  async updateBuyer(
+    id: string,
+    payload:
+      | string
+      | {
+          name: string;
+          buyer_code?: string | null;
+          alias_name?: string | null;
+          country?: string | null;
+        }
+  ): Promise<Buyer> {
     const body = typeof payload === "string" ? { name: payload } : payload;
     const res = await axiosInstance.put(`/buyers/${id}`, body);
     return res.data.data;

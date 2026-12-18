@@ -60,26 +60,56 @@ export class MySqlMasterDataRepository {
     }
   }
 
+  private static buyerColumnsEnsured = false;
+
+  private async ensureBuyerColumns() {
+    if (MySqlMasterDataRepository.buyerColumnsEnsured) return;
+    try {
+      await pool.query(
+        "ALTER TABLE master_data_buyers ADD COLUMN country VARCHAR(150) DEFAULT NULL AFTER alias_name"
+      );
+    } catch (err: any) {
+      if (err?.errno !== 1060) {
+        console.error("Failed to ensure master_data_buyers.country column:", err?.message || err);
+      }
+    }
+    MySqlMasterDataRepository.buyerColumnsEnsured = true;
+  }
+
   // Buyers
   async getBuyers() {
+    await this.ensureBuyerColumns();
     const [rows] = await pool.query("SELECT * FROM master_data_buyers WHERE deleted_at IS NULL ORDER BY name ASC");
     return rows;
   }
 
-  async createBuyer(name: string, buyerCode?: string | null, aliasName?: string | null) {
+  async createBuyer(
+    name: string,
+    buyerCode?: string | null,
+    aliasName?: string | null,
+    country?: string | null
+  ) {
+    await this.ensureBuyerColumns();
     const id = uuid();
     await pool.query(
-      "INSERT INTO master_data_buyers (id, name, buyer_code, alias_name) VALUES (?, ?, ?, ?)",
-      [id, name, buyerCode || null, aliasName || null]
+      "INSERT INTO master_data_buyers (id, name, buyer_code, alias_name, country) VALUES (?, ?, ?, ?, ?)",
+      [id, name, buyerCode || null, aliasName || null, country || null]
     );
     const [rows]: any = await pool.query("SELECT * FROM master_data_buyers WHERE id = ?", [id]);
     return rows[0];
   }
 
-  async updateBuyer(id: string, name: string, buyerCode?: string | null, aliasName?: string | null) {
+  async updateBuyer(
+    id: string,
+    name: string,
+    buyerCode?: string | null,
+    aliasName?: string | null,
+    country?: string | null
+  ) {
+    await this.ensureBuyerColumns();
     await pool.query(
-      "UPDATE master_data_buyers SET name = ?, buyer_code = ?, alias_name = ? WHERE id = ?",
-      [name, buyerCode || null, aliasName || null, id]
+      "UPDATE master_data_buyers SET name = ?, buyer_code = ?, alias_name = ?, country = ? WHERE id = ?",
+      [name, buyerCode || null, aliasName || null, country || null, id]
     );
     const [rows]: any = await pool.query("SELECT * FROM master_data_buyers WHERE id = ?", [id]);
     return rows[0];

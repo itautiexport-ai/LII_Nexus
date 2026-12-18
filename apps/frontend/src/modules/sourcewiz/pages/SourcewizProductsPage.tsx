@@ -17,6 +17,12 @@ import { pptMasterApi, PptMasterTheme, PptFrontPage } from "../../admin/masterda
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  deleteCatalogueProductsEverywhere,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 
 const FALLBACK_IMG = "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=600&auto=format&fit=crop&q=80";
 
@@ -352,7 +358,7 @@ export default function SourcewizProductsPage() {
   const [bulkDeleteConfirmation, setBulkDeleteConfirmation] = useState(false);
 
   const handleEditProduct = (productId: string) => {
-    navigate(`/admin/sourcewiz/product-form?editId=${productId}`);
+    navigate(`/admin/sourcewiz/product-details/edit/${encodeURIComponent(productId)}/basic`);
   };
 
   const handleDeleteProduct = (productId: string, productName: string) => {
@@ -363,24 +369,23 @@ export default function SourcewizProductsPage() {
     setDeleteConfirmation({ id: productId, name: productName });
   };
 
-  const confirmDeleteProduct = () => {
+  const confirmDeleteProduct = async () => {
     if (!deleteConfirmation) return;
     const { id } = deleteConfirmation;
     const updated = products.filter((p) => String(p.id) !== String(id));
     setProducts(updated);
     setSelectedIds((prev) => prev.filter((i) => String(i) !== String(id)));
-    localStorage.setItem("lii_product_catalogue_items", JSON.stringify(updated));
-    localStorage.setItem("lii_product_catalog_items", JSON.stringify(updated));
+    await deleteCatalogueProductsEverywhere([String(id)], updated);
     setDeleteConfirmation(null);
   };
 
-  const confirmBulkDelete = () => {
+  const confirmBulkDelete = async () => {
     if (!isAdmin) return;
+    const toDelete = [...selectedIds];
     const updated = products.filter((p) => !selectedIds.includes(String(p.id)));
     setProducts(updated);
     setSelectedIds([]);
-    localStorage.setItem("lii_product_catalogue_items", JSON.stringify(updated));
-    localStorage.setItem("lii_product_catalog_items", JSON.stringify(updated));
+    await deleteCatalogueProductsEverywhere(toDelete, updated);
     setBulkDeleteConfirmation(false);
   };
 
@@ -513,32 +518,22 @@ export default function SourcewizProductsPage() {
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved =
-        localStorage.getItem("lii_product_catalogue_items") ||
-        localStorage.getItem("lii_product_catalog_items");
-      if (saved) {
-        const parsed: CatalogProductItem[] = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          // Purge default dummy mock items from user's storage
-          const mockIds = new Set(["1", "2", "3", "4"]);
-          const mockSkus = new Set(["SW-LII-DT-12557", "SW-LII-OC-04", "SW-LII-AC-09", "SW-LII-SB-12"]);
-          const realUserProducts = parsed.filter(
-            (p) => !mockIds.has(String(p.id)) && !mockSkus.has(String(p.sku))
-          );
-          if (realUserProducts.length > 0) {
-            setProducts(realUserProducts);
-            return;
-          }
-        }
-      }
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-      localStorage.setItem("lii_product_catalogue_items", JSON.stringify(DEFAULT_SOURCEWIZ_PRODUCTS));
-      localStorage.setItem("lii_product_catalog_items", JSON.stringify(DEFAULT_SOURCEWIZ_PRODUCTS));
-    } catch (e) {
-      console.error("Failed to load products from localStorage:", e);
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-    }
+    setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
+      setProducts(fresh);
+    });
+    const onLocalRefresh = () => setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    const onFocusRefresh = () => {
+      fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => setProducts(fresh));
+    };
+    window.addEventListener("storage", onLocalRefresh);
+    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+    window.addEventListener("focus", onFocusRefresh);
+    return () => {
+      window.removeEventListener("storage", onLocalRefresh);
+      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+      window.removeEventListener("focus", onFocusRefresh);
+    };
   }, []);
 
   const allCategories = React.useMemo(() => {
@@ -927,7 +922,7 @@ export default function SourcewizProductsPage() {
                       type="button"
                       onClick={() => {
                         setIsAddProductMenuOpen(false);
-                        navigate("/admin/sourcewiz/product-form?mode=single");
+                        navigate("/admin/sourcewiz/product-details/add");
                       }}
                       style={{
                         width: "100%",
@@ -980,9 +975,9 @@ export default function SourcewizProductsPage() {
 
               <button
                 type="button"
-                onClick={() => setManageMode(!manageMode)}
+                onClick={() => navigate("/admin/sourcewiz/manage-products")}
                 style={{
-                  background: manageMode ? "#0f766e" : "#115e59",
+                  background: "#115e59",
                   border: "none",
                   color: "#ffffff",
                   fontSize: "13.5px",
@@ -996,7 +991,7 @@ export default function SourcewizProductsPage() {
                   transition: "all 0.15s ease",
                 }}
               >
-                <span>{manageMode ? "Exit Manage" : "Manage Products"}</span>
+                <span>Manage Products</span>
               </button>
             </div>
           </div>
@@ -1428,7 +1423,7 @@ export default function SourcewizProductsPage() {
 
           {/* SHOWING COUNTER */}
           <div style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500, marginBottom: "18px" }}>
-            Showing 1-{displayedProducts.length} of {products.length > 4 ? products.length : "2085"} Products
+            Showing {displayedProducts.length === 0 ? 0 : 1}-{displayedProducts.length} of {filteredProducts.length} Products
           </div>
 
           {/* PRODUCT CARDS 4-COLUMN GRID */}

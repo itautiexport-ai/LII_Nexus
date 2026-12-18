@@ -156,10 +156,9 @@ export const SECTIONS: NavSection[] = [
     label: "Product Catalogue 2.0",
     items: [
       { label: "Products", to: "/admin/sourcewiz/products" },
-      { label: "Manage Products", to: "/admin/sourcewiz/product-form" },
+      { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
       { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
       { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
-      { label: "Resource Library", to: "/admin/sourcewiz/resource-library" },
       { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
     ],
   },
@@ -647,15 +646,20 @@ export default function AdminLayout() {
                 type="button"
                 className={"sidebar-section-header" + (isSectionActive ? " active" : "")}
                 onClick={() => {
-                  toggleSection(section.key);
-                  if (section.key === 'jarvis') {
-                    navigate(`/admin/jarvis`);
-                  } else if (section.key === 'task-center') {
-                    navigate(`/admin/task-center`);
-                  } else if (section.key === 'sourcewiz') {
-                    navigate(`/admin/sourcewiz`);
+                  const landingPath =
+                    section.key === "jarvis"
+                      ? "/admin/jarvis"
+                      : section.key === "task-center"
+                      ? "/admin/task-center"
+                      : section.key === "sourcewiz"
+                      ? "/admin/sourcewiz"
+                      : `/admin/modules/${section.key}`;
+
+                  if (location.pathname === landingPath) {
+                    toggleSection(section.key);
                   } else {
-                    navigate(`/admin/modules/${section.key}`);
+                    setExpandedKey(section.key);
+                    navigate(landingPath);
                   }
                 }}
                 aria-expanded={isExpanded}

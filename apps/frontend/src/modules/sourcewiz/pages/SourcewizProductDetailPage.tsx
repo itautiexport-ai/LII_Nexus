@@ -1,7 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { CatalogProductItem } from "../utils/pptxExport";
+import {
+  DEFAULT_DETAILS_QR_LABEL_ATTRS,
+  DEFAULT_IMAGE_DETAILS_QR_LABEL_ATTRS,
+  generateAndDownloadSourcewizLabelsPdf,
+  SourcewizLabelFormat,
+} from "../utils/labelPdfGenerator";
 import { DEFAULT_SOURCEWIZ_PRODUCTS } from "./SourcewizProductsPage";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  deleteCatalogueProductsEverywhere,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 
@@ -57,21 +69,17 @@ export default function SourcewizProductDetailPage() {
   const [copyFeedback, setCopyFeedback] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved =
-        localStorage.getItem("lii_product_catalogue_items") ||
-        localStorage.getItem("lii_product_catalog_items");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setProducts(parsed);
-          return;
-        }
-      }
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-    } catch {
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-    }
+    setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
+      setProducts(fresh);
+    });
+    const onLocalRefresh = () => setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    window.addEventListener("storage", onLocalRefresh);
+    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+    return () => {
+      window.removeEventListener("storage", onLocalRefresh);
+      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+    };
   }, []);
 
   const currentIndex = products.findIndex(
@@ -102,7 +110,7 @@ export default function SourcewizProductDetailPage() {
 
   const activeImage = galleryImages[selectedImageIndex] || galleryImages[0] || FALLBACK_IMG;
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!isAdmin) {
       alert("Permission denied. Deletion is strictly reserved for Admin.");
       return;
@@ -110,8 +118,7 @@ export default function SourcewizProductDetailPage() {
     const updated = products.filter(
       (p) => String(p.id) !== String(product.id) && String(p.sku) !== String(product.sku)
     );
-    localStorage.setItem("lii_product_catalogue_items", JSON.stringify(updated));
-    localStorage.setItem("lii_product_catalog_items", JSON.stringify(updated));
+    await deleteCatalogueProductsEverywhere([String(product.id)], updated);
     navigate("/admin/sourcewiz/products");
   };
 
@@ -353,7 +360,7 @@ export default function SourcewizProductDetailPage() {
 
           {/* Edit Mode Button */}
           <Link
-            to={`/admin/sourcewiz/product-form?editId=${product.id}`}
+            to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
             style={{
               padding: "8px 18px",
               borderRadius: "8px",
@@ -708,6 +715,41 @@ export default function SourcewizProductDetailPage() {
                 </div>
               )}
 
+              {[
+                { label: "Color", val: product.color || product.fullDetails?.color },
+                { label: "Production Technique", val: product.productionTechnique || product.fullDetails?.productionTechnique },
+                { label: "20'ft", val: product.container20ft || product.fullDetails?.ft20 || product.fullDetails?.container20ft },
+                { label: "Loadability (40'ft HC)", val: product.loadability40hc || product.fullDetails?.loadability40ftHc },
+                { label: "40'ft GP", val: product.gp40ft ? `${product.gp40ft}` : product.fullDetails?.gp40ft },
+                { label: "Net Weight (KG)", val: product.netWeight || product.fullDetails?.netWeight },
+                { label: "Gross Weight (KG)", val: product.grossWeight || product.fullDetails?.grossWeight },
+                { label: "Theme", val: product.theme || product.fullDetails?.theme },
+                { label: "Season", val: product.season || product.fullDetails?.season },
+                { label: "Product Cost", val: product.productCost || product.fullDetails?.internalCostPriceVal },
+                { label: "Search keywords", val: product.searchKeywords || product.fullDetails?.searchKeywords },
+                { label: "Vendor Name", val: product.vendorName || product.fullDetails?.vendorName },
+                { label: "Price from Vendor", val: product.priceFromVendor || product.fullDetails?.priceFromVendorVal },
+                { label: "Exclusive For", val: product.exclusiveFor || product.fullDetails?.exclusiveFor },
+                { label: "Sampling Time", val: product.samplingTime || product.fullDetails?.samplingTime },
+                { label: "Production Time", val: product.productionTime || product.fullDetails?.productionTime || product.fullDetails?.leadTimeDays },
+                { label: "Remarks", val: product.remarks || product.fullDetails?.remarks },
+                { label: "Buyer session notes", val: product.buyerSessionNotes || product.fullDetails?.buyerSessionNotes },
+              ]
+                .filter((row) => row.val !== undefined && row.val !== null && String(row.val).trim() !== "")
+                .map((row) => (
+                  <div
+                    key={row.label}
+                    style={{ display: "grid", gridTemplateColumns: "160px 1fr", alignItems: "baseline" }}
+                  >
+                    <span style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500 }}>
+                      {row.label}
+                    </span>
+                    <span style={{ fontSize: "14px", fontWeight: 600, color: "#111827" }}>
+                      {row.val}
+                    </span>
+                  </div>
+                ))}
+
               {product.moq && (
                 <div style={{ display: "grid", gridTemplateColumns: "160px 1fr", alignItems: "baseline" }}>
                   <span style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500 }}>
@@ -962,7 +1004,7 @@ export default function SourcewizProductDetailPage() {
         </div>
       )}
 
-      {/* DOWNLOAD LABEL PRINTABLE MODAL */}
+      {/* DOWNLOAD LABEL MODAL — ALL 3 SOURCEWIZ PDF FORMATS */}
       {showLabelModal && (
         <div
           style={{
@@ -984,62 +1026,107 @@ export default function SourcewizProductDetailPage() {
           <div
             style={{
               background: "#ffffff",
-              borderRadius: "16px",
-              maxWidth: "460px",
+              borderRadius: "12px",
+              maxWidth: "480px",
               width: "100%",
-              padding: "28px",
+              padding: "26px 28px",
               boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
               border: "1px solid #e2e8f0",
-              textAlign: "center",
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ fontSize: "18px", fontWeight: 700, color: "#111827", margin: "0 0 6px 0" }}>
-              Print Product Barcode & Label
+              Download Product Label PDF
             </h3>
-            <p style={{ fontSize: "13px", color: "#6b7280", margin: "0 0 20px 0" }}>
-              Ready to print export hang-tag label or packaging barcode.
+            <p style={{ fontSize: "13px", color: "#6b7280", margin: "0 0 18px 0" }}>
+              Choose one of the 3 label formats for ID: <strong>{product.sku || product.id}</strong>
             </p>
 
-            {/* Label Preview Card */}
-            <div
-              style={{
-                border: "2px dashed #cbd5e1",
-                borderRadius: "12px",
-                padding: "20px",
-                background: "#fafafa",
-                marginBottom: "20px",
-              }}
-            >
-              <div style={{ fontSize: "11px", fontWeight: 700, color: "#0f766e", letterSpacing: "0.08em" }}>
-                LAXMI IDEAL INTERIORS
-              </div>
-              <div style={{ fontSize: "20px", fontWeight: 800, color: "#111827", margin: "6px 0" }}>
-                ID : {product.sku || product.id}
-              </div>
-              <div style={{ fontSize: "13px", color: "#374151", fontWeight: 600 }}>
-                {product.name || "Chair"}
-              </div>
-              <div style={{ fontSize: "11.5px", color: "#6b7280", margin: "4px 0 14px 0" }}>
-                Dim: {product.sizeCm || product.dimensions || "80X75X82 CM"} • CBM: {product.cbm || "0.453"}
-              </div>
-
-              {/* Barcode Mock Graphic */}
-              <div
-                style={{
-                  height: "44px",
-                  background:
-                    "repeating-linear-gradient(90deg, #111827 0, #111827 2px, transparent 2px, transparent 5px, #111827 5px, #111827 8px, transparent 8px, transparent 10px, #111827 10px, #111827 14px, transparent 14px, transparent 18px)",
-                  margin: "0 auto",
-                  maxWidth: "260px",
-                }}
-              />
-              <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "4px", letterSpacing: "0.2em" }}>
-                *{product.sku || product.id}*
-              </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+              {[
+                {
+                  id: "only_qr" as SourcewizLabelFormat,
+                  title: "Only QR Code & ID",
+                  desc: "Compact dotted QR grid with Product ID & scannable QR code",
+                },
+                {
+                  id: "image_details_qr" as SourcewizLabelFormat,
+                  title: "QR Code, ID, Image & Details",
+                  desc: "Laxmi Ideal Interiors card with photo, QR code, ID & attributes",
+                },
+                {
+                  id: "details_qr" as SourcewizLabelFormat,
+                  title: "Details with QR Code & ID",
+                  desc: "Laxmi Ideal Interiors card with QR code, ID & selected details",
+                },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={async () => {
+                    let attrs =
+                      opt.id === "details_qr"
+                        ? DEFAULT_DETAILS_QR_LABEL_ATTRS
+                        : opt.id === "image_details_qr"
+                        ? DEFAULT_IMAGE_DETAILS_QR_LABEL_ATTRS
+                        : [];
+                    try {
+                      const saved = localStorage.getItem("lii_sourcewiz_label_default_v1");
+                      if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (opt.id === "details_qr" && Array.isArray(parsed.detailsQrAttrs) && parsed.detailsQrAttrs.length > 0) {
+                          attrs = parsed.detailsQrAttrs;
+                        }
+                        if (opt.id === "image_details_qr" && Array.isArray(parsed.imageDetailsQrAttrs) && parsed.imageDetailsQrAttrs.length > 0) {
+                          attrs = parsed.imageDetailsQrAttrs;
+                        }
+                      }
+                    } catch {
+                      // ignore
+                    }
+                    await generateAndDownloadSourcewizLabelsPdf([product], {
+                      format: opt.id,
+                      attributes: attrs,
+                      companyName: "Laxmi Ideal Interiors",
+                    });
+                    setShowLabelModal(false);
+                  }}
+                  style={{
+                    textAlign: "left",
+                    padding: "13px 16px",
+                    borderRadius: 8,
+                    border: "1px solid #d1d5db",
+                    background: "#ffffff",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: 14.5, fontWeight: 700, color: "#111827" }}>{opt.title}</div>
+                    <div style={{ fontSize: 12.5, color: "#6b7280", marginTop: 3 }}>{opt.desc}</div>
+                  </div>
+                  <span
+                    style={{
+                      background: "#EFF8F6",
+                      color: "#1E6F5F",
+                      border: "1px solid #237868",
+                      borderRadius: 6,
+                      padding: "6px 12px",
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      flexShrink: 0,
+                    }}
+                  >
+                    Download PDF
+                  </span>
+                </button>
+              ))}
             </div>
 
-            <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end" }}>
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 onClick={() => setShowLabelModal(false)}
@@ -1055,24 +1142,6 @@ export default function SourcewizProductDetailPage() {
                 }}
               >
                 Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  window.print();
-                }}
-                style={{
-                  background: "#0f766e",
-                  border: "none",
-                  padding: "9px 20px",
-                  borderRadius: "8px",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  color: "#ffffff",
-                  cursor: "pointer",
-                }}
-              >
-                Print Label
               </button>
             </div>
           </div>

@@ -184,9 +184,11 @@ import ManualsPage from "../../modules/resourcescenter/pages/ManualsPage";
 import FormatsLibraryPage from "../../modules/resourcescenter/pages/FormatsLibraryPage";
 import SourcewizProductFormPage from "../../modules/sourcewiz/pages/SourcewizProductFormPage";
 import SourcewizProductsPage from "../../modules/sourcewiz/pages/SourcewizProductsPage";
+import SourcewizManageProductsPage from "../../modules/sourcewiz/pages/SourcewizManageProductsPage";
 import SourcewizProductDetailPage from "../../modules/sourcewiz/pages/SourcewizProductDetailPage";
 import SourcewizCreateCataloguePage from "../../modules/sourcewiz/pages/SourcewizCreateCataloguePage";
 import SourcewizCatalogueHistoryPage from "../../modules/sourcewiz/pages/SourcewizCatalogueHistoryPage";
+import SourcewizEditCataloguePage from "../../modules/sourcewiz/pages/SourcewizEditCataloguePage";
 import SourcewizDashboardPage from "../../modules/sourcewiz/pages/SourcewizDashboardPage";
 import SourcewizHubPage from "../../modules/sourcewiz/pages/SourcewizHubPage";
 import SourcewizQuotationsPage from "../../modules/sourcewiz/pages/SourcewizQuotationsPage";
@@ -242,6 +244,7 @@ export default function AppRouter() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/view-deck/:token" element={<SharedDeckViewerPage />} />
+      <Route path="/catalogue/:token" element={<SharedDeckViewerPage />} />
       <Route path="/catalogue-preview/:id" element={<SourcewizCataloguePreviewPage />} />
 
       <Route element={<ProtectedRoute />}>
@@ -322,11 +325,15 @@ export default function AppRouter() {
           <Route path="sourcewiz" element={<SourcewizHubPage />} />
           <Route path="sourcewiz/products" element={<SourcewizProductsPage />} />
           <Route path="sourcewiz/products/:id" element={<SourcewizProductDetailPage />} />
+          <Route path="sourcewiz/manage-products" element={<SourcewizManageProductsPage />} />
           <Route path="sourcewiz/create-catalogue" element={<SourcewizCreateCataloguePage />} />
           <Route path="sourcewiz/catalogue-history" element={<SourcewizCatalogueHistoryPage />} />
+          <Route path="sourcewiz/edit-catalogue/:id" element={<SourcewizEditCataloguePage />} />
           <Route path="sourcewiz/product-form" element={<SourcewizProductFormPage />} />
           <Route path="sourcewiz/product-form/:id" element={<SourcewizProductFormPage />} />
-          <Route path="sourcewiz/resource-library" element={<SourcewizHubPage />} />
+          <Route path="sourcewiz/product-details/add" element={<SourcewizProductFormPage />} />
+          <Route path="sourcewiz/product-details/edit/:id" element={<SourcewizProductFormPage />} />
+          <Route path="sourcewiz/product-details/edit/:id/basic" element={<SourcewizProductFormPage />} />
           <Route path="sourcewiz/dashboard" element={<SourcewizHubPage />} />
           <Route path="sourcewiz/quotations" element={<SourcewizQuotationsPage />} />
           <Route path="sourcewiz/rfqs" element={<SourcewizRfqsPage />} />

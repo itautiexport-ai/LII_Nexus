@@ -13,6 +13,11 @@ import {
 import { exportProductsToExcel } from "../utils/excelExport";
 import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
 import { DEFAULT_SOURCEWIZ_PRODUCTS } from "./SourcewizProductsPage";
+import {
+  CATALOGUE_PRODUCTS_UPDATED_EVENT,
+  fetchCatalogueProductsFromDb,
+  readCachedCatalogueProducts,
+} from "../api/catalogueProductsApi";
 
 const FALLBACK_IMG = "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=800&q=80";
 
@@ -191,27 +196,19 @@ export default function SourcewizCreateCataloguePage() {
     }
   }, [editingCatalogueId]);
 
-  // Load products from localStorage or fallback to signature default items
+  // Load products from MySQL database + synced local cache
   useEffect(() => {
-    try {
-      const saved =
-        localStorage.getItem("lii_product_catalogue_items") ||
-        localStorage.getItem("lii_product_catalog_items");
-      if (saved) {
-        const parsed: CatalogProductItem[] = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const mockSkus = new Set(["SW-LII-DT-12557", "SW-LII-OC-04", "SW-LII-AC-09", "SW-LII-SB-12"]);
-          const filtered = parsed.filter((p) => !mockSkus.has(String(p.sku)));
-          if (filtered.length > 0) {
-            setProducts(filtered);
-            return;
-          }
-        }
-      }
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-    } catch {
-      setProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
-    }
+    setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
+      setProducts(fresh);
+    });
+    const onLocalRefresh = () => setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    window.addEventListener("storage", onLocalRefresh);
+    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+    return () => {
+      window.removeEventListener("storage", onLocalRefresh);
+      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
+    };
   }, []);
 
   const allCategories = useMemo(() => {
@@ -473,11 +470,13 @@ export default function SourcewizCreateCataloguePage() {
         setSaveSuccessMsg(`Catalogue "${catalogueName}" saved successfully!`);
         setTimeout(() => setSaveSuccessMsg(""), 4000);
       }
+      return id;
     } catch (e) {
       console.error("Failed to save catalogue record:", e);
       if (!opts?.silent) {
         alert("Could not save catalogue (browser storage full?). Try selecting fewer products.");
       }
+      return catalogueId || "";
     }
   };
 
@@ -509,8 +508,12 @@ export default function SourcewizCreateCataloguePage() {
     } finally {
       setIsGeneratingLink(false);
     }
-    saveCatalogueRecord("Active", token || undefined, { statusOverride: "Active" });
-    navigate("/admin/sourcewiz/catalogue-history");
+    const savedId = saveCatalogueRecord("Active", token || undefined, { statusOverride: "Active" });
+    if (savedId) {
+      navigate(`/admin/sourcewiz/edit-catalogue/${encodeURIComponent(savedId)}`);
+    } else {
+      navigate("/admin/sourcewiz/catalogue-history");
+    }
   };
 
   return (
