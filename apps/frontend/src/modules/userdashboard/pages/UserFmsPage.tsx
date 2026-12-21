@@ -1,3 +1,5 @@
+import { FmsPreviousNotes } from "../../fms/components/FmsPreviousNotes";
+import { FmsAttachments } from "../../fms/components/FmsAttachments";
 import React, { useEffect, useState } from "react";
 import { fmsApi } from "../../fms/api/fmsApi";
 import "./UserDashboardPage.css";
@@ -97,15 +99,19 @@ export function UserFmsPage() {
 
       {isModalOpen && selectedTask && (
         <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000 }}>
-          <div style={{ background: "white", padding: "2rem", borderRadius: "8px", width: "400px", maxWidth: "90%" }}>
-            <h2 style={{ marginTop: 0 }}>Complete Task</h2>
+          <div role="dialog" aria-modal="true" aria-label="Complete task" className="fms-dialog-panel" style={{ background: "white", padding: "1rem", borderRadius: "8px", width: "400px", maxWidth: "90%" }}>
+            <h2 className="fms-dialog-header" style={{ marginTop: 0 }}>Complete Task</h2>
+            <form onSubmit={submitComplete} className="fms-task-form">
+            <div className="fms-dialog-body">
             <p><strong>Order:</strong> {selectedTask.referenceTitle}</p>
             {selectedTask.formData?.orderType && (
               <p><strong>Order Type:</strong> <span style={{ color: "#059669", fontWeight: "bold" }}>{selectedTask.formData.orderType}</span></p>
             )}
             <p><strong>Step:</strong> {selectedTask.stepName}</p>
 
-            <form onSubmit={submitComplete}>
+            <FmsAttachments data={selectedTask.formData} />
+                <FmsPreviousNotes notes={selectedTask.previousNotes} />
+
               <div style={{ marginBottom: "1rem" }}>
                 <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>Was this step completed or is it Not Applicable? *</label>
                 <select
@@ -149,7 +155,8 @@ export function UserFmsPage() {
                 />
               </div>
 
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              </div>
+              <div className="fms-dialog-footer">
                 <button type="button" onClick={() => setIsModalOpen(false)} style={{ padding: "8px 16px", background: "#6c757d", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>Cancel</button>
                 <button type="submit" style={{ padding: "8px 16px", background: "#28a745", color: "white", border: "none", borderRadius: "4px", cursor: "pointer" }}>Submit & Complete</button>
               </div>

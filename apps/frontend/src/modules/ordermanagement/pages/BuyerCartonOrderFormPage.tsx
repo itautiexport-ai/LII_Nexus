@@ -1,9 +1,10 @@
+import { FmsAttachmentUpload } from "../../fms/components/FmsAttachments";
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { cartonOrderApi } from "../api/cartonOrderApi";
 import { fmsApi, FmsManager } from "../../fms/api/fmsApi";
 import { BuyerOrderDefinitionFields } from "../../fms/components/BuyerOrderDefinitionFields";
-import { buyerOrderFields, buyerOrderPayload } from "../utils/buyerOrderFields";
+import { buyerOrderFields, buyerOrderPayload, buyerOrderDisplayFields } from "../utils/buyerOrderFields";
 
 export default function BuyerCartonOrderFormPage({ fms }: {fms?: FmsManager}) {
  const navigate = useNavigate();
@@ -24,12 +25,12 @@ export default function BuyerCartonOrderFormPage({ fms }: {fms?: FmsManager}) {
  const handleSubmit=async (event:React.FormEvent) => {
    event.preventDefault();
    if (!manager || Object.values(uploadingFields).some(Boolean)) return;
+   const payload=buyerOrderPayload(formData,definition);
    for (const field of definition.fields) {
-     if (field.required && ["image","document","file"].includes(field.type) && !formData[field.name]?.fileUrl) {
+     if (field.required && ["image","document","file"].includes(field.type) && !payload[field.name]?.fileUrl) {
        setError(`Please upload "${field.label}" before submitting.`);return;
      }
    }
-   const payload=buyerOrderPayload(formData,definition);
    if (!payload.erpOrderNumber) {setError("ERP Order Number is required.");return;}
    setLoading(true);setError("");
    try {
@@ -49,7 +50,8 @@ export default function BuyerCartonOrderFormPage({ fms }: {fms?: FmsManager}) {
    <h2>New Buyer Order to Carton Order</h2>
    {error && <p role="alert" style={{color:"#b91c1c"}}>{error}</p>}
    <form onSubmit={handleSubmit} style={{display:"flex",flexDirection:"column",gap:"1rem"}}>
-     <BuyerOrderDefinitionFields fields={definition.fields} formData={formData} setFormData={setFormData} uploadingFields={uploadingFields} setUploadingFields={setUploadingFields}/>
+     <BuyerOrderDefinitionFields fields={buyerOrderDisplayFields(definition)} formData={formData} setFormData={setFormData} uploadingFields={uploadingFields} setUploadingFields={setUploadingFields}/>
+     <FmsAttachmentUpload formData={formData} setFormData={setFormData} setUploadingFields={setUploadingFields}/>
      <div style={{display:"flex",gap:12,justifyContent:"flex-end"}}>
        <button type="button" onClick={() => navigate("/admin/fms")}>Cancel</button>
        <button type="submit" disabled={loading || Object.values(uploadingFields).some(Boolean)}>{loading ? "Saving…" : "Save Order"}</button>

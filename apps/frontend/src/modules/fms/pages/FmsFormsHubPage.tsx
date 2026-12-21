@@ -1,3 +1,4 @@
+import { FmsAttachmentUpload } from "../components/FmsAttachments";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import BuyerCartonOrderFormPage from "../../ordermanagement/pages/BuyerCartonOrderFormPage";
@@ -42,7 +43,7 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reference) return;
+    if (!reference || Object.values(uploadingFields).some(Boolean)) return;
 
     // Validate required upload fields
     if (fms.formFields) {
@@ -89,6 +90,7 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
             />
           </div>
           
+          <FmsAttachmentUpload formData={formData} setFormData={setFormData} setUploadingFields={setUploadingFields}/>
           {fms.formFields && fms.formFields.map((field: any, index: number) => (
             <div key={index}>
               <label style={{ display: "block", marginBottom: "0.5rem", fontWeight: "bold" }}>

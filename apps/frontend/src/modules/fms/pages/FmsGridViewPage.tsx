@@ -1,3 +1,5 @@
+import { FmsPreviousNotes } from "../components/FmsPreviousNotes";
+import { FmsAttachments } from "../components/FmsAttachments";
 import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { fmsApi, FmsStep } from "../api/fmsApi";
@@ -99,6 +101,8 @@ export function FmsGridViewPage() {
     referenceTitle: string;
     stepName: string;
     notes: Array<{ id?: string; text: string; authorName?: string; createdAt?: string }>;
+    previousNotes: any[];
+    attachments: unknown;
     canAdd: boolean;
   } | null>(null);
   const [newNoteText, setNewNoteText] = useState("");
@@ -575,6 +579,7 @@ export function FmsGridViewPage() {
                         </td>
                         <td style={getStickyCellStyle(isSystemAdmin ? 2 : 1, { customStyle: { ...cellStyle, minWidth: "160px" } })}>
                           <span style={{ color: "#334155", fontSize: "0.8rem" }}>{instance.formData?.aliasName || "-"}</span>
+                          <FmsAttachments data={instance.formData} />
                         </td>
                         <td style={getStickyCellStyle(isSystemAdmin ? 3 : 2, { customStyle: { ...cellStyle, minWidth: "140px" } })}>
                           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
@@ -872,11 +877,12 @@ export function FmsGridViewPage() {
                                   const stepNotes = extractStepNotes(stepData);
                                   const latest = stepNotes.length > 0 ? stepNotes[stepNotes.length - 1] : null;
                                   const canAddNoteHere = Boolean(stepData?.id) && (isSystemAdmin || isDoer);
-                                  if (latest) {
+                                  const previousNotes = stepData?.previousNotes || [];
+                                  if (latest || previousNotes.length) {
                                     return (
                                       <button
                                         type="button"
-                                        title={latest.text}
+                                        title={latest?.text || "View previous step notes"}
                                         onClick={() => {
                                           if (!stepData?.id) return;
                                           setNewNoteText("");
@@ -885,6 +891,8 @@ export function FmsGridViewPage() {
                                             referenceTitle: instance.referenceTitle,
                                             stepName: step.stepName,
                                             notes: stepNotes,
+                                            previousNotes,
+                                            attachments: instance.formData,
                                             canAdd: canAddNoteHere,
                                           });
                                         }}
@@ -904,7 +912,7 @@ export function FmsGridViewPage() {
                                           whiteSpace: "nowrap",
                                         }}
                                       >
-                                        📝 {latest.text}
+                                        📝 {latest?.text || `Previous notes (${previousNotes.length})`}
                                         {stepNotes.length > 1 ? ` (+${stepNotes.length - 1})` : ""}
                                       </button>
                                     );
@@ -920,6 +928,8 @@ export function FmsGridViewPage() {
                                             referenceTitle: instance.referenceTitle,
                                             stepName: step.stepName,
                                             notes: [],
+                                            previousNotes,
+                                            attachments: instance.formData,
                                             canAdd: true,
                                           });
                                         }}
@@ -969,6 +979,7 @@ export function FmsGridViewPage() {
           }}
         >
           <div
+            className="fms-dialog-panel" role="dialog" aria-modal="true" aria-label="Step notes"
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%",
@@ -981,6 +992,7 @@ export function FmsGridViewPage() {
           >
             <div
               style={{
+                flexShrink: 0,
                 padding: "16px 20px",
                 background: "#0f172a",
                 color: "#ffffff",
@@ -1010,7 +1022,9 @@ export function FmsGridViewPage() {
               </button>
             </div>
 
-            <div style={{ padding: 20 }}>
+            <div className="fms-dialog-body" style={{ padding: 20 }}>
+              <FmsAttachments data={noteModal.attachments} />
+              <FmsPreviousNotes notes={noteModal.previousNotes} />
               {noteModal.notes.length === 0 ? (
                 <div
                   style={{
@@ -1024,7 +1038,7 @@ export function FmsGridViewPage() {
                     marginBottom: 16,
                   }}
                 >
-                  No notes added yet.
+                  No notes added to this step yet.
                 </div>
               ) : (
                 <div
@@ -1148,7 +1162,7 @@ export function FmsGridViewPage() {
               )}
 
               {noteModal.canAdd && (
-                <div>
+                <div className="fms-note-composer">
                   <label style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#334155", marginBottom: 6 }}>
                     Add Note
                   </label>
@@ -1215,9 +1229,10 @@ export function FmsGridViewPage() {
       {/* Freeze Panes Modal */}
       {showOwnerDialog && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.55)", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <form role="dialog" aria-modal="true" aria-labelledby="fms-owner-title" onSubmit={assignOwner}
-            style={{ background: "white", borderRadius: 12, padding: 24, width: "min(520px, 100%)", maxHeight: "90dvh", overflowY: "auto", color: "#0f172a" }}>
-            <h2 id="fms-owner-title">Assign Task Owner — {selectedInstances.length} order(s)</h2>
+          <form className="fms-dialog-panel" role="dialog" aria-modal="true" aria-labelledby="fms-owner-title" onSubmit={assignOwner}
+            style={{ background: "white", borderRadius: 12, padding: 24, width: "min(520px, 100%)", maxHeight: "90dvh", overflow: "hidden", color: "#0f172a" }}>
+            <h2 className="fms-dialog-header" id="fms-owner-title">Assign Task Owner — {selectedInstances.length} order(s)</h2>
+            <div className="fms-dialog-body">
             <p>Remaining merchant tasks will go to the new owner. Other users’ assigned steps, Created By and completed history stay unchanged.</p>
             <ul style={{ maxHeight: 150, overflowY: "auto", paddingLeft: 20 }}>
               {instances.filter(instance => selectedInstances.includes(instance.id)).map(instance => (
@@ -1236,7 +1251,8 @@ export function FmsGridViewPage() {
               {ownerCandidates.map(employee => <option key={employee.id} value={employee.id}>{employee.fullName} ({employee.employeeCode})</option>)}
             </select>
             {ownerError && <p role="alert" style={{ color: "#b91c1c" }}>{ownerError}</p>}
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 20 }}>
+            </div>
+            <div className="fms-dialog-footer" style={{ marginTop: 20 }}>
               <button type="button" onClick={() => setShowOwnerDialog(false)} disabled={savingOwner}>Cancel</button>
               <button type="submit" disabled={savingOwner || !ownerEmployeeId}>{savingOwner ? "Assigning..." : "Assign Task Owner"}</button>
             </div>

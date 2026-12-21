@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('fs'),Module=require('module'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+const file='apps/frontend/src/modules/fms/components/FmsAttachments.tsx';
+const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
+const mod=new Module(file,module);mod.paths=module.paths;mod.require=name=>name.endsWith('.css')?{}:name.includes('axiosInstance')?{axiosInstance:{}}:name.includes('urlHelper')?{getAssetUrl:x=>'https://local.test'+x}:require(name);mod._compile(source,file);
+const {collectFmsAttachments,FmsAttachments,validateFmsFile}=mod.exports;
+const image={fileUrl:'/uploads/old.jpg',fileName:'Legacy image.jpg',mimetype:'image/jpeg'},pdf={fileUrl:'/uploads/spec.pdf',fileName:'Specification.pdf'},excel={fileUrl:'/uploads/list.xlsx',fileName:'Items.xlsx'};
+const data={item_drawing:image,image,custom:{drawing:pdf},fms_attachments:[pdf,excel],notes:'https://not-an-attachment.test',unsafe:{fileUrl:'javascript:alert(1)'},blob:{fileUrl:'blob:local'}};
+const before=JSON.stringify(data);assert.equal(collectFmsAttachments(data).length,3);assert.equal(JSON.stringify(data),before);
+const html=renderToStaticMarkup(React.createElement(FmsAttachments,{data}));for(const name of ['Legacy image.jpg','Specification.pdf','Items.xlsx']) assert.ok(html.includes(name));assert.equal((html.match(/target="_blank"/g)||[]).length,3);assert.ok(!html.includes('javascript:'));assert.ok(!html.includes('blob:'));assert.equal(renderToStaticMarkup(React.createElement(FmsAttachments,{data:{notes:'none'}})),'');
+for(const name of ['a.jpg','a.PDF','a.xlsx','a.xls','a.csv'])assert.equal(validateFmsFile({name,size:100}),'');assert.ok(validateFmsFile({name:'a.exe',size:100}));assert.ok(validateFmsFile({name:'a.pdf',size:11*1024*1024}));
+for(const path of ['modules/fms/pages/MyFmsPage.tsx','modules/fms/pages/FmsGridViewPage.tsx','modules/userdashboard/pages/UserFmsPage.tsx'])assert.match(fs.readFileSync('apps/frontend/src/'+path,'utf8'),/FmsAttachments data=\{(?:selectedTask|instance).formData\}/);
+const css=fs.readFileSync('apps/frontend/src/modules/fms/pages/MyFmsPage.css','utf8');assert.match(css,/100dvh/);assert.match(css,/overflow-y:auto/);assert.match(css,/min-height:0/);
+console.log('PASS: legacy/configured images, PDF and Excel, deduplication, safe links, no mutation, file validation, all task views and bounded scrolling.');

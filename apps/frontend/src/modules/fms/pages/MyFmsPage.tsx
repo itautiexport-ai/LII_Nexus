@@ -1,3 +1,5 @@
+import { FmsPreviousNotes } from "../components/FmsPreviousNotes";
+import { FmsAttachments } from "../components/FmsAttachments";
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { fmsApi } from "../api/fmsApi";
 import { formatIndianDate, formatIndianDateTime, formatIndianShortTime } from "../../../shared/utils/dateUtils";
@@ -488,8 +490,8 @@ export function MyFmsPage() {
                     <td>{renderStatusPill(t.status)}</td>
                     <td style={{ maxWidth: 220 }}>
                       <button type="button" className="my-fms-btn-secondary" onClick={() => handleExecuteClick(t)}
-                        title={getStepNotes(t).map(note => note.text).join('\n')}>
-                        {getStepNotes(t).length ? `📝 Notes (${getStepNotes(t).length})` : '+ Add Note'}
+                        title={[...(t.previousNotes || []), ...getStepNotes(t)].map(note => note.text).join('\n')}>
+                        {getStepNotes(t).length + (t.previousNotes?.length || 0) ? `📝 View notes (${getStepNotes(t).length + (t.previousNotes?.length || 0)})` : '+ Add Note'}
                       </button>
                     </td>
                     <td style={{ textAlign: "right" }}>
@@ -612,7 +614,7 @@ export function MyFmsPage() {
       {/* Task Action Modal */}
       {isModalOpen && selectedTask && (
         <div className="my-fms-modal-overlay">
-          <div className="my-fms-modal">
+          <div className="my-fms-modal" role="dialog" aria-modal="true" aria-label="FMS task details">
             <div className="my-fms-modal-header">
               <h3 className="my-fms-modal-title">
                 {selectedTask.status === "In Progress" ? "Execute Task Step" : "Task Step Details"}
@@ -653,6 +655,8 @@ export function MyFmsPage() {
                   </div>
                 </div>
 
+                <FmsAttachments data={selectedTask.formData} />
+                <FmsPreviousNotes notes={selectedTask.previousNotes} />
                 {/* Form fields if actionable */}
                 {selectedTask.status === "In Progress" ? (
                   <>

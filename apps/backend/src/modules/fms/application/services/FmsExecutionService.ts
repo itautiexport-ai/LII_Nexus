@@ -1,3 +1,4 @@
+import { previousNoteReader } from "./FmsPreviousNotes";
 import { creatorTaskOwner, validateTaskOwnerEmployee } from "./FmsTaskOwnerService";
 import { dependencyIds, validateDependencies, withFmsDependencyLock } from "./FmsDependencyValidation";
 import { v4 as uuidv4 } from "uuid";
@@ -287,6 +288,7 @@ export class FmsExecutionService {
       ORDER BY fis.created_at DESC
     `;
     const [rows] = await this.dbPool.query(query);
+    const previousNotesFor = previousNoteReader(rows as any[]);
 
     // 1. Filter where employee is a doer, creator (if unassigned), or completedBy
     const allMyTasks = (rows as any[]).filter((row: any) => {
@@ -311,6 +313,7 @@ export class FmsExecutionService {
       return isDoer || isCompletedBy;
     }).map((row: any) => ({
       instanceStepId: row.instanceStepId,
+      previousNotes: previousNotesFor(row),
       instanceId: row.instanceId,
       referenceTitle: row.referenceTitle,
       managerName: row.managerName,
@@ -419,6 +422,7 @@ export class FmsExecutionService {
       ORDER BY fi.created_at DESC, fs.sequence_order ASC
     `;
     const [rows] = await this.dbPool.query(query, [fmsManagerId]);
+    const previousNotesFor = previousNoteReader(rows as any[]);
 
     // Group by instance
     const instancesMap = new Map<string, any>();
@@ -466,6 +470,7 @@ export class FmsExecutionService {
 
         instancesMap.get(row.instanceId).steps.push({
           id: row.stepId,
+          previousNotes: previousNotesFor(row),
           fmsStepId: row.fmsStepId,
           stepName: row.stepName,
           sequenceOrder: row.sequenceOrder,

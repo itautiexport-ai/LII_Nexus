@@ -14,5 +14,17 @@ export function buyerOrderFields(configured: any[] = []) {
  return {fields,erp,company,alias};
 }
 export function buyerOrderPayload(values: Record<string,any>, definition: ReturnType<typeof buyerOrderFields>) {
- return {...values,erpOrderNumber:String(values[definition.erp.name] || "").trim(),companyName:values[definition.company.name] || "",aliasName:values[definition.alias.name] || ""};
+ const payload: Record<string,any> & {erpOrderNumber:string} = {...values,erpOrderNumber:String(values[definition.erp.name] || "").trim(),companyName:values[definition.company.name] || "",aliasName:values[definition.alias.name] || ""};
+ const uploads = Array.isArray(values.fms_attachments) ? values.fms_attachments : [];
+ // Keep configured/legacy upload keys compatible while presenting a single picker.
+ for (const field of definition.fields.filter(field => ["image","document","file"].includes(field.type))) {
+   if (payload[field.name]?.fileUrl) continue;
+   const match = uploads.find(file => field.type !== "image" || String(file.mimetype || "").startsWith("image/") || /\.(png|jpe?g|webp|gif|heic|heif)(?:[?#]|$)/i.test(file.fileName || file.fileUrl || ""));
+   if (match) payload[field.name] = match;
+ }
+ return payload;
+}
+
+export function buyerOrderDisplayFields(definition: ReturnType<typeof buyerOrderFields>) {
+ return definition.fields.filter(field => !["image","document","file"].includes(field.type));
 }

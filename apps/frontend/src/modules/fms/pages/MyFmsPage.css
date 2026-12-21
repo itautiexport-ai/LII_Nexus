@@ -433,3 +433,19 @@
     gap: 8px;
   }
 }
+
+/* Keep controls reachable even with long notes and mobile keyboards. */
+.my-fms-modal { display:flex; flex-direction:column; max-height:calc(100dvh - 40px); }
+.my-fms-modal-header { flex-shrink:0; }
+.my-fms-modal > form { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+.my-fms-modal-body { overflow-y:auto; min-height:0; overscroll-behavior:contain; overflow-wrap:anywhere; }
+.my-fms-modal > form > :last-child { flex-shrink:0; flex-wrap:wrap; }
+.my-fms-modal textarea { box-sizing:border-box; max-height:160px; }
+@media(max-width:600px) {
+ .my-fms-modal-overlay { padding:8px; }
+ .my-fms-modal { max-height:calc(100dvh - 16px); }
+ .my-fms-modal-header,.my-fms-modal-body { padding:14px; }
+ .my-fms-detail-box { grid-template-columns:minmax(0,1fr); }
+ .my-fms-detail-item { grid-column:auto !important; min-width:0; }
+ .my-fms-modal > form > :last-child button { flex:1; white-space:normal; }
+}
