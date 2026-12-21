@@ -14,5 +14,6 @@ securityCustomRouter.delete("/night-form/:id", SecurityCustomController.deleteNi
 // Visitor Entry
 securityCustomRouter.get("/visitor-entry", SecurityCustomController.getVisitorEntries);
 securityCustomRouter.post("/visitor-entry", SecurityCustomController.createVisitorEntry);
+securityCustomRouter.patch("/visitor-entry/:id/times", SecurityCustomController.updateVisitorTimes);
 securityCustomRouter.patch("/visitor-entry/:id/checkout", SecurityCustomController.checkOutVisitorEntry);
 securityCustomRouter.delete("/visitor-entry/:id", SecurityCustomController.deleteVisitorEntry);

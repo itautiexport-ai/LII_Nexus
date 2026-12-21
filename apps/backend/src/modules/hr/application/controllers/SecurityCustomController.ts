@@ -58,7 +58,7 @@ export class SecurityCustomController {
 
   static async createVisitorEntry(req: Request, res: Response) {
     try {
-      const { visitorName, phone, companyName, personToMeet, purpose, imageUrl, photoCapturedAt } = req.body;
+      const { visitorName, phone, companyName, personToMeet, purpose, imageUrl, photoCapturedAt, inTime, outTime } = req.body;
       if (!visitorName) {
         return res.status(400).json({ success: false, error: "Visitor name is required." });
       }
@@ -70,20 +70,31 @@ export class SecurityCustomController {
         purpose,
         imageUrl,
         photoCapturedAt,
+        inTime,
+        outTime,
       });
       res.status(201).json({ success: true, data: record });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(err.statusCode || 500).json({ success: false, error: err.message });
     }
   }
 
   static async checkOutVisitorEntry(req: Request, res: Response) {
     try {
       const { id } = req.params;
-      const record = await repo.checkOutVisitorEntry(id);
+      const record = await repo.checkOutVisitorEntry(id, req.body?.outTime, (req as any).user?.sub);
       res.json({ success: true, data: record });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(err.statusCode || 500).json({ success: false, error: err.message });
+    }
+  }
+
+  static async updateVisitorTimes(req: Request, res: Response) {
+    try {
+      const record = await repo.updateVisitorTimes(req.params.id, { inTime: req.body?.inTime, outTime: req.body?.outTime }, (req as any).user?.sub);
+      res.json({ success: true, data: record });
+    } catch (err: any) {
+      res.status(err.statusCode || 500).json({ success: false, error: err.message });
     }
   }
 
@@ -93,7 +104,7 @@ export class SecurityCustomController {
       await repo.deleteVisitorEntry(id);
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
+      res.status(err.statusCode || 500).json({ success: false, error: err.message });
     }
   }
 }

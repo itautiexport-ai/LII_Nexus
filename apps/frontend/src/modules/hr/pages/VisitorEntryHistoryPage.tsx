@@ -1,3 +1,4 @@
+import { VisitorTimeDialog } from "../components/VisitorTimeDialog";
 import React, { useEffect, useState } from "react";
 import { securityCustomApi, SecurityVisitorEntryRecord } from "../api/securityCustomApi";
 import { useIsAdmin } from "../../auth/hooks/usePermissions";
@@ -11,6 +12,7 @@ export default function VisitorEntryHistoryPage() {
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [timeDialog,setTimeDialog] = useState<{record:SecurityVisitorEntryRecord;mode:"checkout"|"edit"}|null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
   const [viewMode, setViewMode] = useState<"card" | "table">(() => (typeof window !== "undefined" && window.innerWidth < 768 ? "card" : "table"));
@@ -38,13 +40,11 @@ export default function VisitorEntryHistoryPage() {
     }
   }
 
-  async function handleCheckOut(id: string) {
-    try {
-      await securityCustomApi.checkOutVisitorEntry(id);
-      loadRecords();
-    } catch (err: any) {
-      console.error("Failed to checkout visitor", err);
-    }
+  async function saveVisitorTimes(times: {inTime?: string; outTime?: string}) {
+    if (!timeDialog) return;
+    if (timeDialog.mode === "checkout") await securityCustomApi.checkOutVisitorEntry(timeDialog.record.id,times.outTime);
+    else await securityCustomApi.updateVisitorTimes(timeDialog.record.id,times);
+    await loadRecords();
   }
 
   async function handleDelete(id: string) {
@@ -318,7 +318,7 @@ export default function VisitorEntryHistoryPage() {
                     {r.status === "Checked-In" && (
                       <button
                         type="button"
-                        onClick={() => handleCheckOut(r.id)}
+                        onClick={() => setTimeDialog({record:r,mode:"checkout"})}
                         style={{
                           flex: 1,
                           background: "#2563eb",
@@ -339,6 +339,7 @@ export default function VisitorEntryHistoryPage() {
                         ✓ Check Out Visitor
                       </button>
                     )}
+                    <button type="button" onClick={()=>setTimeDialog({record:r,mode:"edit"})}>Edit visit times</button>
                     {isAdmin && (
                       <button
                         type="button"
@@ -435,7 +436,7 @@ export default function VisitorEntryHistoryPage() {
                         <div style={{ display: "flex", gap: "6px" }}>
                           {r.status === "Checked-In" && (
                             <button
-                              onClick={() => handleCheckOut(r.id)}
+                              onClick={() => setTimeDialog({record:r,mode:"checkout"})}
                               style={{
                                 background: "#3b82f6",
                                 color: "#ffffff",
@@ -450,6 +451,7 @@ export default function VisitorEntryHistoryPage() {
                               Check Out
                             </button>
                           )}
+                          <button type="button" onClick={()=>setTimeDialog({record:r,mode:"edit"})}>Edit visit times</button>
                           {isAdmin && (
                             <button
                               onClick={() => handleDelete(r.id)}
@@ -467,9 +469,6 @@ export default function VisitorEntryHistoryPage() {
                               Delete
                             </button>
                           )}
-                          {!isAdmin && r.status !== "Checked-In" && (
-                            <span style={{ color: "#94a3b8", fontSize: "12px" }}>-</span>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -480,6 +479,8 @@ export default function VisitorEntryHistoryPage() {
           </div>
         )}
       </div>
+
+      {timeDialog&&<VisitorTimeDialog record={timeDialog.record} mode={timeDialog.mode} onClose={()=>setTimeDialog(null)} onSave={saveVisitorTimes}/>}
 
       {/* Modal for full photo view */}
       {selectedPhoto && (

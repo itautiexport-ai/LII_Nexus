@@ -1,3 +1,4 @@
+import { visitorTimeInputValue, visitorTimeInputToIso } from "../utils/visitorTimes";
 import React, { useState, useRef, useEffect } from "react";
 import { securityCustomApi } from "../api/securityCustomApi";
 import { axiosInstance } from "../../../services/api/axiosInstance";
@@ -18,6 +19,11 @@ export default function VisitorEntryPage() {
   const [companyName, setCompanyName] = useState("");
   const [personToMeet, setPersonToMeet] = useState("");
   const [purpose, setPurpose] = useState("");
+
+  const [manualEntry, setManualEntry] = useState(false);
+  const [entryTime, setEntryTime] = useState("");
+  const [alreadyLeft, setAlreadyLeft] = useState(false);
+  const [exitTime, setExitTime] = useState("");
 
   // Optional Photo State
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
@@ -150,6 +156,8 @@ export default function VisitorEntryPage() {
     try {
       await securityCustomApi.createVisitorEntry({
         visitorName,
+        inTime: manualEntry ? visitorTimeInputToIso(entryTime) : undefined,
+        outTime: manualEntry && alreadyLeft ? visitorTimeInputToIso(exitTime) : undefined,
         phone,
         companyName,
         personToMeet,
@@ -159,6 +167,10 @@ export default function VisitorEntryPage() {
       });
 
       // Reset
+      setManualEntry(false);
+      setAlreadyLeft(false);
+      setEntryTime("");
+      setExitTime("");
       setVisitorName("");
       setPhone("");
       setCompanyName("");
@@ -338,25 +350,18 @@ export default function VisitorEntryPage() {
               <label style={{ display: "block", fontSize: "13px", fontWeight: "600", color: "#475569", marginBottom: "4px" }}>
                 Entry Time / प्रवेश समय (IST)
               </label>
-              <div
-                style={{
-                  width: "100%",
-                  padding: "10px 12px",
-                  border: "1px solid #cbd5e1",
-                  borderRadius: "6px",
-                  fontSize: "14px",
-                  background: "#f8fafc",
-                  color: "#0369a1",
-                  fontWeight: "600",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  boxSizing: "border-box",
-                }}
-              >
-                <span>🕒</span>
-                <span>{currentIndianTime}</span>
-              </div>
+              <label style={{display:"block",fontSize:13,marginBottom:8}}>
+                <input type="checkbox" checked={manualEntry} onChange={event=>{setManualEntry(event.target.checked);setEntryTime(visitorTimeInputValue(new Date()));setAlreadyLeft(false);}} /> Set entry date/time manually
+              </label>
+              {manualEntry ? <>
+                <input aria-label="Entry date/time (IST)" type="datetime-local" step="1" required value={entryTime} max={visitorTimeInputValue(new Date())} onChange={event=>setEntryTime(event.target.value)} style={{width:"100%",padding:10,boxSizing:"border-box",border:"1px solid #cbd5e1",borderRadius:6}} />
+                <label style={{display:"block",fontSize:13,marginTop:12}}>
+                  <input type="checkbox" checked={alreadyLeft} onChange={event=>{setAlreadyLeft(event.target.checked);setExitTime(visitorTimeInputValue(new Date()));}} /> Visitor already left — add exit time
+                </label>
+                {alreadyLeft&&<label style={{display:"block",fontSize:13,marginTop:8}}>Exit date/time (IST)
+                  <input type="datetime-local" step="1" required value={exitTime} min={entryTime} max={visitorTimeInputValue(new Date())} onChange={event=>setExitTime(event.target.value)} style={{width:"100%",padding:10,boxSizing:"border-box",border:"1px solid #cbd5e1",borderRadius:6}} />
+                </label>}
+              </> : <div role="status" style={{padding:10,background:"#f8fafc",color:"#0369a1",border:"1px solid #cbd5e1",borderRadius:6}}>🕒 {currentIndianTime}</div>}
             </div>
           </div>
 

@@ -64,12 +64,18 @@ export const securityCustomApi = {
     purpose?: string;
     imageUrl?: string;
     photoCapturedAt?: string;
+    inTime?: string;
+    outTime?: string;
   }): Promise<SecurityVisitorEntryRecord> => {
     const res = await api.post("/hr/security/visitor-entry", data);
     return res.data.data;
   },
-  checkOutVisitorEntry: async (id: string): Promise<SecurityVisitorEntryRecord> => {
-    const res = await api.patch(`/hr/security/visitor-entry/${id}/checkout`);
+  checkOutVisitorEntry: async (id: string, outTime?: string): Promise<SecurityVisitorEntryRecord> => {
+    const res = await api.patch(`/hr/security/visitor-entry/${id}/checkout`, outTime ? {outTime} : {});
+    return res.data.data;
+  },
+  updateVisitorTimes: async (id: string, times: {inTime?: string; outTime?: string}): Promise<SecurityVisitorEntryRecord> => {
+    const res = await api.patch(`/hr/security/visitor-entry/${id}/times`, times);
     return res.data.data;
   },
   deleteVisitorEntry: async (id: string): Promise<void> => {
