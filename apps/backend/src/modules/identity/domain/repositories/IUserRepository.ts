@@ -19,10 +19,19 @@ export interface UpdateUserData {
   passwordHash?: string;
 }
 
+export interface UserListParams {
+  page: number;
+  pageSize: number;
+  search?: string;
+  departmentId?: string;
+  sortBy?: string;
+  sortDirection?: string;
+}
+
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
   findByIdentifier(identifier: string): Promise<User | null>;
-  list(params: { page: number; pageSize: number; search?: string }): Promise<{ items: User[]; total: number }>;
+  list(params: UserListParams): Promise<{ items: User[]; total: number }>;
   create(data: CreateUserData): Promise<User>;
   update(id: string, changes: UpdateUserData): Promise<User>;
   softDelete(id: string): Promise<void>;

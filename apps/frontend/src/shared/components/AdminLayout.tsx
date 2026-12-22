@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { LoadStatus } from "./LoadStatus";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { authApi } from "../../modules/auth/api/authApi";
 import { useAuthStore } from "../../modules/auth/hooks/useAuthStore";
@@ -835,7 +837,7 @@ export default function AdminLayout() {
           </div>
         </div>
         <div className="content-inner">
-          <Outlet />
+          <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadStatus loading label="Loading page…" />}><Outlet /></Suspense></RouteErrorBoundary>
         </div>
       </main>
       {/* Kiki assistant is available in the topbar and /admin/jarvis. */}

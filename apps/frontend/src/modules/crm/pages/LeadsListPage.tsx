@@ -35,7 +35,7 @@ export default function LeadsListPage() {
   const [selectedMerchantId, setSelectedMerchantId] = useState("");
   const loadVersion = useRef(0);
   const [loadError, setLoadError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   async function load() {
     const version = ++loadVersion.current;
@@ -183,7 +183,7 @@ export default function LeadsListPage() {
               {canEdit && <th style={{ padding: 10, fontSize: 12, color: "#666", whiteSpace: "nowrap", textAlign: "center" }}>Actions</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody style={{ display: loading || loadError ? "none" : undefined }}>
             {items.map((lead) => (
               <tr key={lead.id} style={{ borderBottom: "1px solid #f0f0f0", cursor: "pointer" }} onClick={() => navigate(`/admin/crm/leads/${lead.id}`)}>
                 <td style={{ padding: 10, fontSize: 13, fontFamily: "monospace" }}>{lead.leadCode}<br /><span style={{ color: "#888", fontSize: 11 }}>{lead.inquiryDate}</span></td>
@@ -301,13 +301,13 @@ export default function LeadsListPage() {
                 )}
               </tr>
             ))}
-            {items.length === 0 && <tr><td colSpan={canEdit ? 16 : 15} style={{ padding: 20, textAlign: "center", color: "#999" }}>No leads found.</td></tr>}
+            {!loading && !loadError && items.length === 0 && <tr><td colSpan={canEdit ? 16 : 15} style={{ padding: 20, textAlign: "center", color: "#999" }}>No leads found.</td></tr>}
           </tbody>
         </table>
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
-        <span style={{ fontSize: 13, color: "#777" }}>{total} total leads</span>
+        <span style={{ fontSize: 13, color: "#777" }}>{loading ? "Loading lead count…" : loadError ? "Lead count unavailable" : `${total} total leads`}</span>
 
       </div>
 

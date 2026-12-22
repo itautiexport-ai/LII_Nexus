@@ -645,13 +645,17 @@ export default function SourcewizEditCataloguePage() {
 
   // Download Excel with ONLY selected attributes from Generated screen
   const handleDownloadGeneratedExcel = async () => {
+try {
+
     if (catalogueProducts.length === 0) return;
-    exportCatalogueWithSelectedAttributesToExcel(catalogueProducts, selectedAttributes, {
+    await exportCatalogueWithSelectedAttributesToExcel(catalogueProducts, selectedAttributes, {
       deckTitle: catalogueName || "Product_Catalogue",
       customerName: buyerCompany || "",
     });
     showToast("Excel sheet downloaded with selected attributes!");
-  };
+
+} catch { alert("Excel export could not finish. Please retry."); }
+};
 
   // Save Link Settings
   const handleSaveLinkSettings = async (e: React.FormEvent) => {
@@ -1406,7 +1410,7 @@ export default function SourcewizEditCataloguePage() {
                               background: rowBg,
                             }}
                           >
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={getPrimaryImage(prod)}
                               alt={prod.name || prod.sku}
                               onError={(e) => {
@@ -1763,7 +1767,7 @@ export default function SourcewizEditCataloguePage() {
                         overflow: "hidden",
                       }}
                     >
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={
                           catalogueProducts[0]
                             ? getPrimaryImage(catalogueProducts[0])
@@ -1778,7 +1782,7 @@ export default function SourcewizEditCataloguePage() {
                         }}
                       />
                       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={
                             catalogueProducts[1]
                               ? getPrimaryImage(catalogueProducts[1])
@@ -1803,7 +1807,7 @@ export default function SourcewizEditCataloguePage() {
                         </div>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={
                             catalogueProducts[2]
                               ? getPrimaryImage(catalogueProducts[2])
@@ -2324,7 +2328,7 @@ export default function SourcewizEditCataloguePage() {
                           onChange={() => {}}
                           style={{ width: 16, height: 16, accentColor: "#1B836B", flexShrink: 0 }}
                         />
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={getPrimaryImage(prod)}
                           alt={prod.name}
                           onError={(e) => {

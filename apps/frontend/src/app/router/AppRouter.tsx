@@ -1,246 +1,474 @@
+import { lazy, Suspense } from "react";
+import { LoadStatus } from "../../shared/components/LoadStatus";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { FinishingRecipePage } from "../../modules/finishing/pages/FinishingRecipePage";
-import FinishingRecipeListPage from "../../modules/finishing/pages/FinishingRecipeListPage";
-import FinishingLibraryPage from "../../modules/finishing/pages/FinishingLibraryPage";
-import AttendanceCalculatorPage from "../../modules/hr/pages/AttendanceCalculatorPage";
-import AnnualTrainingPlannerPage from "../../modules/hr/pages/AnnualTrainingPlannerPage";
-import DelegationHubPage from "../../modules/officeperf/delegation/pages/DelegationHubPage";
+
+
+
+
+
+
 import LoginPage from "../../modules/auth/pages/LoginPage";
 import ProtectedRoute from "../../shared/guards/ProtectedRoute";
 import AdminLayout from "../../shared/components/AdminLayout";
-import UsersPage from "../../modules/admin/users/pages/UsersPage";
-import RolesPage from "../../modules/admin/roles/pages/RolesPage";
-import PermissionsPage from "../../modules/admin/permissions/pages/PermissionsPage";
-import DepartmentsPage from "../../modules/admin/organization/departments/pages/DepartmentsPage";
-import KraPage from "../../modules/hr/pages/KraPage";
-import DesignationsPage from "../../modules/admin/organization/designations/pages/DesignationsPage";
-import EmployeesPage from "../../modules/admin/organization/employees/pages/EmployeesPage";
-import GoalsPage from "../../modules/performance/pages/GoalsPage";
-import ReviewsPage from "../../modules/performance/pages/ReviewsPage";
-import ProductionLinesPage from "../../modules/admin/factory/productionLines/pages/ProductionLinesPage";
-import ShiftsPage from "../../modules/admin/factory/shifts/pages/ShiftsPage";
-import ProductionEntryPage from "../../modules/factory/pages/ProductionEntryPage";
-import WoodTypesPage from "../../modules/admin/masterdata/pages/WoodTypesPage";
-import FactoriesPage from "../../modules/admin/masterdata/pages/FactoriesPage";
-import WoodThicknessPricesPage from "../../modules/admin/masterdata/pages/WoodThicknessPricesPage";
-import MetalPricesPage from "../../modules/admin/masterdata/pages/MetalPricesPage";
-import HardwareAccessoriesPage from "../../modules/admin/masterdata/pages/HardwareAccessoriesPage";
-import WoodPartNamesPage from "../../modules/admin/masterdata/pages/WoodPartNamesPage";
-import AdditionalCostsPage from "../../modules/admin/masterdata/pages/AdditionalCostsPage";
-import MdfPricesPage from "../../modules/admin/masterdata/pages/MdfPricesPage";
-import CurrencyRatesMasterPage from "../../modules/admin/masterdata/pages/CurrencyRatesMasterPage";
-import PrioritiesPage from "../../modules/admin/masterdata/pages/PrioritiesPage";
-import PptThemesMasterPage from "../../modules/admin/masterdata/pages/PptThemesMasterPage";
-import MachinesProductsPage from "../../modules/documents/pages/MachinesProductsPage";
-import MyProductionPage from "../../modules/factory/pages/MyProductionPage";
-import WorkflowListPage from "../../modules/workflow/pages/WorkflowListPage";
-import WorkflowEditorPage from "../../modules/workflow/pages/WorkflowEditorPage";
-import FlowchartRunsPage from "../../modules/officeperf/flowchart/pages/FlowchartRunsPage";
-import FlowchartRunDetailPage from "../../modules/officeperf/flowchart/pages/FlowchartRunDetailPage";
-import ChecklistTemplatesPage from "../../modules/officeperf/checklist/pages/ChecklistTemplatesPage";
-import MyChecklistPage from "../../modules/officeperf/checklist/pages/MyChecklistPage";
-import DelegationPage from "../../modules/officeperf/delegation/pages/DelegationPage";
-import AddDelegationPage from "../../modules/officeperf/delegation/pages/AddDelegationPage";
-import DashboardPage from "../../modules/officeperf/dashboard/pages/DashboardPage";
-import ContractorsPage from "../../modules/admin/factory/contractors/pages/ContractorsPage";
-import FactoryEntryFormPage from "../../modules/factory/pages/FactoryEntryFormPage";
-import FactoryEntriesPage from "../../modules/factory/pages/FactoryEntriesPage";
-import KpiDefinitionsPage from "../../modules/scoring/pages/KpiDefinitionsPage";
-import MyScorePage from "../../modules/scoring/pages/MyScorePage";
-import RankingsPage from "../../modules/scoring/pages/RankingsPage";
-import CommandCenterPage from "../../modules/commandcenter/pages/CommandCenterPage";
-import LeadsListPage from "../../modules/crm/pages/LeadsListPage";
-import LeadCommandCenterPage from "../../modules/crm/pages/LeadCommandCenterPage";
-import LeadFormPage from "../../modules/crm/pages/LeadFormPage";
-import LeadSnapPage from "../../modules/crm/pages/LeadSnapPage";
-import LaxmiCrmViewerPage from "../../modules/crm/pages/LaxmiCrmViewerPage";
-import LeadDetailPage from "../../modules/crm/pages/LeadDetailPage";
-import CrmDashboardsPage from "../../modules/crm/pages/CrmDashboardsPage";
-import { UserDelegationPage } from "../../modules/userdashboard/pages/UserDelegationPage";
-import { UserChecklistPage } from "../../modules/userdashboard/pages/UserChecklistPage";
-import { UserFmsPage } from "../../modules/userdashboard/pages/UserFmsPage";
-import { MyFmsPage } from "../../modules/fms/pages/MyFmsPage";
-import QuotationsListPage from "../../modules/crm/pages/QuotationsListPage";
-import QuotationFormPage from "../../modules/crm/pages/QuotationFormPage";
-import ComplaintsListPage from "../../modules/crm/pages/ComplaintsListPage";
-import ComplaintFormPage from "../../modules/crm/pages/ComplaintFormPage";
-import ComplaintDetailPage from "../../modules/crm/pages/ComplaintDetailPage";
-import InvestigationListPage from "../../modules/crm/pages/InvestigationListPage";
-import InvestigationFormPage from "../../modules/crm/pages/InvestigationFormPage";
-import CapaListPage from "../../modules/crm/pages/CapaListPage";
-import CapaFormPage from "../../modules/crm/pages/CapaFormPage";
-import CreateBuyerPage from "../../modules/crm/pages/CreateBuyerPage";
-import BuyerDirectoryPage from "../../modules/crm/pages/BuyerDirectoryPage";
-import CostingHubPage from "../../modules/costing/pages/CostingHubPage";
-import CostingDashboardPage from "../../modules/costing/pages/CostingDashboardPage";
-import CostEstimationsListPage from "../../modules/costing/pages/CostEstimationsListPage";
-import CostEstimationFormPage from "../../modules/costing/pages/CostEstimationFormPage";
-import CostEstimationDetailPage from "../../modules/costing/pages/CostEstimationDetailPage";
-import CostRatesMasterPage from "../../modules/costing/pages/CostRatesMasterPage";
-import CostingRequestCenterPage from "../../modules/costing/pages/CostingRequestCenterPage";
-import CostingRequestsProductsPage from "../../modules/costing/pages/CostingRequestsProductsPage";
-import CostingRequestsBunchesPage from "../../modules/costing/pages/CostingRequestsBunchesPage";
-import CostingTrackerPage from "../../modules/costing/pages/CostingTrackerPage";
-import BuyerQuotesHistoryPage from "../../modules/costing/pages/BuyerQuotesHistoryPage";
-import BuyersPage from "../../modules/admin/masterdata/pages/BuyersPage";
-import UomsPage from "../../modules/admin/masterdata/pages/UomsPage";
-import FinishCodesPage from "../../modules/admin/masterdata/pages/FinishCodesPage";
-import HodsPage from "../../modules/admin/masterdata/pages/HodsPage";
-import QcNamesPage from "../../modules/admin/masterdata/pages/QcNamesPage";
-import MerchantsPage from "../../modules/admin/masterdata/pages/MerchantsPage";
-import ModuleWeightsPage from "../../modules/admin/masterdata/pages/ModuleWeightsPage";
-import NotificationCenterPage from "../../modules/notifications/pages/NotificationCenterPage";
-import NotificationTemplatesPage from "../../modules/notifications/pages/NotificationTemplatesPage";
-import EscalationRulesPage from "../../modules/notifications/pages/EscalationRulesPage";
-import ReportsHubPage from "../../modules/reports/pages/ReportsHubPage";
-import OfficeEmReportPage from "../../modules/reports/pages/OfficeEmReportPage";
-import ProductionEmReportPage from "../../modules/reports/pages/ProductionEmReportPage";
-import EmListReportPage from "../../modules/reports/pages/EmListReportPage";
-import ScheduledReportsPage from "../../modules/reports/pages/ScheduledReportsPage";
-import MisScoreReportPage from "../../modules/reports/pages/MisScoreReportPage";
-import CumulativeScoreCardsPage from "../../modules/reports/pages/CumulativeScoreCardsPage";
-import AppraisalIndexPage from "../../modules/reports/pages/AppraisalIndexPage";
-import DashboardWidgetsPage from "../../modules/reports/pages/DashboardWidgetsPage";
-import DailyProductionReportPage from "../../modules/reports/pages/DailyProductionReportPage";
-import DetailedProductionReportPage from "../../modules/reports/pages/DetailedProductionReportPage";
-import DailyReportPage from "../../modules/reports/pages/DailyReportPage";
-import MyBehaviourPage from "../../modules/behaviour/pages/MyBehaviourPage";
-import BehaviourAnalyticsPage from "../../modules/behaviour/pages/BehaviourAnalyticsPage";
-import BehaviourHealthPage from "../../modules/behaviour/pages/BehaviourHealthPage";
-import InsightsPage from "../../modules/behaviour/pages/InsightsPage";
-import ManagerFeedbackPage from "../../modules/behaviour/pages/ManagerFeedbackPage";
-import BehaviourComponentsPage from "../../modules/behaviour/pages/BehaviourComponentsPage";
-import MeetingsListPage from "../../modules/meetings/pages/MeetingsListPage";
-import MeetingFormPage from "../../modules/meetings/pages/MeetingFormPage";
-import MeetingDetailPage from "../../modules/meetings/pages/MeetingDetailPage";
-import MeetingDashboardPage from "../../modules/meetings/pages/MeetingDashboardPage";
-import DocumentsListPage from "../../modules/documents/pages/DocumentsListPage";
-import DocumentFormPage from "../../modules/documents/pages/DocumentFormPage";
-import OrderInHandFormPage from "../../modules/ordermanagement/pages/OrderInHandFormPage";
-import ListOfOrdersPage from "../../modules/ordermanagement/pages/ListOfOrdersPage";
-import OrderFlowPage from "../../modules/ordermanagement/pages/OrderFlowPage";
-import ProductionPlanningPage from "../../modules/productionplanning/pages/ProductionPlanningPage";
-import ProductionPlanningOrdersListPage from "../../modules/productionplanning/pages/ProductionPlanningOrdersListPage";
-import OrdersInHandListPage from "../../modules/ordermanagement/pages/OrdersInHandListPage";
-import OrdersInHandSummaryPage from "../../modules/ordermanagement/pages/OrdersInHandSummaryPage";
-import BuyerDashboardPage from "../../modules/ordermanagement/pages/BuyerDashboardPage";
-import DocumentDetailPage from "../../modules/documents/pages/DocumentDetailPage";
 
-import BuyerCartonOrderFormPage from "../../modules/ordermanagement/pages/BuyerCartonOrderFormPage";
 
-import KpiEngineDefinitionsPage from "../../modules/kpiengine/pages/KpiDefinitionsPage";
-import KpiDetailPage from "../../modules/kpiengine/pages/KpiDetailPage";
-import KpiEngineDashboardPage from "../../modules/kpiengine/pages/KpiEngineDashboardPage";
-import KpiEngineScoresPage from "../../modules/kpiengine/pages/KpiEngineScoresPage";
-import DprEntryPage from "../../modules/dpr/pages/DprEntryPage";
-import { AddChecklistPage } from "../../modules/checklist/pages/AddChecklistPage";
-import { ListChecklistPage } from "../../modules/checklist/pages/ListChecklistPage";
-import ChecklistHubPage from "../../modules/checklist/pages/ChecklistHubPage";
-import FmsHubPage from "../../modules/fms/pages/FmsHubPage";
-import { AddFmsManagerPage } from "../../modules/fms/pages/AddFmsManagerPage";
-import { ListFmsManagerPage } from "../../modules/fms/pages/ListFmsManagerPage";
-import { ManageFmsStepsPage } from "../../modules/fms/pages/ManageFmsStepsPage";
-import { FmsGridViewPage } from "../../modules/fms/pages/FmsGridViewPage";
-import { FmsFormsHubPage } from "../../modules/fms/pages/FmsFormsHubPage";
-import { FmsFillListPage } from "../../modules/fms/pages/FmsFillListPage";
-import { FmsFillPage } from "../../modules/fms/pages/FmsFillPage";
-import AddHelpTicketPage from "../../modules/admin/helptickets/pages/AddHelpTicketPage";
-import HelpTicketsListPage from "../../modules/admin/helptickets/pages/HelpTicketsListPage";
-import MachineTargetsPage from "../../modules/admin/masterdata/pages/MachineTargetsPage";
-import AddMachineEfficiencyPage from "../../modules/admin/machineefficiency/pages/AddMachineEfficiencyPage";
-import ListMachineEfficiencyPage from "../../modules/admin/machineefficiency/pages/ListMachineEfficiencyPage";
-import ModuleLandingPage from "../../shared/pages/ModuleLandingPage";
-import MaterialInwardFormPage from "../../modules/material-inward/pages/MaterialInwardFormPage";
-import MaterialInwardListPage from "../../modules/material-inward/pages/MaterialInwardListPage";
 
-import ProductionProgressPage from "../../modules/manufacturing/pages/ProductionProgressPage";
-import { FmsManagerPage } from "../../modules/fms/pages/FmsManagerPage";
-import ProductionPlanningSheetPage from "../../modules/manufacturing/pages/ProductionPlanningSheetPage";
-import NewProductionPlanningSheetPage from "../../modules/manufacturing/pages/NewProductionPlanningSheetPage";
-import WhatsAppIntegrationPage from "../../modules/admin/whatsapp/pages/WhatsAppIntegrationPage";
 
-import IqcInspectionPage from "../../modules/qms/pages/IqcInspectionPage";
-import QmsDashboardPage from "../../modules/qms/pages/QmsDashboardPage";
-import QmsInspectionsPage from "../../modules/qms/pages/QmsInspectionsPage";
-import QmsNcrPage from "../../modules/qms/pages/QmsNcrPage";
-import QmsCapaPage from "../../modules/qms/pages/QmsCapaPage";
-import QmsAuditsPage from "../../modules/qms/pages/QmsAuditsPage";
-import QmsStandardsPage from "../../modules/qms/pages/QmsStandardsPage";
 
-import HodEvaluationPage from "../../modules/performance-evaluation/pages/HodEvaluationPage";
-import HrEvaluationPage from "../../modules/performance-evaluation/pages/HrEvaluationPage";
-import EmployeeScorePage from "../../modules/performance-evaluation/pages/EmployeeScorePage";
-import EvaluationsListPage from "../../modules/performance-evaluation/pages/EvaluationsListPage";
-import HomePage from "../../modules/dashboard/pages/HomePage";
-import DocumentLibraryPage from "../../modules/resourcescenter/pages/DocumentLibraryPage";
-import FactoryDocumentsPage from "../../modules/resourcescenter/pages/FactoryDocumentsPage";
-import ImportantUrlsPage from "../../modules/resourcescenter/pages/ImportantUrlsPage";
-import SopsPage from "../../modules/resourcescenter/pages/SopsPage";
-import PoliciesPage from "../../modules/resourcescenter/pages/PoliciesPage";
-import FormsPage from "../../modules/resourcescenter/pages/FormsPage";
-import TemplatesPage from "../../modules/resourcescenter/pages/TemplatesPage";
-import ManualsPage from "../../modules/resourcescenter/pages/ManualsPage";
-import FormatsLibraryPage from "../../modules/resourcescenter/pages/FormatsLibraryPage";
-import SourcewizProductFormPage from "../../modules/sourcewiz/pages/SourcewizProductFormPage";
-import SourcewizProductsPage from "../../modules/sourcewiz/pages/SourcewizProductsPage";
-import SourcewizManageProductsPage from "../../modules/sourcewiz/pages/SourcewizManageProductsPage";
-import SourcewizProductDetailPage from "../../modules/sourcewiz/pages/SourcewizProductDetailPage";
-import SourcewizCreateCataloguePage from "../../modules/sourcewiz/pages/SourcewizCreateCataloguePage";
-import SourcewizCatalogueHistoryPage from "../../modules/sourcewiz/pages/SourcewizCatalogueHistoryPage";
-import SourcewizEditCataloguePage from "../../modules/sourcewiz/pages/SourcewizEditCataloguePage";
-import SourcewizDashboardPage from "../../modules/sourcewiz/pages/SourcewizDashboardPage";
-import SourcewizHubPage from "../../modules/sourcewiz/pages/SourcewizHubPage";
-import SourcewizQuotationsPage from "../../modules/sourcewiz/pages/SourcewizQuotationsPage";
-import SourcewizRfqsPage from "../../modules/sourcewiz/pages/SourcewizRfqsPage";
-import SourcewizCataloguePreviewPage from "../../modules/sourcewiz/pages/SourcewizCataloguePreviewPage";
-import SharedDeckViewerPage from "../../modules/sourcewiz/pages/SharedDeckViewerPage";
-import NoticesPage from "../../modules/hr/pages/NoticesPage";
-import WeeklyPayrollPage from "../../modules/hr/pages/WeeklyPayrollPage";
-import MonthlySalarySheetPage from "../../modules/hr/pages/MonthlySalarySheetPage";
-import SecurityNightFormPage from "../../modules/hr/pages/SecurityNightFormPage";
-import SecurityNightLogHistoryPage from "../../modules/hr/pages/SecurityNightLogHistoryPage";
-import VisitorEntryPage from "../../modules/hr/pages/VisitorEntryPage";
-import VisitorEntryHistoryPage from "../../modules/hr/pages/VisitorEntryHistoryPage";
-import VehicleRequirementFormPage from "../../modules/hr/pages/VehicleRequirementFormPage";
-import VehicleRequestHistoryPage from "../../modules/hr/pages/VehicleRequestHistoryPage";
-import DriverRoutePlanningPage from "../../modules/hr/pages/DriverRoutePlanningPage";
-import RecruitmentInductionPage from "../../modules/hr/pages/RecruitmentInductionPage";
-import JobRequisitionListPage from "../../modules/hr/pages/JobRequisitionListPage";
-import CandidateAssessmentPage from "../../modules/hr/pages/CandidateAssessmentPage";
-import AssessmentResultListPage from "../../modules/hr/pages/AssessmentResultListPage";
-import EmployeeInductionCompletionPage from "../../modules/hr/pages/EmployeeInductionCompletionPage";
-import EmployeeInductionCompletionListPage from "../../modules/hr/pages/EmployeeInductionCompletionListPage";
-import EmployeeAssetManagementPage from "../../modules/hr/pages/EmployeeAssetManagementPage";
-import EmployeeSeparationSettlementPage from "../../modules/hr/pages/EmployeeSeparationSettlementPage";
-import { MasterDataHubPage } from "../../modules/admin/masterdata/pages/MasterDataHubPage";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import {
   AdministrativeMasterHubPage,
   HumanResourceMasterHubPage,
   CostingMasterHubPage,
 } from "../../modules/admin/masterdata/pages/MasterDataSubHubPage";
-import { MachineEfficiencyHubPage } from "../../modules/admin/machineefficiency/pages/MachineEfficiencyHubPage";
-import { QuotationsHubPage } from "../../modules/crm/pages/QuotationsHubPage";
-import { ComplaintsHubPage } from "../../modules/crm/pages/ComplaintsHubPage";
-import { HelpTicketHubPage } from "../../modules/admin/helptickets/pages/HelpTicketHubPage";
-import { ProductionReportHubPage } from "../../modules/reports/pages/ProductionReportHubPage";
-import TaskCenterDashboardPage from "../../modules/taskcenter/pages/TaskCenterDashboardPage";
-import MaintenanceDashboardPage from "../../modules/maintenance/pages/MaintenanceDashboardPage";
-import WorkOrdersPage from "../../modules/maintenance/pages/WorkOrdersPage";
-import PreventiveMaintenancePage from "../../modules/maintenance/pages/PreventiveMaintenancePage";
-import EquipmentAssetsPage from "../../modules/maintenance/pages/EquipmentAssetsPage";
-import BreakdownLogsPage from "../../modules/maintenance/pages/BreakdownLogsPage";
-import SparePartsPage from "../../modules/maintenance/pages/SparePartsPage";
-import MachineDetailsPage from "../../modules/maintenance/pages/MachineDetailsPage";
-import MachineMaintenanceDetailsPage from "../../modules/maintenance/pages/MachineMaintenanceDetailsPage";
-import MachineBreakdownDetailsPage from "../../modules/maintenance/pages/MachineBreakdownDetailsPage";
-import AmcManagementPage from "../../modules/maintenance/pages/AmcManagementPage";
-import MaintenanceChecklistPage from "../../modules/maintenance/pages/MaintenanceChecklistPage";
 
-import JarvisAssistantPage from "../../modules/jarvis/pages/JarvisAssistantPage";
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+const FinishingRecipeListPage = lazy(() => import("../../modules/finishing/pages/FinishingRecipeListPage"));
+const FinishingLibraryPage = lazy(() => import("../../modules/finishing/pages/FinishingLibraryPage"));
+const AttendanceCalculatorPage = lazy(() => import("../../modules/hr/pages/AttendanceCalculatorPage"));
+const AnnualTrainingPlannerPage = lazy(() => import("../../modules/hr/pages/AnnualTrainingPlannerPage"));
+const DelegationHubPage = lazy(() => import("../../modules/officeperf/delegation/pages/DelegationHubPage"));
+const UsersPage = lazy(() => import("../../modules/admin/users/pages/UsersPage"));
+const RolesPage = lazy(() => import("../../modules/admin/roles/pages/RolesPage"));
+const PermissionsPage = lazy(() => import("../../modules/admin/permissions/pages/PermissionsPage"));
+const DepartmentsPage = lazy(() => import("../../modules/admin/organization/departments/pages/DepartmentsPage"));
+const KraPage = lazy(() => import("../../modules/hr/pages/KraPage"));
+const DesignationsPage = lazy(() => import("../../modules/admin/organization/designations/pages/DesignationsPage"));
+const EmployeesPage = lazy(() => import("../../modules/admin/organization/employees/pages/EmployeesPage"));
+const GoalsPage = lazy(() => import("../../modules/performance/pages/GoalsPage"));
+const ReviewsPage = lazy(() => import("../../modules/performance/pages/ReviewsPage"));
+const ProductionLinesPage = lazy(() => import("../../modules/admin/factory/productionLines/pages/ProductionLinesPage"));
+const ShiftsPage = lazy(() => import("../../modules/admin/factory/shifts/pages/ShiftsPage"));
+const ProductionEntryPage = lazy(() => import("../../modules/factory/pages/ProductionEntryPage"));
+const WoodTypesPage = lazy(() => import("../../modules/admin/masterdata/pages/WoodTypesPage"));
+const FactoriesPage = lazy(() => import("../../modules/admin/masterdata/pages/FactoriesPage"));
+const WoodThicknessPricesPage = lazy(() => import("../../modules/admin/masterdata/pages/WoodThicknessPricesPage"));
+const MetalPricesPage = lazy(() => import("../../modules/admin/masterdata/pages/MetalPricesPage"));
+const HardwareAccessoriesPage = lazy(() => import("../../modules/admin/masterdata/pages/HardwareAccessoriesPage"));
+const WoodPartNamesPage = lazy(() => import("../../modules/admin/masterdata/pages/WoodPartNamesPage"));
+const AdditionalCostsPage = lazy(() => import("../../modules/admin/masterdata/pages/AdditionalCostsPage"));
+const MdfPricesPage = lazy(() => import("../../modules/admin/masterdata/pages/MdfPricesPage"));
+const CurrencyRatesMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/CurrencyRatesMasterPage"));
+const PrioritiesPage = lazy(() => import("../../modules/admin/masterdata/pages/PrioritiesPage"));
+const PptThemesMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/PptThemesMasterPage"));
+const MachinesProductsPage = lazy(() => import("../../modules/documents/pages/MachinesProductsPage"));
+const MyProductionPage = lazy(() => import("../../modules/factory/pages/MyProductionPage"));
+const WorkflowListPage = lazy(() => import("../../modules/workflow/pages/WorkflowListPage"));
+const WorkflowEditorPage = lazy(() => import("../../modules/workflow/pages/WorkflowEditorPage"));
+const FlowchartRunsPage = lazy(() => import("../../modules/officeperf/flowchart/pages/FlowchartRunsPage"));
+const FlowchartRunDetailPage = lazy(() => import("../../modules/officeperf/flowchart/pages/FlowchartRunDetailPage"));
+const ChecklistTemplatesPage = lazy(() => import("../../modules/officeperf/checklist/pages/ChecklistTemplatesPage"));
+const MyChecklistPage = lazy(() => import("../../modules/officeperf/checklist/pages/MyChecklistPage"));
+const DelegationPage = lazy(() => import("../../modules/officeperf/delegation/pages/DelegationPage"));
+const AddDelegationPage = lazy(() => import("../../modules/officeperf/delegation/pages/AddDelegationPage"));
+const DashboardPage = lazy(() => import("../../modules/officeperf/dashboard/pages/DashboardPage"));
+const ContractorsPage = lazy(() => import("../../modules/admin/factory/contractors/pages/ContractorsPage"));
+const FactoryEntryFormPage = lazy(() => import("../../modules/factory/pages/FactoryEntryFormPage"));
+const FactoryEntriesPage = lazy(() => import("../../modules/factory/pages/FactoryEntriesPage"));
+const KpiDefinitionsPage = lazy(() => import("../../modules/scoring/pages/KpiDefinitionsPage"));
+const MyScorePage = lazy(() => import("../../modules/scoring/pages/MyScorePage"));
+const RankingsPage = lazy(() => import("../../modules/scoring/pages/RankingsPage"));
+const CommandCenterPage = lazy(() => import("../../modules/commandcenter/pages/CommandCenterPage"));
+const LeadsListPage = lazy(() => import("../../modules/crm/pages/LeadsListPage"));
+const LeadCommandCenterPage = lazy(() => import("../../modules/crm/pages/LeadCommandCenterPage"));
+const LeadFormPage = lazy(() => import("../../modules/crm/pages/LeadFormPage"));
+const LeadSnapPage = lazy(() => import("../../modules/crm/pages/LeadSnapPage"));
+const LaxmiCrmViewerPage = lazy(() => import("../../modules/crm/pages/LaxmiCrmViewerPage"));
+const LeadDetailPage = lazy(() => import("../../modules/crm/pages/LeadDetailPage"));
+const CrmDashboardsPage = lazy(() => import("../../modules/crm/pages/CrmDashboardsPage"));
+const QuotationsListPage = lazy(() => import("../../modules/crm/pages/QuotationsListPage"));
+const QuotationFormPage = lazy(() => import("../../modules/crm/pages/QuotationFormPage"));
+const ComplaintsListPage = lazy(() => import("../../modules/crm/pages/ComplaintsListPage"));
+const ComplaintFormPage = lazy(() => import("../../modules/crm/pages/ComplaintFormPage"));
+const ComplaintDetailPage = lazy(() => import("../../modules/crm/pages/ComplaintDetailPage"));
+const InvestigationListPage = lazy(() => import("../../modules/crm/pages/InvestigationListPage"));
+const InvestigationFormPage = lazy(() => import("../../modules/crm/pages/InvestigationFormPage"));
+const CapaListPage = lazy(() => import("../../modules/crm/pages/CapaListPage"));
+const CapaFormPage = lazy(() => import("../../modules/crm/pages/CapaFormPage"));
+const CreateBuyerPage = lazy(() => import("../../modules/crm/pages/CreateBuyerPage"));
+const BuyerDirectoryPage = lazy(() => import("../../modules/crm/pages/BuyerDirectoryPage"));
+const CostingHubPage = lazy(() => import("../../modules/costing/pages/CostingHubPage"));
+const CostingDashboardPage = lazy(() => import("../../modules/costing/pages/CostingDashboardPage"));
+const CostEstimationsListPage = lazy(() => import("../../modules/costing/pages/CostEstimationsListPage"));
+const CostEstimationFormPage = lazy(() => import("../../modules/costing/pages/CostEstimationFormPage"));
+const CostEstimationDetailPage = lazy(() => import("../../modules/costing/pages/CostEstimationDetailPage"));
+const CostRatesMasterPage = lazy(() => import("../../modules/costing/pages/CostRatesMasterPage"));
+const CostingRequestCenterPage = lazy(() => import("../../modules/costing/pages/CostingRequestCenterPage"));
+const CostingRequestsProductsPage = lazy(() => import("../../modules/costing/pages/CostingRequestsProductsPage"));
+const CostingRequestsBunchesPage = lazy(() => import("../../modules/costing/pages/CostingRequestsBunchesPage"));
+const CostingTrackerPage = lazy(() => import("../../modules/costing/pages/CostingTrackerPage"));
+const BuyerQuotesHistoryPage = lazy(() => import("../../modules/costing/pages/BuyerQuotesHistoryPage"));
+const BuyersPage = lazy(() => import("../../modules/admin/masterdata/pages/BuyersPage"));
+const UomsPage = lazy(() => import("../../modules/admin/masterdata/pages/UomsPage"));
+const FinishCodesPage = lazy(() => import("../../modules/admin/masterdata/pages/FinishCodesPage"));
+const HodsPage = lazy(() => import("../../modules/admin/masterdata/pages/HodsPage"));
+const QcNamesPage = lazy(() => import("../../modules/admin/masterdata/pages/QcNamesPage"));
+const MerchantsPage = lazy(() => import("../../modules/admin/masterdata/pages/MerchantsPage"));
+const ModuleWeightsPage = lazy(() => import("../../modules/admin/masterdata/pages/ModuleWeightsPage"));
+const NotificationCenterPage = lazy(() => import("../../modules/notifications/pages/NotificationCenterPage"));
+const NotificationTemplatesPage = lazy(() => import("../../modules/notifications/pages/NotificationTemplatesPage"));
+const EscalationRulesPage = lazy(() => import("../../modules/notifications/pages/EscalationRulesPage"));
+const ReportsHubPage = lazy(() => import("../../modules/reports/pages/ReportsHubPage"));
+const OfficeEmReportPage = lazy(() => import("../../modules/reports/pages/OfficeEmReportPage"));
+const ProductionEmReportPage = lazy(() => import("../../modules/reports/pages/ProductionEmReportPage"));
+const EmListReportPage = lazy(() => import("../../modules/reports/pages/EmListReportPage"));
+const ScheduledReportsPage = lazy(() => import("../../modules/reports/pages/ScheduledReportsPage"));
+const MisScoreReportPage = lazy(() => import("../../modules/reports/pages/MisScoreReportPage"));
+const CumulativeScoreCardsPage = lazy(() => import("../../modules/reports/pages/CumulativeScoreCardsPage"));
+const AppraisalIndexPage = lazy(() => import("../../modules/reports/pages/AppraisalIndexPage"));
+const DashboardWidgetsPage = lazy(() => import("../../modules/reports/pages/DashboardWidgetsPage"));
+const DailyProductionReportPage = lazy(() => import("../../modules/reports/pages/DailyProductionReportPage"));
+const DetailedProductionReportPage = lazy(() => import("../../modules/reports/pages/DetailedProductionReportPage"));
+const DailyReportPage = lazy(() => import("../../modules/reports/pages/DailyReportPage"));
+const MyBehaviourPage = lazy(() => import("../../modules/behaviour/pages/MyBehaviourPage"));
+const BehaviourAnalyticsPage = lazy(() => import("../../modules/behaviour/pages/BehaviourAnalyticsPage"));
+const BehaviourHealthPage = lazy(() => import("../../modules/behaviour/pages/BehaviourHealthPage"));
+const InsightsPage = lazy(() => import("../../modules/behaviour/pages/InsightsPage"));
+const ManagerFeedbackPage = lazy(() => import("../../modules/behaviour/pages/ManagerFeedbackPage"));
+const BehaviourComponentsPage = lazy(() => import("../../modules/behaviour/pages/BehaviourComponentsPage"));
+const MeetingsListPage = lazy(() => import("../../modules/meetings/pages/MeetingsListPage"));
+const MeetingFormPage = lazy(() => import("../../modules/meetings/pages/MeetingFormPage"));
+const MeetingDetailPage = lazy(() => import("../../modules/meetings/pages/MeetingDetailPage"));
+const MeetingDashboardPage = lazy(() => import("../../modules/meetings/pages/MeetingDashboardPage"));
+const DocumentsListPage = lazy(() => import("../../modules/documents/pages/DocumentsListPage"));
+const DocumentFormPage = lazy(() => import("../../modules/documents/pages/DocumentFormPage"));
+const OrderInHandFormPage = lazy(() => import("../../modules/ordermanagement/pages/OrderInHandFormPage"));
+const ListOfOrdersPage = lazy(() => import("../../modules/ordermanagement/pages/ListOfOrdersPage"));
+const OrderFlowPage = lazy(() => import("../../modules/ordermanagement/pages/OrderFlowPage"));
+const ProductionPlanningPage = lazy(() => import("../../modules/productionplanning/pages/ProductionPlanningPage"));
+const ProductionPlanningOrdersListPage = lazy(() => import("../../modules/productionplanning/pages/ProductionPlanningOrdersListPage"));
+const OrdersInHandListPage = lazy(() => import("../../modules/ordermanagement/pages/OrdersInHandListPage"));
+const OrdersInHandSummaryPage = lazy(() => import("../../modules/ordermanagement/pages/OrdersInHandSummaryPage"));
+const BuyerDashboardPage = lazy(() => import("../../modules/ordermanagement/pages/BuyerDashboardPage"));
+const DocumentDetailPage = lazy(() => import("../../modules/documents/pages/DocumentDetailPage"));
+const BuyerCartonOrderFormPage = lazy(() => import("../../modules/ordermanagement/pages/BuyerCartonOrderFormPage"));
+const KpiEngineDefinitionsPage = lazy(() => import("../../modules/kpiengine/pages/KpiDefinitionsPage"));
+const KpiDetailPage = lazy(() => import("../../modules/kpiengine/pages/KpiDetailPage"));
+const KpiEngineDashboardPage = lazy(() => import("../../modules/kpiengine/pages/KpiEngineDashboardPage"));
+const KpiEngineScoresPage = lazy(() => import("../../modules/kpiengine/pages/KpiEngineScoresPage"));
+const DprEntryPage = lazy(() => import("../../modules/dpr/pages/DprEntryPage"));
+const ChecklistHubPage = lazy(() => import("../../modules/checklist/pages/ChecklistHubPage"));
+const FmsHubPage = lazy(() => import("../../modules/fms/pages/FmsHubPage"));
+const AddHelpTicketPage = lazy(() => import("../../modules/admin/helptickets/pages/AddHelpTicketPage"));
+const HelpTicketsListPage = lazy(() => import("../../modules/admin/helptickets/pages/HelpTicketsListPage"));
+const MachineTargetsPage = lazy(() => import("../../modules/admin/masterdata/pages/MachineTargetsPage"));
+const AddMachineEfficiencyPage = lazy(() => import("../../modules/admin/machineefficiency/pages/AddMachineEfficiencyPage"));
+const ListMachineEfficiencyPage = lazy(() => import("../../modules/admin/machineefficiency/pages/ListMachineEfficiencyPage"));
+const ModuleLandingPage = lazy(() => import("../../shared/pages/ModuleLandingPage"));
+const MaterialInwardFormPage = lazy(() => import("../../modules/material-inward/pages/MaterialInwardFormPage"));
+const MaterialInwardListPage = lazy(() => import("../../modules/material-inward/pages/MaterialInwardListPage"));
+const ProductionProgressPage = lazy(() => import("../../modules/manufacturing/pages/ProductionProgressPage"));
+const ProductionPlanningSheetPage = lazy(() => import("../../modules/manufacturing/pages/ProductionPlanningSheetPage"));
+const NewProductionPlanningSheetPage = lazy(() => import("../../modules/manufacturing/pages/NewProductionPlanningSheetPage"));
+const WhatsAppIntegrationPage = lazy(() => import("../../modules/admin/whatsapp/pages/WhatsAppIntegrationPage"));
+const IqcInspectionPage = lazy(() => import("../../modules/qms/pages/IqcInspectionPage"));
+const QmsDashboardPage = lazy(() => import("../../modules/qms/pages/QmsDashboardPage"));
+const QmsInspectionsPage = lazy(() => import("../../modules/qms/pages/QmsInspectionsPage"));
+const QmsNcrPage = lazy(() => import("../../modules/qms/pages/QmsNcrPage"));
+const QmsCapaPage = lazy(() => import("../../modules/qms/pages/QmsCapaPage"));
+const QmsAuditsPage = lazy(() => import("../../modules/qms/pages/QmsAuditsPage"));
+const QmsStandardsPage = lazy(() => import("../../modules/qms/pages/QmsStandardsPage"));
+const HodEvaluationPage = lazy(() => import("../../modules/performance-evaluation/pages/HodEvaluationPage"));
+const HrEvaluationPage = lazy(() => import("../../modules/performance-evaluation/pages/HrEvaluationPage"));
+const EmployeeScorePage = lazy(() => import("../../modules/performance-evaluation/pages/EmployeeScorePage"));
+const EvaluationsListPage = lazy(() => import("../../modules/performance-evaluation/pages/EvaluationsListPage"));
+const HomePage = lazy(() => import("../../modules/dashboard/pages/HomePage"));
+const DocumentLibraryPage = lazy(() => import("../../modules/resourcescenter/pages/DocumentLibraryPage"));
+const FactoryDocumentsPage = lazy(() => import("../../modules/resourcescenter/pages/FactoryDocumentsPage"));
+const ImportantUrlsPage = lazy(() => import("../../modules/resourcescenter/pages/ImportantUrlsPage"));
+const SopsPage = lazy(() => import("../../modules/resourcescenter/pages/SopsPage"));
+const PoliciesPage = lazy(() => import("../../modules/resourcescenter/pages/PoliciesPage"));
+const FormsPage = lazy(() => import("../../modules/resourcescenter/pages/FormsPage"));
+const TemplatesPage = lazy(() => import("../../modules/resourcescenter/pages/TemplatesPage"));
+const ManualsPage = lazy(() => import("../../modules/resourcescenter/pages/ManualsPage"));
+const FormatsLibraryPage = lazy(() => import("../../modules/resourcescenter/pages/FormatsLibraryPage"));
+const SourcewizProductFormPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizProductFormPage"));
+const SourcewizProductsPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizProductsPage"));
+const SourcewizManageProductsPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizManageProductsPage"));
+const SourcewizProductDetailPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizProductDetailPage"));
+const SourcewizCreateCataloguePage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizCreateCataloguePage"));
+const SourcewizCatalogueHistoryPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizCatalogueHistoryPage"));
+const SourcewizEditCataloguePage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizEditCataloguePage"));
+const SourcewizDashboardPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizDashboardPage"));
+const SourcewizHubPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizHubPage"));
+const SourcewizQuotationsPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizQuotationsPage"));
+const SourcewizRfqsPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizRfqsPage"));
+const SourcewizCataloguePreviewPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizCataloguePreviewPage"));
+const SharedDeckViewerPage = lazy(() => import("../../modules/sourcewiz/pages/SharedDeckViewerPage"));
+const NoticesPage = lazy(() => import("../../modules/hr/pages/NoticesPage"));
+const WeeklyPayrollPage = lazy(() => import("../../modules/hr/pages/WeeklyPayrollPage"));
+const MonthlySalarySheetPage = lazy(() => import("../../modules/hr/pages/MonthlySalarySheetPage"));
+const SecurityNightFormPage = lazy(() => import("../../modules/hr/pages/SecurityNightFormPage"));
+const SecurityNightLogHistoryPage = lazy(() => import("../../modules/hr/pages/SecurityNightLogHistoryPage"));
+const VisitorEntryPage = lazy(() => import("../../modules/hr/pages/VisitorEntryPage"));
+const VisitorEntryHistoryPage = lazy(() => import("../../modules/hr/pages/VisitorEntryHistoryPage"));
+const VehicleRequirementFormPage = lazy(() => import("../../modules/hr/pages/VehicleRequirementFormPage"));
+const VehicleRequestHistoryPage = lazy(() => import("../../modules/hr/pages/VehicleRequestHistoryPage"));
+const DriverRoutePlanningPage = lazy(() => import("../../modules/hr/pages/DriverRoutePlanningPage"));
+const RecruitmentInductionPage = lazy(() => import("../../modules/hr/pages/RecruitmentInductionPage"));
+const JobRequisitionListPage = lazy(() => import("../../modules/hr/pages/JobRequisitionListPage"));
+const CandidateAssessmentPage = lazy(() => import("../../modules/hr/pages/CandidateAssessmentPage"));
+const AssessmentResultListPage = lazy(() => import("../../modules/hr/pages/AssessmentResultListPage"));
+const EmployeeInductionCompletionPage = lazy(() => import("../../modules/hr/pages/EmployeeInductionCompletionPage"));
+const EmployeeInductionCompletionListPage = lazy(() => import("../../modules/hr/pages/EmployeeInductionCompletionListPage"));
+const EmployeeAssetManagementPage = lazy(() => import("../../modules/hr/pages/EmployeeAssetManagementPage"));
+const EmployeeSeparationSettlementPage = lazy(() => import("../../modules/hr/pages/EmployeeSeparationSettlementPage"));
+const TaskCenterDashboardPage = lazy(() => import("../../modules/taskcenter/pages/TaskCenterDashboardPage"));
+const MaintenanceDashboardPage = lazy(() => import("../../modules/maintenance/pages/MaintenanceDashboardPage"));
+const WorkOrdersPage = lazy(() => import("../../modules/maintenance/pages/WorkOrdersPage"));
+const PreventiveMaintenancePage = lazy(() => import("../../modules/maintenance/pages/PreventiveMaintenancePage"));
+const EquipmentAssetsPage = lazy(() => import("../../modules/maintenance/pages/EquipmentAssetsPage"));
+const BreakdownLogsPage = lazy(() => import("../../modules/maintenance/pages/BreakdownLogsPage"));
+const SparePartsPage = lazy(() => import("../../modules/maintenance/pages/SparePartsPage"));
+const MachineDetailsPage = lazy(() => import("../../modules/maintenance/pages/MachineDetailsPage"));
+const MachineMaintenanceDetailsPage = lazy(() => import("../../modules/maintenance/pages/MachineMaintenanceDetailsPage"));
+const MachineBreakdownDetailsPage = lazy(() => import("../../modules/maintenance/pages/MachineBreakdownDetailsPage"));
+const AmcManagementPage = lazy(() => import("../../modules/maintenance/pages/AmcManagementPage"));
+const MaintenanceChecklistPage = lazy(() => import("../../modules/maintenance/pages/MaintenanceChecklistPage"));
+const JarvisAssistantPage = lazy(() => import("../../modules/jarvis/pages/JarvisAssistantPage"));
+
+const FinishingRecipePage = lazy(() => import("../../modules/finishing/pages/FinishingRecipePage").then(module => ({ default: module.FinishingRecipePage })));
+const UserDelegationPage = lazy(() => import("../../modules/userdashboard/pages/UserDelegationPage").then(module => ({ default: module.UserDelegationPage })));
+const UserChecklistPage = lazy(() => import("../../modules/userdashboard/pages/UserChecklistPage").then(module => ({ default: module.UserChecklistPage })));
+const UserFmsPage = lazy(() => import("../../modules/userdashboard/pages/UserFmsPage").then(module => ({ default: module.UserFmsPage })));
+const MyFmsPage = lazy(() => import("../../modules/fms/pages/MyFmsPage").then(module => ({ default: module.MyFmsPage })));
+const AddChecklistPage = lazy(() => import("../../modules/checklist/pages/AddChecklistPage").then(module => ({ default: module.AddChecklistPage })));
+const ListChecklistPage = lazy(() => import("../../modules/checklist/pages/ListChecklistPage").then(module => ({ default: module.ListChecklistPage })));
+const AddFmsManagerPage = lazy(() => import("../../modules/fms/pages/AddFmsManagerPage").then(module => ({ default: module.AddFmsManagerPage })));
+const ListFmsManagerPage = lazy(() => import("../../modules/fms/pages/ListFmsManagerPage").then(module => ({ default: module.ListFmsManagerPage })));
+const ManageFmsStepsPage = lazy(() => import("../../modules/fms/pages/ManageFmsStepsPage").then(module => ({ default: module.ManageFmsStepsPage })));
+const FmsGridViewPage = lazy(() => import("../../modules/fms/pages/FmsGridViewPage").then(module => ({ default: module.FmsGridViewPage })));
+const FmsFormsHubPage = lazy(() => import("../../modules/fms/pages/FmsFormsHubPage").then(module => ({ default: module.FmsFormsHubPage })));
+const FmsFillListPage = lazy(() => import("../../modules/fms/pages/FmsFillListPage").then(module => ({ default: module.FmsFillListPage })));
+const FmsFillPage = lazy(() => import("../../modules/fms/pages/FmsFillPage").then(module => ({ default: module.FmsFillPage })));
+const FmsManagerPage = lazy(() => import("../../modules/fms/pages/FmsManagerPage").then(module => ({ default: module.FmsManagerPage })));
+const MasterDataHubPage = lazy(() => import("../../modules/admin/masterdata/pages/MasterDataHubPage").then(module => ({ default: module.MasterDataHubPage })));
+const MachineEfficiencyHubPage = lazy(() => import("../../modules/admin/machineefficiency/pages/MachineEfficiencyHubPage").then(module => ({ default: module.MachineEfficiencyHubPage })));
+const QuotationsHubPage = lazy(() => import("../../modules/crm/pages/QuotationsHubPage").then(module => ({ default: module.QuotationsHubPage })));
+const ComplaintsHubPage = lazy(() => import("../../modules/crm/pages/ComplaintsHubPage").then(module => ({ default: module.ComplaintsHubPage })));
+const HelpTicketHubPage = lazy(() => import("../../modules/admin/helptickets/pages/HelpTicketHubPage").then(module => ({ default: module.HelpTicketHubPage })));
+const ProductionReportHubPage = lazy(() => import("../../modules/reports/pages/ProductionReportHubPage").then(module => ({ default: module.ProductionReportHubPage })));
 
 export default function AppRouter() {
   return (
-    <Routes>
+    <Suspense fallback={<LoadStatus loading label="Loading page…" />}><Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/view-deck/:token" element={<SharedDeckViewerPage />} />
       <Route path="/catalogue/:token" element={<SharedDeckViewerPage />} />
@@ -531,6 +759,6 @@ export default function AppRouter() {
       </Route>
 
       <Route path="*" element={<Navigate to="/admin" replace />} />
-    </Routes>
+    </Routes></Suspense>
   );
 }

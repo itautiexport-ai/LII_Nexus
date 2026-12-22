@@ -38,22 +38,29 @@ export default function DocumentLibraryPage() {
   const [search, setSearch] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
 
-  async function loadDocs() {
-    setLoading(true);
-    try {
-      const res = await documentApi.list({
-        search: search || undefined,
-        category: filterCategory || undefined,
-      });
-      setDocs(res.items);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [listError, setListError] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const requestVersion = useRef(0);
+  function loadDocs() { setRefreshVersion(value => value + 1); }
 
   useEffect(() => {
-    if (tab === "list") loadDocs();
-  }, [tab, search, filterCategory]);
+    if (tab !== "list") return;
+    const version = ++requestVersion.current;
+    const controller = new AbortController();
+    setLoading(true); setListError(null);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await documentApi.list({ search: search || undefined, category: filterCategory || undefined }, controller.signal);
+        if (version === requestVersion.current && !controller.signal.aborted) setDocs(result.items);
+      } catch {
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setListError("Unable to load documents. Please try again.");
+      } finally {
+        if (version === requestVersion.current && !controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); ++requestVersion.current; };
+  }, [tab, search, filterCategory, refreshVersion]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -98,15 +105,16 @@ export default function DocumentLibraryPage() {
     if (!window.confirm("Are you sure you want to delete this document?")) return;
     try {
       await documentApi.remove(id);
-      setDocs(docs.filter(d => d.id !== id));
+      setDocs(previous => previous.filter(d => d.id !== id));
     } catch (err) {
       console.error("Failed to delete document", err);
       alert("Failed to delete document.");
     }
   }
 
+  // React owns this conditional table; enhancer wrapping breaks removal on search.
   return (
-    <div style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+    <div data-no-enhance="true" style={{ fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
       {/* ── Page Header ── */}
       <div style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: 22, fontWeight: 700, color: "#111827", margin: 0 }}>
@@ -306,6 +314,8 @@ export default function DocumentLibraryPage() {
           {/* Table */}
           {loading ? (
             <div style={{ textAlign: "center", padding: "40px 0", color: "#9ca3af", fontSize: 14 }}>Loading documents…</div>
+          ) : listError ? (
+            <div role="alert">{listError} <button onClick={loadDocs}>Retry</button></div>
           ) : docs.length === 0 ? (
             <div style={{ textAlign: "center", padding: "48px 0", color: "#9ca3af" }}>
               <div style={{ fontSize: 36, marginBottom: 12 }}>📂</div>
@@ -319,7 +329,7 @@ export default function DocumentLibraryPage() {
             </div>
           ) : (
             <div style={{ overflowX: "auto", borderRadius: 10, border: "1px solid #e5e7eb" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+              <table data-no-enhance="true" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
                 <thead>
                   <tr style={{ background: "#f9fafb", borderBottom: "1px solid #e5e7eb" }}>
                     {["#", "Title", "Attachment", "Category", "Expiry", "Last Updated", "Actions"].map((h) => (

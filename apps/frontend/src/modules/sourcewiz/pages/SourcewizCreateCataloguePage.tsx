@@ -1,3 +1,6 @@
+import { CatalogueCardImage } from "../components/CatalogueCardImage";
+import { getProductCardImageUrl } from "../utils/productImages";
+import { useProductBatch, ProductBatchMore } from "../hooks/useProductBatch";
 import { catalogueRecordsApi } from "../api/catalogueRecordsApi";
 import type { CatalogueRecord } from "./SourcewizCatalogueHistoryPage";
 import React, { useRef, useState, useEffect, useMemo } from "react";
@@ -271,6 +274,7 @@ export default function SourcewizCreateCataloguePage() {
     return list;
   }, [filteredProducts, sortOrder]);
 
+  const productBatch = useProductBatch(displayedProducts, JSON.stringify([searchQuery,categoryFilter,subCategoryFilter,collectionFilter,materialFilter,stockFilter,sortOrder]));
   const selectedProducts = products.filter((p) => selectedProductIds.includes(p.id));
 
   const handleSelectBuyer = (name: string, email?: string) => {
@@ -338,19 +342,23 @@ export default function SourcewizCreateCataloguePage() {
   };
 
   // Excel (.xlsx) Export
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+try {
+
     if (selectedProducts.length === 0) {
       alert("Please select at least 1 product to export.");
       return;
     }
-    exportProductsToExcel(selectedProducts, {
+    await exportProductsToExcel(selectedProducts, {
       deckTitle: catalogueName || "LII_Product_Catalogue",
       customerName: buyerCompany || "",
       includePricing: fieldsConfig.includePricing,
       fields: fieldsConfig,
     });
     saveCatalogueRecord("Exported Excel");
-  };
+
+} catch { alert("Excel export could not finish. Please retry."); }
+};
 
   // Share Presentation Web Link
   const handleGenerateShareLink = async () => {
@@ -1477,7 +1485,7 @@ export default function SourcewizCreateCataloguePage() {
 
           {/* Showing Counter: Showing 1-99 of 2085 Products */}
           <div style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500, margin: "20px 0 16px 0" }}>
-            {productsLoading ? "Loading catalogue… " : productsError ? `Catalogue error: ${productsError} ` : ""}Showing {displayedProducts.length ? 1 : 0}-{displayedProducts.length} of {products.length} Products
+            {productsLoading ? "Loading catalogue…" : productsError ? `Catalogue error: ${productsError}` : <>Showing {displayedProducts.length ? 1 : 0}-{productBatch.visible.length} of {filteredProducts.length} Products</>}
           </div>
 
           {/* ── 4-COLUMN PRODUCT CARDS GRID (EXACT SOURCEWIZ SCREENSHOT LAYOUT) ── */}
@@ -1488,9 +1496,9 @@ export default function SourcewizCreateCataloguePage() {
               gap: 20,
             }}
           >
-            {displayedProducts.map((product) => {
+            {productBatch.visible.map((product) => {
               const isSelected = selectedProductIds.includes(product.id);
-              const imgUrl = getProductImageUrls(product)[0] || FALLBACK_IMG;
+              const imgUrl = getProductCardImageUrl(product) || FALLBACK_IMG;
               const isOverlayVisible = hoveredCardId === product.id || activeCardId === product.id;
 
               return (
@@ -1555,7 +1563,7 @@ export default function SourcewizCreateCataloguePage() {
                       cursor: "pointer",
                     }}
                   >
-                    <img
+                    <CatalogueCardImage fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
                       src={imgUrl}
                       alt={product.name || `Product ${product.id}`}
                       style={{
@@ -1665,6 +1673,7 @@ export default function SourcewizCreateCataloguePage() {
                 </div>
               );
             })}
+<ProductBatchMore remaining={productBatch.remaining} more={productBatch.more} />
           </div>
 
           {/* ── BOTTOM-RIGHT FLOATING DARK CATALOGUE TRAY (EXACT MATCH TO STEP 113) ── */}
@@ -1731,7 +1740,7 @@ export default function SourcewizCreateCataloguePage() {
                       padding: 2,
                     }}
                   >
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={getProductImageUrls(sp)[0] || FALLBACK_IMG}
                       alt=""
                       style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
@@ -1846,7 +1855,7 @@ export default function SourcewizCreateCataloguePage() {
                           flexShrink: 0,
                         }}
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={getProductImageUrls(sp)[0] || FALLBACK_IMG}
                           alt=""
                           style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}

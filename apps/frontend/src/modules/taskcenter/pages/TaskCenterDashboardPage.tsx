@@ -1,3 +1,5 @@
+import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
+import { LoadStatus } from "../../../shared/components/LoadStatus";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { taskCenterApi, TaskStats } from "../api/taskCenterApi";
@@ -6,19 +8,11 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis
 
 export default function TaskCenterDashboardPage() {
   const [stats, setStats] = useState<TaskStats | null>(null);
-  const [loading, setLoading] = useState(true);
   const user = useAuthStore((state: any) => state.user);
   const isSystemAdmin = user?.roles?.includes("System Admin");
-
-  useEffect(() => {
-    taskCenterApi.getStats().then((data) => {
-      setStats(data);
-      setLoading(false);
-    }).catch(err => {
-      console.error(err);
-      setLoading(false);
-    });
-  }, []);
+  const { loading, error, reload } = useReadOnlyLoad(() => taskCenterApi.getStats(), setStats);
+  if (loading || error) return <section style={{ padding: 32 }}><h1>Task Center Overview</h1>
+    <LoadStatus loading={loading} error={error} retry={reload} label="Loading task statistics…" /></section>;
 
   const cards = [
     {

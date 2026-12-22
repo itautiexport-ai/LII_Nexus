@@ -1,3 +1,4 @@
+import { beginRequest, finishRequest } from "../../shared/performance/requestActivity";
 import axios from "axios";
 import { env } from "../../config/env";
 import { useAuthStore } from "../../modules/auth/hooks/useAuthStore";
@@ -8,6 +9,7 @@ export const axiosInstance = axios.create({
 });
 
 axiosInstance.interceptors.request.use((config) => {
+  (config as typeof config & { nexusRequestId?: number }).nexusRequestId = beginRequest(config.url);
   const token = useAuthStore.getState().accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -18,8 +20,12 @@ axiosInstance.interceptors.request.use((config) => {
 let refreshPromise: Promise<string | null> | null = null;
 
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    finishRequest((response.config as { nexusRequestId?: number }).nexusRequestId, response.status);
+    return response;
+  },
   async (error) => {
+    finishRequest(error.config?.nexusRequestId, error.response?.status || 0, axios.isCancel(error));
     const originalRequest = error.config;
     const isAuthRoute = originalRequest.url?.includes("/auth/login") || originalRequest.url?.includes("/auth/refresh");
     

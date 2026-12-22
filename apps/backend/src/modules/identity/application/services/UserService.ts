@@ -1,5 +1,5 @@
 import { v4 as uuid } from "uuid";
-import { IUserRepository } from "../../domain/repositories/IUserRepository";
+import { IUserRepository, UserListParams } from "../../domain/repositories/IUserRepository";
 import { IRoleRepository } from "../../../rbac/domain/repositories/IRoleRepository";
 import { BcryptService } from "../../../../infrastructure/security/bcrypt.service";
 import { ConflictError, NotFoundError } from "../../../../core/domain/errors/DomainError";
@@ -16,8 +16,8 @@ export class UserService {
     private readonly roleRepository: IRoleRepository
   ) {}
 
-  async list(page: number, pageSize: number, search?: string) {
-    const { items, total } = await this.userRepository.list({ page, pageSize, search });
+  async list(page: number, pageSize: number, search?: string, options: Pick<UserListParams, "departmentId" | "sortBy" | "sortDirection"> = {}) {
+    const { items, total } = await this.userRepository.list({ page, pageSize, search, ...options });
     const withRoles = await Promise.all(
       items.map(async (u) => {
         const roles = await this.roleRepository.getRolesForUser(u.id);
@@ -30,7 +30,7 @@ export class UserService {
            LEFT JOIN designations desig ON e.designation_id = desig.id
            LEFT JOIN master_hods m ON e.manager_id = m.id
            WHERE e.user_id = ?
-           ORDER BY e.deleted_at IS NULL DESC, e.created_at DESC
+           ORDER BY e.deleted_at IS NULL DESC, e.created_at DESC, e.id DESC
            LIMIT 1`,
           [u.id]
         );

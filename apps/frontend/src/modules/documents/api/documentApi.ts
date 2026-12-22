@@ -62,8 +62,8 @@ export function inferPreviewKind(fileName: string): "pdf" | "image" | "video" | 
 }
 
 export const documentApi = {
-  async list(params: Record<string, string | undefined> = {}) {
-    const res = await axiosInstance.get("/documents", { params: { page: 1, pageSize: 20, ...params } });
+  async list(params: Record<string, string | undefined> = {}, signal?: AbortSignal) {
+    const res = await axiosInstance.get("/documents", { signal, params: { page: 1, pageSize: 20, ...params } });
     return { items: res.data.data as DocumentRecord[], totalItems: res.data.meta?.totalItems as number };
   },
   async getById(id: string): Promise<DocumentDetail> { return (await axiosInstance.get(`/documents/${id}`)).data.data; },

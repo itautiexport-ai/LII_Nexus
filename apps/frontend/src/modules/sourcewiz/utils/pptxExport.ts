@@ -1,5 +1,5 @@
 import { formatProductPrice, formatProductNumber } from "./productValues";
-import pptxgen from "pptxgenjs";
+
 import { getProductImageUrls } from "./productImages";
 
 export interface CatalogProductItem {
@@ -546,6 +546,7 @@ export async function generateProductPptx(
 
   onProgress?.(0, totalDeckSlides, `Initializing ${theme.name} theme...`);
 
+  const { default: pptxgen } = await import("pptxgenjs");
   const pptx = new pptxgen();
   pptx.layout = "LAYOUT_16x9";
   pptx.author = "LII Performance Nexus";

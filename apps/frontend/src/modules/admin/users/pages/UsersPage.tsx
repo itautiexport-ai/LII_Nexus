@@ -13,7 +13,7 @@ import { getAssetUrl } from "../../../../shared/utils/urlHelper";
 function UserRoleDropdown({ u, roles, canAssignRoles, handleToggleRole }: any) {
   const [isOpen, setIsOpen] = useState(false);
   const toggleRef = useRef<HTMLDivElement>(null);
-  
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (toggleRef.current && !toggleRef.current.contains(event.target as Node)) {
@@ -23,7 +23,7 @@ function UserRoleDropdown({ u, roles, canAssignRoles, handleToggleRole }: any) {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-  
+
   const availableRoles = [
     { key: "DPR Management", label: "DPR Management Access", role: roles.find((r: any) => r.name === "DPR Management") },
     { key: "User Dashboard Access", label: "User Dashboard Access", role: roles.find((r: any) => r.name === "User Dashboard Access") },
@@ -34,7 +34,7 @@ function UserRoleDropdown({ u, roles, canAssignRoles, handleToggleRole }: any) {
   if (!canAssignRoles) {
     return (
       <div className="table-roles-container">
-        {availableRoles.map(ar => 
+        {availableRoles.map(ar =>
           u.roles.includes(ar.key) ? (
             <span key={ar.key} className="role-tag" style={{ background: "#def7ec", color: "#03543f" }}>{ar.label}</span>
           ) : null
@@ -45,8 +45,8 @@ function UserRoleDropdown({ u, roles, canAssignRoles, handleToggleRole }: any) {
 
   return (
     <div className="dropdown-container" style={{ position: "relative" }} ref={toggleRef}>
-      <button 
-        type="button" 
+      <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         style={{
           padding: "6px 12px",
@@ -82,10 +82,10 @@ function UserRoleDropdown({ u, roles, canAssignRoles, handleToggleRole }: any) {
         }}>
           {availableRoles.map(ar => ar.role && (
             <label key={ar.key} className="table-role-checkbox" style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
-              <input 
-                type="checkbox" 
-                checked={u.roles.includes(ar.key)} 
-                onChange={() => handleToggleRole(u, ar.role)} 
+              <input
+                type="checkbox"
+                checked={u.roles.includes(ar.key)}
+                onChange={() => handleToggleRole(u, ar.role)}
                 style={{ width: "16px", height: "16px", cursor: "pointer" }}
               />
               <span style={{ fontWeight: 500, color: "#374151", fontSize: "14px" }}>{ar.label}</span>
@@ -110,7 +110,7 @@ export default function UsersPage() {
   const [hodsList, setHodsList] = useState<any[]>([]);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
-  
+
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState({
     email: "",
@@ -128,7 +128,7 @@ export default function UsersPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
-  
+
   const [sortConfig, setSortConfig] = useState<{ key: keyof UserRecord, direction: 'asc' | 'desc' } | null>(null);
 
   const handleSort = (key: keyof UserRecord) => {
@@ -136,41 +136,19 @@ export default function UsersPage() {
     if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
       direction = 'desc';
     }
+    setCurrentPage(1);
     setSortConfig({ key, direction });
   };
 
   const [searchName, setSearchName] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("");
 
-  const filteredUsers = users.filter((u) => {
-    const q = searchName.trim().toLowerCase();
-    const matchName =
-      !q ||
-      (u.fullName || "").toLowerCase().includes(q) ||
-      (u.email || "").toLowerCase().includes(q) ||
-      (u.employeeCode || "").toLowerCase().includes(q) ||
-      (u.department || "").toLowerCase().includes(q) ||
-      (u.designation || "").toLowerCase().includes(q) ||
-      (u.whatsappNumber || "").toLowerCase().includes(q);
-    const matchDept = !filterDepartment || u.departmentId === filterDepartment;
-    return matchName && matchDept;
-  });
-
-  const sortedUsers = [...filteredUsers].sort((a, b) => {
-    if (!sortConfig) return 0;
-    const aValue = a[sortConfig.key] || "";
-    const bValue = b[sortConfig.key] || "";
-    
-    if (typeof aValue === 'string' && typeof bValue === 'string') {
-      return sortConfig.direction === 'asc' 
-        ? aValue.localeCompare(bValue) 
-        : bValue.localeCompare(aValue);
-    }
-    
-    if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
-    if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
-    return 0;
-  });
+  const sortedUsers = users;
+  const [listLoading, setListLoading] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const activeRequest = useRef<AbortController | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   const [editForm, setEditForm] = useState({
     fullName: "",
@@ -234,36 +212,44 @@ export default function UsersPage() {
   }
 
   async function load(page = currentPage) {
-    try {
-      const [uResult, rList, deps, desigs, shs, hods] = await Promise.all([
-        usersApi.list("", page, usersPageSize),
-        rolesApi.list(),
-        departmentsApi.list(),
-        designationsApi.list(),
-        shiftsApi.list(),
-        masterDataApi.getHods(),
-      ]);
-      setUsers(uResult.items);
-      setTotalUsers(uResult.totalItems);
-      setCurrentPage(uResult.page);
-      setRoles(rList);
-      setDepartmentsList(deps);
-      setDesignationsList(desigs);
-      setShiftsList(shs);
-      setHodsList(hods || []);
-      
-      const generalShift = shs.find((s) => s.name.toLowerCase() === "general");
-      const defaultShiftId = generalShift ? generalShift.id : (shs[0]?.id ?? "");
-      setForm((f) => ({
-        ...f,
-        shiftId: defaultShiftId,
-      }));
-    } catch (err) {
-      console.error("Failed to load user management details", err);
-    }
+    if (page !== currentPage) setCurrentPage(page);
+    else setRefreshVersion(value => value + 1);
   }
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    Promise.all([rolesApi.list(), departmentsApi.list(), designationsApi.list(), shiftsApi.list(), masterDataApi.getHods()])
+      .then(([rList, deps, desigs, shs, hods]) => {
+        setRoles(rList); setDepartmentsList(deps); setDesignationsList(desigs);
+        setShiftsList(shs); setHodsList(hods || []);
+        const shift = shs.find(item => item.name.toLowerCase() === "general") || shs[0];
+        setForm(previous => ({ ...previous, shiftId: shift?.id || "" }));
+      }).catch(() => setError("Failed to load user management details. Please reload."));
+  }, []);
+
+  useEffect(() => {
+    const version = ++requestVersion.current;
+    const controller = new AbortController();
+    activeRequest.current?.abort(); activeRequest.current = controller;
+    setListLoading(true); setListError(null);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await usersApi.list(searchName, currentPage, usersPageSize, {
+          departmentId: filterDepartment || undefined, sortBy: sortConfig?.key,
+          sortDirection: sortConfig?.direction, signal: controller.signal,
+        });
+        if (version !== requestVersion.current || controller.signal.aborted) return;
+        const lastPage = Math.max(1, Math.ceil(result.totalItems / usersPageSize));
+        if (currentPage > lastPage) { setCurrentPage(lastPage); return; }
+        setUsers(result.items); setTotalUsers(result.totalItems);
+      } catch {
+        if (version === requestVersion.current && !controller.signal.aborted)
+          setListError("Unable to load users. Please try again.");
+      } finally {
+        if (version === requestVersion.current && !controller.signal.aborted) setListLoading(false);
+      }
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); ++requestVersion.current; };
+  }, [searchName, filterDepartment, currentPage, usersPageSize, sortConfig, refreshVersion]);
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -286,7 +272,7 @@ export default function UsersPage() {
       });
       setSuccess("User & Employee record created successfully!");
       setShowCreate(false);
-      
+
       const shs = shiftsList;
       const generalShift = shs.find((s) => s.name.toLowerCase() === "general");
       const defaultShiftId = generalShift ? generalShift.id : (shs[0]?.id ?? "");
@@ -363,14 +349,14 @@ export default function UsersPage() {
   return (
     <div style={containerStyle}>
       <style>{PAGE_STYLES}</style>
-      
+
       <div className="users-header">
         <div>
           <h1 className="users-title">User Management</h1>
           <p className="users-subtitle">Create consolidated user profiles, designate shifts, and assign permissions/roles.</p>
         </div>
         <PermissionGate permission="identity.user.create">
-          <button 
+          <button
             onClick={() => setShowCreate((v) => !v)}
             className={`new-user-btn ${showCreate ? "cancel" : ""}`}
           >
@@ -382,49 +368,49 @@ export default function UsersPage() {
       {showCreate && (
         <form onSubmit={handleCreate} className="create-user-card animate-fade">
           <h2 className="section-title">👤 Create New User & Employee Profile</h2>
-          
+
           <div className="form-grid">
             <div>
               <label className="form-label">User ID / Login ID *</label>
-              <input 
-                placeholder="e.g. worker01" 
-                required 
+              <input
+                placeholder="e.g. worker01"
+                required
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })} 
-                className="form-input" 
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="form-input"
               />
             </div>
 
             <div>
               <label className="form-label">Temporary Password *</label>
-              <input 
-                placeholder="Password (min 8 chars)" 
-                type="text" 
-                required 
+              <input
+                placeholder="Password (min 8 chars)"
+                type="text"
+                required
                 value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })} 
-                className="form-input" 
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                className="form-input"
               />
             </div>
 
             <div>
               <label className="form-label">User Name (Full Name) *</label>
-              <input 
-                placeholder="e.g. John Doe" 
-                required 
+              <input
+                placeholder="e.g. John Doe"
+                required
                 value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })} 
-                className="form-input" 
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                className="form-input"
               />
             </div>
 
             <div>
               <label className="form-label">WhatsApp Number</label>
-              <input 
-                placeholder="e.g. +919876543210" 
+              <input
+                placeholder="e.g. +919876543210"
                 value={form.whatsappNumber}
-                onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })} 
-                className="form-input" 
+                onChange={(e) => setForm({ ...form, whatsappNumber: e.target.value })}
+                className="form-input"
               />
             </div>
 
@@ -490,8 +476,8 @@ export default function UsersPage() {
           {success && <div className="alert-message success">{success}</div>}
 
           <div className="form-actions">
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               className="save-user-btn"
               disabled={submitting}
             >
@@ -507,18 +493,18 @@ export default function UsersPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
           <h2 className="section-title" style={{ margin: 0 }}>📋 Active Users Directory</h2>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input 
-              placeholder="Search Name or Login ID..." 
-              className="form-input" 
-              style={{ width: 220 }} 
-              value={searchName} 
-              onChange={(e) => setSearchName(e.target.value)} 
+            <input
+              placeholder="Search Name or Login ID..."
+              className="form-input"
+              style={{ width: 220 }}
+              value={searchName}
+              onChange={(e) => { setCurrentPage(1); setSearchName(e.target.value); }}
             />
-            <select 
-              className="form-select" 
-              style={{ width: 200 }} 
-              value={filterDepartment} 
-              onChange={(e) => setFilterDepartment(e.target.value)}
+            <select
+              className="form-select"
+              style={{ width: 200 }}
+              value={filterDepartment}
+              onChange={(e) => { setCurrentPage(1); setFilterDepartment(e.target.value); }}
             >
               <option value="">All Departments</option>
               {departmentsList.map(d => (
@@ -527,7 +513,10 @@ export default function UsersPage() {
             </select>
           </div>
         </div>
-        <table className="users-table">
+        {listLoading && <p role="status">Loading users…</p>}
+        {listError && <p role="alert">{listError} <button onClick={() => load()}>Retry</button></p>}
+        {!listLoading && !listError && users.length === 0 && <p>No users found.</p>}
+        <table data-no-enhance="true" className="users-table" style={{ display: listLoading || listError ? "none" : undefined }}>
           <thead>
             <tr>
               <th style={{ cursor: "pointer", userSelect: "none" }} onClick={() => handleSort('fullName')}>
@@ -586,7 +575,7 @@ export default function UsersPage() {
                   </td>
                 <td>
                   <div style={{ display: "flex", gap: "8px" }}>
-                    <button 
+                    <button
                       onClick={() => startEdit(u)}
                       className="save-user-btn"
                       style={{ padding: "4px 8px", fontSize: "12px", background: "#3b82f6" }}
@@ -594,7 +583,7 @@ export default function UsersPage() {
                       Edit
                     </button>
                     <PermissionGate permission="identity.user.deactivate">
-                      <button 
+                      <button
                         onClick={() => handleDeactivate(u.id)}
                         className="deactivate-btn"
                         style={{ padding: "4px 8px", fontSize: "12px" }}
@@ -610,7 +599,7 @@ export default function UsersPage() {
           </tbody>
         </table>
 
-        {totalUsers > usersPageSize && (
+        {!listLoading && !listError && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "1rem", padding: "1rem" }}>
             <button
               onClick={() => load(currentPage - 1)}
@@ -673,55 +662,55 @@ export default function UsersPage() {
                 </button>
               </div>
             </div>
-            
+
             <div className="form-grid">
               <div>
                 <label className="form-label">Login ID (Email) *</label>
-                <input 
-                  required 
+                <input
+                  required
                   value={editForm.email}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value, employeeCode: e.target.value })} 
-                  className="form-input" 
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value, employeeCode: e.target.value })}
+                  className="form-input"
                 />
               </div>
 
               <div>
                 <label className="form-label">Reset Password</label>
-                <input 
+                <input
                   type="password"
                   placeholder="Leave blank to keep current"
                   value={editForm.password}
-                  onChange={(e) => setEditForm({ ...editForm, password: e.target.value })} 
-                  className="form-input" 
+                  onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
+                  className="form-input"
                 />
               </div>
 
               <div>
                 <label className="form-label">Full Name *</label>
-                <input 
-                  required 
+                <input
+                  required
                   value={editForm.fullName}
-                  onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })} 
-                  className="form-input" 
+                  onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                  className="form-input"
                 />
               </div>
 
               <div>
                 <label className="form-label">WhatsApp Number</label>
-                <input 
+                <input
                   value={editForm.whatsappNumber}
-                  onChange={(e) => setEditForm({ ...editForm, whatsappNumber: e.target.value })} 
-                  className="form-input" 
+                  onChange={(e) => setEditForm({ ...editForm, whatsappNumber: e.target.value })}
+                  className="form-input"
                 />
               </div>
 
               <div>
                 <label className="form-label">Employee Code</label>
-                <input 
-                  placeholder="e.g. EMP001" 
+                <input
+                  placeholder="e.g. EMP001"
                   value={editForm.employeeCode}
-                  onChange={(e) => setEditForm({ ...editForm, employeeCode: e.target.value, email: e.target.value })} 
-                  className="form-input" 
+                  onChange={(e) => setEditForm({ ...editForm, employeeCode: e.target.value, email: e.target.value })}
+                  className="form-input"
                 />
               </div>
 

@@ -1378,7 +1378,7 @@ export default function SourcewizQuotationsPage() {
                           cursor: "pointer",
                         }}
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={p.image || FALLBACK_IMG}
                           alt=""
                           style={{ width: 22, height: 22, borderRadius: 3, objectFit: "cover" }}

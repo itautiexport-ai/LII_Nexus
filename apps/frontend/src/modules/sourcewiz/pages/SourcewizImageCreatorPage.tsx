@@ -257,7 +257,7 @@ export default function SourcewizImageCreatorPage() {
                             backgroundColor: "#ffffff",
                           }}
                         >
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={imgUrl}
                             alt={`Product ${idx + 1}`}
                             style={{ width: "100%", height: "100%", objectFit: "contain" }}
@@ -494,7 +494,7 @@ export default function SourcewizImageCreatorPage() {
               ) : unifiedAiSceneUrl ? (
                 /* Unified Single AI Lifestyle Image (Exact match to reference photo!) */
                 <>
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={unifiedAiSceneUrl}
                     alt="Unified 8K Photorealistic AI Lifestyle Interior"
                     style={{
@@ -551,7 +551,7 @@ export default function SourcewizImageCreatorPage() {
               ) : currentOriginalImg ? (
                 /* Uploaded Reference Photo View */
                 <div style={{ width: "100%", height: "100%", position: "relative" }}>
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={currentOriginalImg}
                     alt="Reference Product"
                     style={{ width: "100%", height: "100%", objectFit: "contain", background: "#ffffff" }}

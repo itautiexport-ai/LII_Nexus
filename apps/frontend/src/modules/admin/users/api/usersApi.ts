@@ -20,8 +20,9 @@ export interface UserRecord {
 }
 
 export const usersApi = {
-  async list(search = "", page = 1, pageSize = 1000): Promise<{ items: UserRecord[]; totalItems: number; page: number; pageSize: number }> {
-    const res = await axiosInstance.get("/users", { params: { search, page, pageSize } });
+  async list(search = "", page = 1, pageSize = 1000, options: { departmentId?: string; sortBy?: string; sortDirection?: string; signal?: AbortSignal } = {}): Promise<{ items: UserRecord[]; totalItems: number; page: number; pageSize: number }> {
+    const { signal, ...filters } = options;
+    const res = await axiosInstance.get("/users", { params: { search, page, pageSize, ...filters }, signal });
     return {
       items: res.data.data,
       totalItems: res.data.meta?.totalItems ?? res.data.data.length,

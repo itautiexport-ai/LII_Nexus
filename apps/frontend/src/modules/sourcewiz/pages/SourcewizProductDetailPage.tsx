@@ -418,7 +418,7 @@ export default function SourcewizProductDetailPage() {
                 padding: "24px",
               }}
             >
-              <img
+              <img loading="lazy" decoding="async"
                 src={activeImage}
                 alt={product.name || `Product ${product.sku}`}
                 style={{
@@ -529,7 +529,7 @@ export default function SourcewizProductDetailPage() {
                       outline: "none",
                     }}
                   >
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={imgUrl}
                       alt={`Thumb ${idx + 1}`}
                       style={{

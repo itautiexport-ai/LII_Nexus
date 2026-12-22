@@ -1,3 +1,9 @@
+import { useCatalogueRefresh } from "../hooks/useCatalogueRefresh";
+import { CatalogueCardImage } from "../components/CatalogueCardImage";
+import { getProductCardImageUrl } from "../utils/productImages";
+import { useProductBatch, ProductBatchMore } from "../hooks/useProductBatch";
+import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
+import { LoadStatus } from "../../../shared/components/LoadStatus";
 import { applyCatalogueProductAttrEdit } from "../utils/excelExport";
 import { productPrice } from "../utils/productValues";
 import {readSourcewizWorkbook,prepareBulkRows} from "../utils/sourcewizWorkbook";
@@ -743,27 +749,21 @@ export default function SourcewizManageProductsPage() {
     setProducts(cached);
   };
 
-  const syncFromDatabase = async () => {
-    const fresh = await fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS);
-    setProducts(fresh);
-  };
+  const { loading: productsLoading, error: productsError, reload: syncFromDatabase } = useReadOnlyLoad(
+    () => fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS), setProducts
+  );
 
+  useCatalogueRefresh(syncFromDatabase);
   useEffect(() => {
     loadProductsFromStorage();
-    syncFromDatabase();
     Promise.all([axiosInstance.get('/catalogue/excel-templates'),catalogueSettingsApi.get<any>('export-preferences',{}),catalogueSettingsApi.get<any>('label-default',null)]).then(([res,prefs,label])=>{
      setCustomTemplates(res.data.data||[]);setDefaultTemplateId(prefs.defaultTemplateId||BUILT_IN_SW_ALL_DETAILS_TEMPLATE.id);setActiveTemplateId(prefs.activeTemplateId||BUILT_IN_SW_ALL_DETAILS_TEMPLATE.id);setLabelDefault(label);
     }).catch(error=>showToast(catalogueError(error),'warn'));
 
     const onRefresh = () => loadProductsFromStorage();
-    const onFocus = () => syncFromDatabase();
-    window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onRefresh);
-    window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onRefresh);
     return () => {
-      window.removeEventListener("focus", onFocus);
       window.removeEventListener("storage", onRefresh);
-      window.removeEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onRefresh);
     };
   }, []);
 
@@ -914,6 +914,7 @@ export default function SourcewizManageProductsPage() {
   }, [filteredProducts, sortOrder]);
 
   const selectedSet = useMemo(() => new Set(selectedIds.map(String)), [selectedIds]);
+  const productBatch = useProductBatch(displayedProducts, JSON.stringify([searchQuery,categoryFilter,subCategoryFilter,collectionFilter,materialFilter,stockFilter,sortOrder,smartKeywords,smartPriceMin,smartPriceMax]));
   const selectedProducts = useMemo(
     () => products.filter((p) => selectedSet.has(String(p.id))),
     [products, selectedSet]
@@ -2640,11 +2641,13 @@ export default function SourcewizManageProductsPage() {
 
       {/* Showing Counter */}
       <div style={{ fontSize: 13, color: "#6B7280", marginBottom: 14 }}>
-        Showing {displayedProducts.length === 0 ? 0 : 1}-{displayedProducts.length} of {filteredProducts.length} Products
+        {!productsLoading && !productsError && <>Showing {displayedProducts.length === 0 ? 0 : 1}-{productBatch.visible.length} of {filteredProducts.length} Products</>}
       </div>
 
       {/* 4-Column Product Selection Grid */}
-      {displayedProducts.length === 0 ? (
+      {productsLoading || productsError ? (
+        <LoadStatus loading={productsLoading} error={productsError} retry={syncFromDatabase} label="Loading products…" />
+      ) : displayedProducts.length === 0 ? (
         <div
           style={{
             background: "#FFFFFF",
@@ -2669,9 +2672,9 @@ export default function SourcewizManageProductsPage() {
             gap: 18,
           }}
         >
-          {displayedProducts.map((product) => {
+          {productBatch.visible.map((product) => {
             const isSelected = selectedSet.has(String(product.id));
-            const primaryCardImg = extractProductGalleryUrls(product)[0] || FALLBACK_IMG;
+            const primaryCardImg = getProductCardImageUrl(product) || FALLBACK_IMG;
             return (
               <div
                 key={product.id}
@@ -2728,7 +2731,7 @@ export default function SourcewizManageProductsPage() {
                     overflow: "hidden",
                   }}
                 >
-                  <img
+                  <CatalogueCardImage fallbackSrc={extractProductGalleryUrls(product)[0]} loading="lazy" decoding="async"
                     src={primaryCardImg}
                     alt={product.name || String(product.sku || product.id)}
                     style={{
@@ -2754,6 +2757,7 @@ export default function SourcewizManageProductsPage() {
               </div>
             );
           })}
+<ProductBatchMore remaining={productBatch.remaining} more={productBatch.more} />
         </div>
       )}
 
@@ -3517,7 +3521,7 @@ export default function SourcewizManageProductsPage() {
                             position: "relative",
                           }}
                         >
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={row.image || FALLBACK_IMG}
                             alt={row.sku}
                             style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
@@ -4148,7 +4152,7 @@ export default function SourcewizManageProductsPage() {
                                 Laxmi Ideal Interiors
                               </span>
                               {previewLabelFormat === "image_details_qr" ? (
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={extractProductGalleryUrls(selectedProducts[0])[0] || FALLBACK_IMG}
                                   alt="preview"
                                   style={{
@@ -5521,7 +5525,7 @@ export default function SourcewizManageProductsPage() {
                           }}
                         >
                           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={thumb}
                               alt={String(prod.sku || prod.id)}
                               style={{
@@ -5816,7 +5820,7 @@ export default function SourcewizManageProductsPage() {
                     padding: "8px 20px",
                   }}
                 >
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={quickViewImages[quickViewImgIdx] || quickViewImages[0] || FALLBACK_IMG}
                     alt={quickViewProduct.name || String(quickViewProduct.sku || quickViewProduct.id)}
                     style={{
@@ -6015,7 +6019,7 @@ export default function SourcewizManageProductsPage() {
                           justifyContent: "center",
                         }}
                       >
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={imgUrl}
                           alt={`Thumbnail ${idx + 1}`}
                           style={{

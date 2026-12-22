@@ -1,3 +1,8 @@
+import { useCatalogueRefresh } from "../hooks/useCatalogueRefresh";
+import { CatalogueCardImage } from "../components/CatalogueCardImage";
+import { getProductCardImageUrl } from "../utils/productImages";
+import { useProductBatch, ProductBatchMore } from "../hooks/useProductBatch";
+import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
 import { formatProductPrice } from "../utils/productValues";
 import React, { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,7 +24,7 @@ import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
 import { catalogueError, catalogueProductsApi } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
-import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
+const SourcewizBulkUploadPanel = React.lazy(() => import("../components/SourcewizBulkUploadPanel"));
 import {
   CATALOGUE_PRODUCTS_UPDATED_EVENT,
   deleteCatalogueProductsEverywhere,
@@ -260,16 +265,10 @@ export default function SourcewizProductsPage() {
   const isAdmin = isSysAdmin;
 
   const [products, setProducts] = useState<CatalogProductItem[]>([]);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [productsError, setProductsError] = useState("");
   const [deletingProducts, setDeletingProducts] = useState(false);
-  const loadProducts = useCallback(async () => {
-    setProductsLoading(true);
-    setProductsError("");
-    try { setProducts(await catalogueProductsApi.list()); }
-    catch (error) { setProductsError(catalogueError(error)); }
-    finally { setProductsLoading(false); }
-  }, []);
+  const { loading: productsLoading, error: productsError, reload: loadProducts } = useReadOnlyLoad(
+    () => catalogueProductsApi.list(), setProducts
+  );
   const [activeMainTab, setActiveMainTab] = useState<"all_products" | "categories">("all_products");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [subCategoryFilter, setSubCategoryFilter] = useState("All");
@@ -460,12 +459,7 @@ export default function SourcewizProductsPage() {
   const [sharedDecksHistory, setSharedDecksHistory] = useState<SharedDeckData[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  useEffect(() => {
-    void loadProducts();
-    const refreshOnFocus = () => { void loadProducts(); };
-    window.addEventListener("focus", refreshOnFocus);
-    return () => window.removeEventListener("focus", refreshOnFocus);
-  }, [loadProducts]);
+  useCatalogueRefresh(loadProducts);
 
   const allCategories = React.useMemo(() => {
     const set = new Set(["All", "Chairs", "Tables", "Storage", "Sofas", "Outdoor", "Decor"]);
@@ -540,6 +534,7 @@ export default function SourcewizProductsPage() {
     return list;
   }, [filteredProducts, sortOrder]);
 
+  const productBatch = useProductBatch(displayedProducts, JSON.stringify([searchQuery,categoryFilter,subCategoryFilter,collectionFilter,materialFilter,stockFilter,sortOrder]));
   const selectedProducts = products.filter((p) => selectedIds.includes(p.id));
 
   const handleSelectProduct = (id: string) => {
@@ -589,15 +584,19 @@ export default function SourcewizProductsPage() {
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+try {
+
     if (selectedProducts.length === 0) return;
-    exportProductsToExcel(selectedProducts, {
+    await exportProductsToExcel(selectedProducts, {
       deckTitle: deckTitle || "LII_Product_Catalogue",
       customerName: customerName || "",
       includePricing: fieldsConfig.includePricing,
       fields: fieldsConfig,
     });
-  };
+
+} catch { alert("Excel export could not finish. Please retry."); }
+};
 
   const handleGenerateShareLink = async () => {
     if (selectedProducts.length === 0) return;
@@ -1356,11 +1355,11 @@ export default function SourcewizProductsPage() {
 
           {/* SHOWING COUNTER */}
           <div style={{ fontSize: "13px", color: "#6b7280", fontWeight: 500, marginBottom: "18px" }}>
-            Showing {displayedProducts.length ? 1 : 0}-{displayedProducts.length} of {products.length} Products
+            {!productsLoading && !productsError && <>Showing {displayedProducts.length ? 1 : 0}-{productBatch.visible.length} of {filteredProducts.length} Products</>}
           </div>
 
           {/* PRODUCT CARDS 4-COLUMN GRID */}
-          {displayedProducts.length === 0 ? (
+          {productsLoading || productsError ? null : displayedProducts.length === 0 ? (
             <div
               style={{
                 textAlign: "center",
@@ -1409,7 +1408,7 @@ export default function SourcewizProductsPage() {
                 gap: "20px",
               }}
             >
-              {displayedProducts.map((product) => {
+              {productBatch.visible.map((product) => {
                 const isSelected = selectedIds.includes(product.id);
                 return (
                   <div
@@ -1540,8 +1539,8 @@ export default function SourcewizProductsPage() {
                         background: "#ffffff",
                       }}
                     >
-                      <img
-                        src={getProductImageUrls(product)[0] || FALLBACK_IMG}
+                      <CatalogueCardImage fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
+                        src={getProductCardImageUrl(product) || FALLBACK_IMG}
                         alt={product.name || `Product ${product.id}`}
                         style={{
                           maxHeight: "100%",
@@ -1567,6 +1566,7 @@ export default function SourcewizProductsPage() {
                   </div>
                 );
               })}
+<ProductBatchMore remaining={productBatch.remaining} more={productBatch.more} />
             </div>
           )}
         </>
@@ -1604,7 +1604,7 @@ export default function SourcewizProductsPage() {
                 }}
               >
                 <div style={{ height: "180px", overflow: "hidden", background: "#f8fafc" }}>
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={cat.img}
                     alt={cat.name}
                     style={{ width: "100%", height: "100%", objectFit: "cover" }}
@@ -2265,7 +2265,7 @@ export default function SourcewizProductsPage() {
                             alignItems: "center",
                           }}
                         >
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={fp.image_url}
                             alt={fp.title}
                             style={{
@@ -2920,7 +2920,7 @@ export default function SourcewizProductsPage() {
                                   position: "relative",
                                 }}
                               >
-                                <img
+                                <img loading="lazy" decoding="async"
                                   src={product.image}
                                   alt={product.name}
                                   onError={(e) => {

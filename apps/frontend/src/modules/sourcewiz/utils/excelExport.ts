@@ -1,5 +1,5 @@
 import { productPrice } from "./productValues";
-import * as XLSX from "xlsx";
+
 import { CatalogProductItem, PresentationFieldsConfig, DEFAULT_PRESENTATION_FIELDS } from "./pptxExport";
 
 export interface ExportExcelOptions {
@@ -9,10 +9,11 @@ export interface ExportExcelOptions {
   fields?: Partial<PresentationFieldsConfig>;
 }
 
-export function exportProductsToExcel(
+export async function exportProductsToExcel(
   products: CatalogProductItem[],
   options: ExportExcelOptions = {}
-): void {
+): Promise<void> {
+  const XLSX = await import("xlsx");
   const {
     deckTitle = "LII_Product_Catalogue",
     customerName = "",
@@ -337,11 +338,12 @@ export function mapSelectedAttributesToPptFields(
   };
 }
 
-export function exportCatalogueWithSelectedAttributesToExcel(
+export async function exportCatalogueWithSelectedAttributesToExcel(
   products: CatalogProductItem[],
   selectedAttributes: string[],
   options: { deckTitle?: string; customerName?: string } = {}
-): void {
+): Promise<void> {
+  const XLSX = await import("xlsx");
   const { deckTitle = "Product_Catalogue", customerName = "" } = options;
   const activeAttrs =
     Array.isArray(selectedAttributes) && selectedAttributes.length > 0

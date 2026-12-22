@@ -1,3 +1,5 @@
+import { useAuthStore } from "../../auth/hooks/useAuthStore";
+import { makeImagePreview } from "../utils/imagePreview";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import type { CatalogProductItem } from "../utils/pptxExport";
@@ -35,9 +37,18 @@ function storageProduct(product: any) {
     })) };
 }
 
+let inFlight: { token: string | null; promise: Promise<StoredCatalogueProduct[]> } | null = null;
+function changed() { inFlight = null; window.dispatchEvent(new Event("lii-catalogue-products-updated")); }
+
 export const catalogueProductsApi = {
   async list(): Promise<StoredCatalogueProduct[]> {
-    return (await axiosInstance.get("/catalogue/products")).data.data.map(resolveImages);
+    const token = useAuthStore.getState().accessToken;
+    if (inFlight?.token === token) return inFlight.promise;
+    const promise = axiosInstance.get("/catalogue/products").then(res => res.data.data.map(resolveImages));
+    const entry = { token, promise }; inFlight = entry;
+    const clear = () => { if (inFlight === entry) inFlight = null; };
+    promise.then(clear, clear);
+    return promise;
   },
   async get(id: string): Promise<StoredCatalogueProduct> {
     return resolveImages((await axiosInstance.get(`/catalogue/products/${encodeURIComponent(id)}`)).data.data);
@@ -46,6 +57,7 @@ export const catalogueProductsApi = {
     const res = id
       ? await axiosInstance.put(`/catalogue/products/${encodeURIComponent(id)}`, storageProduct(product))
       : await axiosInstance.post("/catalogue/products", storageProduct(product));
+    changed();
     return resolveImages(res.data.data);
   },
   async upload(file: Blob, name = "catalogue-image"): Promise<string> {
@@ -54,11 +66,20 @@ export const catalogueProductsApi = {
     const res = await axiosInstance.post("/catalogue/images", body);
     return res.data.data.url;
   },
+  async uploadWithPreview(file: Blob, name: string): Promise<{ url: string; previewUrl: string }> {
+    const url = await this.upload(file, name);
+    const preview = await makeImagePreview(file);
+    if (!preview) return { url, previewUrl: url };
+    try { return { url, previewUrl: await this.upload(preview, "preview.webp") }; }
+    catch { return { url, previewUrl: url }; }
+  },
   async remove(ids: string[]): Promise<void> {
     await axiosInstance.post("/catalogue/products/bulk-delete", { ids });
+    changed();
   },
   async importLegacy(legacyId: string, product: any): Promise<{ alreadyImported: boolean; product: StoredCatalogueProduct }> {
-    return (await axiosInstance.post("/catalogue/products/import", { legacyId, product: storageProduct(product) })).data.data;
+    const result = (await axiosInstance.post("/catalogue/products/import", { legacyId, product: storageProduct(product) })).data.data;
+    changed(); return result;
   },
 };
 

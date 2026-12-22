@@ -1,3 +1,5 @@
+import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
+import { LoadStatus } from "../../../shared/components/LoadStatus";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import * as XLSX from "xlsx";
@@ -246,28 +248,11 @@ function downloadFactoryListPdf(order: OrderInHandRecord) {
 
 export default function ListOfOrdersPage() {
   const [orders, setOrders] = useState<OrderInHandRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { loading, error: loadError, reload: loadOrders } = useReadOnlyLoad(() => orderInHandApi.getAll(), setOrders);
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const [viewingOrder, setViewingOrder] = useState<OrderInHandRecord | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
-
-  useEffect(() => {
-    loadOrders();
-  }, []);
-
-  async function loadOrders() {
-    try {
-      setLoading(true);
-      const data = await orderInHandApi.getAll();
-      setOrders(data);
-    } catch (err) {
-      console.error("Failed to load orders:", err);
-      alert("Failed to load orders");
-    } finally {
-      setLoading(false);
-    }
-  }
 
   const handleDelete = async (order: OrderInHandRecord) => {
     const label = order.factoryList || order.poNumber || order.orderId;
@@ -365,19 +350,19 @@ export default function ListOfOrdersPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <div style={kpiPill}>
             <span style={kpiLabel}>Orders</span>
-            <strong style={kpiValue}>{summary.count}</strong>
+            <strong style={kpiValue}>{loading || loadError ? "—" : summary.count}</strong>
           </div>
           <div style={kpiPill}>
             <span style={kpiLabel}>Total Qty</span>
-            <strong style={kpiValue}>{summary.totalQty}</strong>
+            <strong style={kpiValue}>{loading || loadError ? "—" : summary.totalQty}</strong>
           </div>
           <div style={{ ...kpiPill, background: "#eef2ff", borderColor: "#c7d2fe" }}>
             <span style={{ ...kpiLabel, color: "#4338ca" }}>Total CBM</span>
-            <strong style={{ ...kpiValue, color: "#312e81" }}>{summary.totalCbm.toFixed(3)}</strong>
+            <strong style={{ ...kpiValue, color: "#312e81" }}>{loading || loadError ? "—" : summary.totalCbm.toFixed(3)}</strong>
           </div>
           <div style={{ ...kpiPill, background: "#f0fdf4", borderColor: "#bbf7d0" }}>
             <span style={{ ...kpiLabel, color: "#15803d" }}>Order Value</span>
-            <strong style={{ ...kpiValue, color: "#166534" }}>{summary.orderValueLabel}</strong>
+            <strong style={{ ...kpiValue, color: "#166534" }}>{loading || loadError ? "—" : summary.orderValueLabel}</strong>
           </div>
 
           <Link to="/admin/order-management/new" style={primaryLinkBtn}>
@@ -451,6 +436,8 @@ export default function ListOfOrdersPage() {
                     Loading orders...
                   </td>
                 </tr>
+              ) : loadError ? (
+                <tr><td colSpan={16}><LoadStatus loading={false} error={loadError} retry={loadOrders} /></td></tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={16} style={{ textAlign: "center", padding: 40, color: "#64748b" }}>

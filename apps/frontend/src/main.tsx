@@ -8,6 +8,7 @@ import "./shared/styles/mobileResponsive.css";
 initSelectEnhancer();
 initTableEnhancer();
 
+performance.mark("nexus-entry-start");
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

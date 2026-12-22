@@ -1,3 +1,4 @@
+import { sendCatalogueJson } from "./sendCatalogueJson";
 import { catalogueWorkspaceService } from "../../application/services/CatalogueWorkspaceService";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
 import { createHash } from "crypto";
@@ -97,8 +98,8 @@ router.post("/images", (req, res, next) => {
   res.status(201).json({ success: true, data: { url: `/uploads/catalogue/${filename}` } });
 }));
 
-router.get("/products", asyncHandler(async (_req, res) => {
-  res.json({ success: true, data: await service.list() });
+router.get("/products", asyncHandler(async (req, res) => {
+  await sendCatalogueJson(req, res, { success: true, data: await service.list() });
 }));
 router.post("/products/import", asyncHandler(async (req: AuthenticatedRequest, res) => {
   if (typeof req.body.legacyId !== "string" || !req.body.legacyId || req.body.legacyId.length > 512) throw new ValidationError("Missing legacy product identifier.");

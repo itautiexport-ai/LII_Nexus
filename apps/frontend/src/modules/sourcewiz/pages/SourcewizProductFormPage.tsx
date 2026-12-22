@@ -291,14 +291,14 @@ export default function SourcewizProductFormPage() {
                 isMain: idx === 0,
               };
             }
-            const u = raw?.previewUrl || raw?.url || "";
+            const u = raw?.url || raw?.previewUrl || "";
             return {
               id: raw?.id || `img-${item.id}-${idx}`,
               label:
                 raw?.label ||
                 (idx === 0 ? "Main Photo" : idx === 1 ? "Secondary Photo" : `Angle ${idx + 1}`),
               url: u,
-              previewUrl: u,
+              previewUrl: raw?.previewUrl || u,
               isMain: raw?.isMain ?? idx === 0,
             };
           })
@@ -398,7 +398,7 @@ export default function SourcewizProductFormPage() {
     if(images.length+files.length>30){setSaveError('Maximum 30 photos per product.');return;}
     setIsUploadingImages(true);setSaveError('');const added:ProductImage[]=[];
     try{
-      for(const file of files){const url=getAssetUrl(await catalogueProductsApi.upload(file,file.name));added.push({id:crypto.randomUUID(),label:'',url,previewUrl:url,isMain:images.length+added.length===0});}
+      for(const file of files){const upload=await catalogueProductsApi.uploadWithPreview(file,file.name);const url=getAssetUrl(upload.url);added.push({id:crypto.randomUUID(),label:'',url,previewUrl:getAssetUrl(upload.previewUrl),isMain:images.length+added.length===0});}
     }catch(error){setSaveError(catalogueError(error));}
     finally{setImages(prev=>[...prev,...added]);setIsUploadingImages(false);}
   };
@@ -446,7 +446,7 @@ export default function SourcewizProductFormPage() {
        cbm:formData.cbm.trim()!==''&&Number.isFinite(Number(formData.cbm))?Number(formData.cbm):null,moq:numeric(formData.moq),gp40ft:numeric(formData.gp40ft),
        netWeight:formData.netWeight,grossWeight:formData.grossWeight,assembledKd:formData.assembledKd,woodFinish:formData.woodFinish,metalFinish:formData.metalFinish,finishImage:formData.finishImage,
        container20ft:formData.ft20,loadability40hc:formData.loadability40ftHc,theme:formData.theme,season:formData.season,remarks:formData.remarks,samplingTime:formData.samplingTime,productionTime:formData.productionTime,buyerCode:formData.buyerCode,
-       fullDetails:details,images:ordered.map(image=>({...image,previewUrl:image.url})),image:ordered[0]?.url||''};
+       fullDetails:details,images:ordered.map(image=>({...image,previewUrl:image.previewUrl||image.url})),image:ordered[0]?.url||''};
       const saved=await catalogueProductsApi.save(product,editingOriginal?.id||undefined);setEditingOriginal(saved);navigate('/admin/sourcewiz/manage-products');
     }catch(error){setSaveError(catalogueError(error));}finally{setIsSaving(false);}
   };
@@ -794,7 +794,7 @@ export default function SourcewizProductFormPage() {
                         cursor: isFourthWithOverflow ? "pointer" : "default",
                       }}
                     >
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={img.previewUrl}
                         alt={img.label}
                         style={{
@@ -1495,7 +1495,7 @@ export default function SourcewizProductFormPage() {
                   />
                   {formData.finishImage && (
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={formData.finishImage}
                         alt="Swatch"
                         style={{
@@ -2419,7 +2419,7 @@ export default function SourcewizProductFormPage() {
                       justifyContent: "center",
                     }}
                   >
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={im.previewUrl}
                       alt={im.label}
                       style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}

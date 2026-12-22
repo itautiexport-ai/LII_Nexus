@@ -9,10 +9,13 @@ const userService = new UserService(new MySqlUserRepository(), new MySqlRoleRepo
 
 export const UserController = {
   async list(req: AuthenticatedRequest, res: Response) {
-    const page = parseInt((req.query.page as string) ?? "1", 10);
-    const pageSize = parseInt((req.query.pageSize as string) ?? "20", 10);
-    const search = req.query.search as string | undefined;
-    const result = await userService.list(page, pageSize, search);
+    const page = Math.max(1, parseInt(String(req.query.page || "1"), 10) || 1);
+    const pageSize = Math.min(1000, Math.max(1, parseInt(String(req.query.pageSize || "20"), 10) || 20));
+    const scalar = (value: unknown) => typeof value === "string" ? value : undefined;
+    const search = scalar(req.query.search);
+    const result = await userService.list(page, pageSize, search, {
+      departmentId: scalar(req.query.departmentId), sortBy: scalar(req.query.sortBy), sortDirection: scalar(req.query.sortDirection)
+    });
     return ok(res, result.items, { page: result.page, pageSize: result.pageSize, totalItems: result.total });
   },
 

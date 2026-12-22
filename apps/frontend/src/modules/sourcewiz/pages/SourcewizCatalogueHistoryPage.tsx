@@ -1,3 +1,5 @@
+import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
+import { LoadStatus } from "../../../shared/components/LoadStatus";
 import LegacyCatalogueRecordsImport from "../components/LegacyCatalogueRecordsImport";
 import { catalogueRecordsApi } from "../api/catalogueRecordsApi";
 import React, { useEffect, useMemo, useState } from "react";
@@ -159,8 +161,10 @@ export default function SourcewizCatalogueHistoryPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState("");
 
+  const { loading: recordsLoading, error: recordsError, reload: reloadRecords } = useReadOnlyLoad(
+    () => catalogueRecordsApi.list(), setRecords
+  );
   useEffect(() => {
-    catalogueRecordsApi.list().then(setRecords).catch(error => setToastMsg(catalogueError(error)));
     catalogueProductsApi.list().then(setAllProducts).catch(error => setToastMsg(catalogueError(error)));
 
     catalogueShareApi
@@ -389,19 +393,21 @@ export default function SourcewizCatalogueHistoryPage() {
     }
   };
 
-  const handleDownloadExcel = (rec: CatalogueRecord) => {
+  const handleDownloadExcel = async (rec: CatalogueRecord) => {
+try {
+
     const prods = resolveCatalogueProducts(rec);
     if (prods.length === 0) {
       alert("No products in this catalogue yet.");
       return;
     }
     if (Array.isArray(rec.selectedAttributes) && rec.selectedAttributes.length > 0) {
-      exportCatalogueWithSelectedAttributesToExcel(prods, rec.selectedAttributes, {
+      await exportCatalogueWithSelectedAttributesToExcel(prods, rec.selectedAttributes, {
         deckTitle: rec.catalogueName || "Product_Catalogue",
         customerName: rec.buyerCompany || "",
       });
     } else {
-      exportProductsToExcel(prods, {
+      await exportProductsToExcel(prods, {
         deckTitle: rec.catalogueName || "Product_Catalogue",
         customerName: rec.buyerCompany || "",
         includePricing: true,
@@ -409,7 +415,9 @@ export default function SourcewizCatalogueHistoryPage() {
       });
     }
     showToast(`Excel downloaded for "${rec.catalogueName}"`);
-  };
+
+} catch { alert("Excel export could not finish. Please retry."); }
+};
 
   const handleDuplicate = async (rec: CatalogueRecord) => {
     const now = new Date().toISOString();
@@ -564,7 +572,7 @@ export default function SourcewizCatalogueHistoryPage() {
       <div style={titleRow}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
           <h1 style={pageHeading}>All Catalogues</h1>
-          <span style={totalCountText}>({records.length})</span>
+          <span style={totalCountText}>({recordsLoading || recordsError ? "—" : records.length})</span>
         </div>
       </div>
 
@@ -767,7 +775,9 @@ export default function SourcewizCatalogueHistoryPage() {
             </tr>
           </thead>
           <tbody>
-            {displayedRecords.length === 0 ? (
+            {recordsLoading || recordsError ? (
+              <tr><td colSpan={5}><LoadStatus loading={recordsLoading} error={recordsError} retry={reloadRecords} label="Loading catalogues…" /></td></tr>
+            ) : displayedRecords.length === 0 ? (
               <tr>
                 <td colSpan={5} style={{ textAlign: "center", padding: "56px 24px", color: "#6b7280" }}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: "#111827", marginBottom: 6 }}>

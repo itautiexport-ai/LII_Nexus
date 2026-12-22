@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
 import { User } from "../../domain/entities/User";
-import { CreateUserData, IUserRepository, UpdateUserData } from "../../domain/repositories/IUserRepository";
+import { CreateUserData, IUserRepository, UpdateUserData, UserListParams } from "../../domain/repositories/IUserRepository";
 import { ConflictError } from "../../../../core/domain/errors/DomainError";
 
 function mapRow(row: any): User {
@@ -23,6 +23,7 @@ function mapRow(row: any): User {
 }
 
 export class MySqlUserRepository implements IUserRepository {
+  constructor(private readonly listDb: any = pool) {}
   async findById(id: string): Promise<User | null> {
     const [rows] = await pool.query<any[]>("SELECT * FROM users WHERE id = ? AND deleted_at IS NULL", [id]);
     return rows[0] ? mapRow(rows[0]) : null;
@@ -36,20 +37,36 @@ export class MySqlUserRepository implements IUserRepository {
     return rows[0] ? mapRow(rows[0]) : null;
   }
 
-  async list(params: { page: number; pageSize: number; search?: string }) {
-    const offset = (params.page - 1) * params.pageSize;
-    const searchClause = params.search ? "AND (email LIKE ? OR full_name LIKE ?)" : "";
-    const searchParams = params.search ? [`%${params.search}%`, `%${params.search}%`] : [];
-
-    const [rows] = await pool.query<any[]>(
-      `SELECT * FROM users WHERE deleted_at IS NULL ${searchClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...searchParams, params.pageSize, offset]
+  async list(params: UserListParams) {
+    // One current linked employee per stable user ID, including legacy duplicate links.
+    const joins = `FROM users u
+      LEFT JOIN employees e ON e.id = (
+        SELECT linked.id FROM employees linked WHERE linked.user_id = u.id
+        ORDER BY linked.deleted_at IS NULL DESC, linked.created_at DESC, linked.id DESC LIMIT 1
+      )
+      LEFT JOIN departments d ON d.id = e.department_id
+      LEFT JOIN designations desig ON desig.id = e.designation_id`;
+    const normalized = (column: string) => `LOWER(REGEXP_REPLACE(TRIM(COALESCE(CAST(${column} AS CHAR), '')), '[[:space:]]+', ' '))`;
+    const conditions = ['u.deleted_at IS NULL'];
+    const values: unknown[] = [];
+    const search = (params.search || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (search) {
+      const fields = ['COALESCE(NULLIF(e.full_name, \'\'), u.full_name)', 'u.email', 'u.employee_code', 'e.employee_code', 'd.name', 'desig.title', 'u.whatsapp_number'];
+      conditions.push('(' + fields.map(column => `${normalized(column)} LIKE ? ESCAPE '!'`).join(' OR ') + ')');
+      const pattern = '%' + search.replace(/[!%_]/g, character => '!' + character) + '%';
+      values.push(...fields.map(() => pattern));
+    }
+    if (params.departmentId) { conditions.push('e.department_id = ?'); values.push(params.departmentId); }
+    const where = 'WHERE ' + conditions.join(' AND ');
+    const sorts: Record<string,string> = { fullName: "COALESCE(NULLIF(e.full_name, ''), u.full_name)", email:'u.email', department:'d.name', designation:'desig.title', status:'u.status', tempPassword:'u.temp_password', employeeCode:'u.employee_code', whatsappNumber:'u.whatsapp_number' };
+    const column = params.sortBy && Object.prototype.hasOwnProperty.call(sorts, params.sortBy) ? sorts[params.sortBy] : null;
+    const order = column ? `${normalized(column)} ${params.sortDirection === 'desc' ? 'DESC' : 'ASC'}, u.id ASC` : 'u.created_at DESC, u.id DESC';
+    const [rows] = await this.listDb.query(
+      `SELECT u.*, COALESCE(NULLIF(e.full_name, ''), u.full_name) AS full_name ${joins} ${where} ORDER BY ${order} LIMIT ? OFFSET ?`,
+      [...values, params.pageSize, (params.page - 1) * params.pageSize]
     );
-    const [countRows] = await pool.query<any[]>(
-      `SELECT COUNT(*) as total FROM users WHERE deleted_at IS NULL ${searchClause}`,
-      searchParams
-    );
-    return { items: rows.map(mapRow), total: countRows[0].total as number };
+    const [counts] = await this.listDb.query(`SELECT COUNT(*) AS total ${joins} ${where}`, values);
+    return { items: rows.map(mapRow), total: Number(counts[0].total) };
   }
 
   async create(data: CreateUserData): Promise<User> {
