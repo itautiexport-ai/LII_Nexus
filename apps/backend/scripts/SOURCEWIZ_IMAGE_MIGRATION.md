@@ -54,7 +54,7 @@ A pilot limit counts selected rows, including rows with no eligible source refer
 - No source images are fetched by tests. Apply has a 25 MiB/file limit, total per-hop
   request deadline 20s, maximum three redirects, three bounded attempts and 500ms pacing
   after a verified new copy. At least 10 GiB free space is reserved.
-- Accepts PNG, JPEG and WebP only. Validates signatures, MIME agreement, PNG CRC/chunk
+- Accepts PNG, JPEG and WebP only. Validates signatures, known image MIME labels, PNG CRC/chunk
   completeness, JPEG frame/EOI structure and WebP RIFF/chunk structure. JPEG/WebP entropy
   is NOT fully decoded by a pixel decoder; a pilot visual check remains necessary.
   Unsupported/truncated/HTML/error responses leave the product unchanged.
@@ -114,3 +114,16 @@ CLI default behavior. SQL verification is LOCAL-ONLY and uses a connection-local
 TEMPORARY table. No original product/FMS records, image files or external hosts are
 modified/contacted. A real Sourcewiz pilot and full production image-decode/display,
 space/I/O and downtime monitoring remain deployment-time checks.
+
+## Source server MIME-label mismatch handling
+
+A known PNG/JPEG/WebP Content-Type may disagree with the detected file format.
+The full existing structural checks still run before acceptance. Extension and MIME
+identity are chosen from the detected format, not the URL suffix or server label.
+New verified-file journal entries record declaredMime, detectedMime and mimeMismatch;
+bytes are not converted/recompressed. HTML, binary, missing/unsupported Content-Type,
+unsupported formats, malformed structures, bad CRCs and truncated files still fail.
+JPEG/WebP pixel decoding limitations above still apply; visual pilot verification
+remains necessary. Existing journals without these optional fields remain resumable;
+previous local rows are skipped and cached files are hash/structure checked as before.
+This does not prove every outstanding failure is a MIME-label problem.

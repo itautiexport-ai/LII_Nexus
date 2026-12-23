@@ -22,7 +22,8 @@ function job(name, db, fetchImage) { const state = path.join(root, name), output
     assert.equal(imageType(png, 'image/png'), 'png');
     assert.throws(() => imageType(Buffer.from('<html>error</html>'), 'image/png'));
     assert.throws(() => imageType(png.subarray(0, png.length - 1)));
-    assert.throws(() => imageType(png, 'image/jpeg'));
+    assert.equal(imageType(png, 'image/jpeg'), 'png');
+    for (const mime of ['text/html','application/octet-stream','image/gif','image/avif']) assert.throws(() => imageType(png,mime));
     const corrupt = Buffer.from(png);
     corrupt[42] ^= 1;
     assert.throws(() => imageType(corrupt));

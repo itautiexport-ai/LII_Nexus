@@ -1,6 +1,13 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), https = require('https'), dns = require('dns').promises;
 const HOST = 'directus-g-p.sourcerer.tech';
+const downloadMetadata = new WeakMap();
+const MIME_TYPES = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' };
+function imageMetadata(bytes, mime) {
+    const ext = imageType(bytes, mime);
+    const declaredMime = mime.split(';')[0].trim().toLowerCase();
+    return { declaredMime, detectedMime: MIME_TYPES[ext], mimeMismatch: declaredMime !== MIME_TYPES[ext] };
+}
 const hash = buffer => crypto.createHash('sha256').update(buffer).digest('hex');
 function allowed(value) { try {
     const u = new URL(value);
@@ -97,8 +104,9 @@ function imageType(bytes, mime = '') {
     }
     else
         throw Error('Unsupported/invalid image');
-    const expected = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }[ext];
-    if (mime && mime.split(';')[0].trim().toLowerCase() !== expected)
+    // The complete structural checks above remain authoritative. Only known image
+    // labels may disagree; missing/HTML/binary/unsupported MIME labels still fail.
+    if (mime && !Object.values(MIME_TYPES).includes(mime.split(';')[0].trim().toLowerCase()))
         throw Error('MIME');
     return ext;
 }
@@ -120,7 +128,7 @@ function download(url, { maxBytes = 25 * 1024 * 1024, timeoutMs = 20000, signal 
     return;
 } chunks.push(chunk); }); response.on('error', () => reject(Error('TRANSFER'))); response.on('end', () => { try {
     const bytes = Buffer.concat(chunks);
-    imageType(bytes, response.headers['content-type'] || 'application/octet-stream');
+    downloadMetadata.set(bytes, imageMetadata(bytes, response.headers['content-type'] || 'application/octet-stream'));
     resolve(bytes);
 }
 catch {
@@ -239,7 +247,7 @@ class Migration {
         finally {
             fs.unlinkSync(temp);
         }
-        const record = { type: 'file', key, name, sha, bytes: bytes.length, local: `/uploads/catalogue/migrated/${name}` };
+        const record = { type: 'file', key, name, sha, bytes: bytes.length, local: `/uploads/catalogue/migrated/${name}`, ...(downloadMetadata.get(bytes) || {}) };
         this.journal.append(record);
         this.files.set(key, record);
         if (this.pauseMs)
@@ -291,4 +299,4 @@ class Migration {
     } this.journal.append({ type: 'rollback', stats }); return stats; }
 }
 function sqlStore(db) { return { get: async (id) => { const [r] = await db.query('SELECT id,version,CAST(product_json AS CHAR) raw_json FROM catalogue_products WHERE id=? AND deleted_at IS NULL', [id]); return r[0]; }, cas: async (id, version, before, after) => { const [r] = await db.query('UPDATE catalogue_products SET product_json=?, version=version+1, updated_at=updated_at WHERE id=? AND version=? AND deleted_at IS NULL AND BINARY CAST(product_json AS CHAR)=BINARY ?', [after, id, version, before]); return r.affectedRows === 1; } }; }
-module.exports = { sqlStore, HOST, allowed, references, replace, publicAddress, imageType, download, secureDir, Journal, Migration, hash };
+module.exports = { imageMetadata, sqlStore, HOST, allowed, references, replace, publicAddress, imageType, download, secureDir, Journal, Migration, hash };
