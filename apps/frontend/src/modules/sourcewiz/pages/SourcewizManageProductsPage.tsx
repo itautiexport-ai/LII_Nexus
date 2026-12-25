@@ -745,13 +745,30 @@ export default function SourcewizManageProductsPage() {
     }, 4000);
   };
 
+  // Only display products that have been Authorized & Approved in List Products
+  const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
+
+  const loadApprovals = async () => {
+    try {
+      const res = await axiosInstance.get("/catalogue/product-approvals");
+      const map = (res.data?.data || {}) as Record<string, { authorized?: boolean; approved?: boolean }>;
+      const next = new Set<string>();
+      Object.entries(map).forEach(([id, st]) => {
+        if (st?.approved) next.add(String(id));
+      });
+      setApprovedIds(next);
+    } catch {
+      // keep existing approvedIds on transient error
+    }
+  };
+
   const loadProductsFromStorage = () => {
     const cached = readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS);
     setProducts(cached);
   };
 
   const { loading: productsLoading, error: productsError, reload: syncFromDatabase } = useReadOnlyLoad(
-    () => fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS), setProducts
+    async () => { const [fresh] = await Promise.all([fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS), loadApprovals()]); return fresh; }, setProducts
   );
 
   useCatalogueRefresh(syncFromDatabase);
@@ -812,6 +829,9 @@ export default function SourcewizManageProductsPage() {
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
+      if (!approvedIds.has(String(p.id))) {
+        return false;
+      }
       if (categoryFilter !== "All" && (p.category || "").toLowerCase() !== categoryFilter.toLowerCase()) {
         return false;
       }
@@ -883,6 +903,7 @@ export default function SourcewizManageProductsPage() {
     });
   }, [
     products,
+    approvedIds,
     categoryFilter,
     subCategoryFilter,
     collectionFilter,
@@ -1518,7 +1539,7 @@ export default function SourcewizManageProductsPage() {
     setProducts(updated);
     setSelectedIds([]);
     setActiveModal(null);
-    showToast(`Deleted ${count} product(s) from Product Catalogue 2.0.`);
+    showToast(`Deleted ${count} product(s) from Laxmi Gallery.`);
   };
 
   const activeLabelAttrs =

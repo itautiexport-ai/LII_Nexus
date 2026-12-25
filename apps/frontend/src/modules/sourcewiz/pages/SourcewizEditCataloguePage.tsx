@@ -1270,7 +1270,7 @@ try {
                         </div>
                         <div style={{ fontSize: 13.5, marginBottom: 16 }}>
                           {catalogueProducts.length === 0
-                            ? "Click 'Add products' to select items from Product Catalogue 2.0."
+                            ? "Click 'Add products' to select items from Laxmi Gallery."
                             : "Clear the filter text above to view all products."}
                         </div>
                         {catalogueProducts.length === 0 && (
@@ -2221,7 +2221,7 @@ try {
                   Add products to {catalogueName}
                 </h2>
                 <div style={{ fontSize: 13.5, color: "#6B7280", marginTop: 4 }}>
-                  Select products from Product Catalogue 2.0 to include in this catalogue
+                  Select products from Laxmi Gallery to include in this catalogue
                 </div>
               </div>
               <button

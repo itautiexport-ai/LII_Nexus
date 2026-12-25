@@ -19,6 +19,7 @@ import {
 import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
 import { catalogueProductsApi, catalogueError } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
+import { getCatalogueDisplayProductCount, resolveCatalogueProductsPure } from "../utils/catalogueRecordProducts";
 
 interface CatalogueProductSummary {
   id: string;
@@ -219,13 +220,7 @@ export default function SourcewizCatalogueHistoryPage() {
   };
 
   const resolveCatalogueProducts = (rec: CatalogueRecord): CatalogProductItem[] => {
-    const ids = rec.productIds || rec.productSummaries?.map(product => product.id) || [];
-    const selected = ids.map(id => allProducts.find(product => product.id === id));
-    if (selected.some(product => !product)) {
-      showToast("Some catalogue products are unavailable. Edit the catalogue before exporting.");
-      return [];
-    }
-    return selected as CatalogProductItem[];
+    return resolveCatalogueProductsPure(rec, allProducts).products;
   };
 
   const getCreatorEmail = (rec: CatalogueRecord): string => {
@@ -327,7 +322,9 @@ export default function SourcewizCatalogueHistoryPage() {
       return;
     }
 
-    const prods = resolveCatalogueProducts(rec);
+    const result = resolveCatalogueProductsPure(rec, allProducts);
+    if (result.missingProductIds.length) { showToast("Some catalogue products are unavailable. Wait for loading or edit the catalogue before exporting."); return; }
+    const prods = result.products;
     if (prods.length === 0) {
       alert("This catalogue has 0 products. Click the Edit icon to select products first.");
       return;
@@ -365,7 +362,9 @@ export default function SourcewizCatalogueHistoryPage() {
   };
 
   const handleDownloadPpt = async (rec: CatalogueRecord) => {
-    const prods = resolveCatalogueProducts(rec);
+    const result = resolveCatalogueProductsPure(rec, allProducts);
+    if (result.missingProductIds.length) { showToast("Some catalogue products are unavailable. Wait for loading or edit the catalogue before exporting."); return; }
+    const prods = result.products;
     if (prods.length === 0) {
       alert("No products in this catalogue yet.");
       return;
@@ -396,7 +395,9 @@ export default function SourcewizCatalogueHistoryPage() {
   const handleDownloadExcel = async (rec: CatalogueRecord) => {
 try {
 
-    const prods = resolveCatalogueProducts(rec);
+    const result = resolveCatalogueProductsPure(rec, allProducts);
+    if (result.missingProductIds.length) { showToast("Some catalogue products are unavailable. Wait for loading or edit the catalogue before exporting."); return; }
+    const prods = result.products;
     if (prods.length === 0) {
       alert("No products in this catalogue yet.");
       return;
@@ -807,8 +808,7 @@ try {
             ) : (
               displayedRecords.map((rec) => {
                 const isDraft = isDraftRecord(rec);
-                const prods = resolveCatalogueProducts(rec);
-                const prodCount = prods.length || rec.productCount || 0;
+                const prodCount = getCatalogueDisplayProductCount(rec, allProducts);
                 const creatorEmail = getCreatorEmail(rec);
                 const deckStats = rec.token ? sharedDecksMap[rec.token] : undefined;
                 const hasActivity = Boolean(deckStats && deckStats.viewCount > 0);

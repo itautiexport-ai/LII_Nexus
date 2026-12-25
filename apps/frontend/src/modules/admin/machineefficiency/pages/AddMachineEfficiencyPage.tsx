@@ -14,10 +14,14 @@ export default function AddMachineEfficiencyPage() {
     departmentId: "",
     machineId: "",
     size: "",
+    baseTarget: "",
     target: "",
     uom: "",
     achieved: "",
     manpowerCount: "",
+    machineCount: "",
+    operatorName: "",
+    remarks: "",
   });
 
   const [efficiency, setEfficiency] = useState("0.00");
@@ -35,7 +39,7 @@ export default function AddMachineEfficiencyPage() {
       machineEfficiencyApi.listTargets(form.machineId)
         .then(setMachineTargets)
         .catch(console.error);
-      setForm(f => ({ ...f, size: "", target: "" }));
+      setForm(f => ({ ...f, size: "", baseTarget: "", target: "", uom: "" }));
     } else {
       setMachineTargets([]);
     }
@@ -44,9 +48,19 @@ export default function AddMachineEfficiencyPage() {
   useEffect(() => {
     if (form.size) {
       const targetObj = machineTargets.find(t => t.size === form.size);
-      setForm(f => ({ ...f, target: targetObj ? targetObj.target.toString() : "", uom: targetObj ? targetObj.uom : "" }));
+      const base = targetObj ? targetObj.target : 0;
+      const count = Number(form.machineCount) > 0 ? Number(form.machineCount) : 1;
+      const multiplied = targetObj ? Number((base * count).toFixed(2)).toString() : "";
+      setForm(f => ({
+        ...f,
+        baseTarget: targetObj ? base.toString() : "",
+        target: multiplied,
+        uom: targetObj ? targetObj.uom : "",
+      }));
+    } else {
+      setForm(f => ({ ...f, baseTarget: "", target: "", uom: "" }));
     }
-  }, [form.size, machineTargets]);
+  }, [form.size, form.machineCount, machineTargets]);
 
   useEffect(() => {
     const t = parseFloat(form.target);
@@ -70,6 +84,9 @@ export default function AddMachineEfficiencyPage() {
         target: Number(form.target),
         achieved: Number(form.achieved),
         manpowerCount: Number(form.manpowerCount),
+        machineCount: form.machineCount ? Number(form.machineCount) : null,
+        operatorName: form.operatorName.trim() || null,
+        remarks: form.remarks.trim() || null,
       });
       navigate("/admin/machine-efficiency");
     } catch (err: any) {
@@ -132,45 +149,83 @@ export default function AddMachineEfficiencyPage() {
             </div>
 
             <div style={styles.field}>
-              <label style={styles.label}>Target {form.uom ? `(${form.uom})` : ""}</label>
-              <input 
-                style={{ ...styles.input, background: "#f3f4f6" }} 
-                value={form.target} 
-                readOnly 
+              <label style={styles.label}>Number of Machine <span style={styles.star}>*</span></label>
+              <input
+                style={styles.input}
+                type="text"
+                inputMode="numeric"
+                value={form.machineCount}
+                onChange={e => setForm({ ...form, machineCount: e.target.value.replace(/\D/g, "") })}
+                placeholder="Enter number of machines"
+                required
+              />
+            </div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>
+                Target {form.uom ? `(${form.uom})` : ""}
+                {form.baseTarget && Number(form.machineCount) > 1 ? ` (${form.baseTarget} × ${form.machineCount})` : ""}
+              </label>
+              <input
+                style={{ ...styles.input, background: "#f3f4f6", fontWeight: 600 }}
+                value={form.target}
+                readOnly
                 placeholder="Auto-populated"
               />
             </div>
 
             <div style={styles.field}>
               <label style={styles.label}>Achieved <span style={styles.star}>*</span></label>
-              <input 
-                style={styles.input} 
-                type="number" 
-                min="0"
-                step="any"
-                value={form.achieved} 
-                onChange={e => setForm({ ...form, achieved: e.target.value })} 
-                required 
+              <input
+                style={styles.input}
+                type="text"
+                inputMode="decimal"
+                value={form.achieved}
+                onChange={e => setForm({ ...form, achieved: e.target.value.replace(/[^0-9.]/g, "") })}
+                placeholder="Enter achieved"
+                required
               />
             </div>
 
             <div style={styles.field}>
-              <label style={styles.label}>People Working (Manpower) <span style={styles.star}>*</span></label>
-              <input 
-                style={styles.input} 
-                type="number" 
-                min="1"
-                value={form.manpowerCount} 
-                onChange={e => setForm({ ...form, manpowerCount: e.target.value })} 
-                required 
+              <label style={styles.label}>Manpower <span style={styles.star}>*</span></label>
+              <input
+                style={styles.input}
+                type="text"
+                inputMode="numeric"
+                value={form.manpowerCount}
+                onChange={e => setForm({ ...form, manpowerCount: e.target.value.replace(/\D/g, "") })}
+                placeholder="Enter manpower"
+                required
               />
             </div>
 
             <div style={styles.field}>
               <label style={styles.label}>Efficiency (%)</label>
-              <div style={{ ...styles.input, background: "#f3f4f6", display: "flex", alignItems: "center" }}>
+              <div style={{ ...styles.input, background: "#f3f4f6", display: "flex", alignItems: "center", fontWeight: 700 }}>
                 {efficiency}%
               </div>
+            </div>
+
+            <div style={styles.field}>
+              <label style={styles.label}>Operator&apos;s Name</label>
+              <input
+                style={styles.input}
+                type="text"
+                value={form.operatorName}
+                onChange={e => setForm({ ...form, operatorName: e.target.value })}
+                placeholder="Enter operator's name"
+              />
+            </div>
+
+            <div style={{ ...styles.field, gridColumn: "1 / -1" }}>
+              <label style={styles.label}>Remarks</label>
+              <textarea
+                style={{ ...styles.input, minHeight: 72, resize: "vertical" }}
+                value={form.remarks}
+                onChange={e => setForm({ ...form, remarks: e.target.value })}
+                placeholder="Enter remarks (optional)"
+              />
             </div>
 
           </div>

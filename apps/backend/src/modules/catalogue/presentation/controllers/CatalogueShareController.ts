@@ -15,6 +15,8 @@ export class CatalogueShareController {
   private static templatesTableEnsured = false;
   private static documentsTableEnsured = false;
 
+  private static invoiceFormatsTableEnsured = false;
+
   constructor() {
     this.notificationService = new NotificationService(new MySqlNotificationRepository());
   }
@@ -327,6 +329,88 @@ export class CatalogueShareController {
         status: "Pending Approval",
       },
     });
+  };
+
+  private async ensureInvoiceFormatsTable(): Promise<void> {
+    if (CatalogueShareController.invoiceFormatsTableEnsured) return;
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS shipping_invoice_formats (
+        id VARCHAR(100) PRIMARY KEY,
+        format_name VARCHAR(255) NOT NULL,
+        buyer_name VARCHAR(255) DEFAULT NULL,
+        file_name VARCHAR(500) NOT NULL,
+        file_url VARCHAR(1000) NOT NULL,
+        notes TEXT DEFAULT NULL,
+        uploaded_by VARCHAR(255) DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    CatalogueShareController.invoiceFormatsTableEnsured = true;
+  }
+
+  getInvoiceFormats = async (_req: Request, res: Response) => {
+    await this.ensureInvoiceFormatsTable();
+    const [rows] = await pool.query<any[]>(
+      `SELECT id, format_name, buyer_name, file_name, file_url, notes, uploaded_by, created_at
+       FROM shipping_invoice_formats ORDER BY created_at DESC`
+    );
+    return res.json({
+      success: true,
+      data: (rows || []).map((r) => ({
+        id: r.id,
+        formatName: r.format_name,
+        buyerName: r.buyer_name,
+        fileName: r.file_name,
+        fileUrl: r.file_url,
+        notes: r.notes,
+        uploadedBy: r.uploaded_by,
+        createdAt: r.created_at,
+      })),
+    });
+  };
+
+  saveInvoiceFormat = async (req: AuthenticatedRequest, res: Response) => {
+    await this.ensureInvoiceFormatsTable();
+    const { formatName = "", buyerName = "", fileName = "", fileUrl = "", notes = "" } = req.body || {};
+    if (!String(formatName).trim() || !String(fileUrl).trim()) {
+      return res
+        .status(400)
+        .json({ success: false, error: { message: "Format name and file are required." } });
+    }
+    let uploadedBy = "";
+    try {
+      const userId = req.user?.sub || req.user?.id;
+      if (userId) {
+        const [uRows] = await pool.query<any[]>("SELECT full_name FROM users WHERE id = ?", [userId]);
+        uploadedBy = uRows?.[0]?.full_name || "";
+      }
+    } catch {
+      // ignore
+    }
+    const id = uuid();
+    await pool.query(
+      `INSERT INTO shipping_invoice_formats (id, format_name, buyer_name, file_name, file_url, notes, uploaded_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        String(formatName).trim(),
+        String(buyerName).trim() || null,
+        String(fileName).trim() || "format",
+        String(fileUrl).trim(),
+        String(notes).trim() || null,
+        uploadedBy || null,
+      ]
+    );
+    return res.status(201).json({ success: true, data: { id } });
+  };
+
+  deleteInvoiceFormat = async (req: AuthenticatedRequest, res: Response) => {
+    await this.ensureInvoiceFormatsTable();
+    const { id } = req.params;
+    if (id) {
+      await pool.query(`DELETE FROM shipping_invoice_formats WHERE id = ?`, [String(id)]);
+    }
+    return res.json({ success: true });
   };
 
 }

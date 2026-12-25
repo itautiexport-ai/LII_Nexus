@@ -20,9 +20,14 @@ export default function SourcewizProductDetailPage() {
   const [loadError, setLoadError] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [products, setProducts] = useState<CatalogProductItem[]>([]);
+  const [showBasePrice, setShowBasePrice] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<
     "basic" | "variants" | "packing" | "costing" | "attachments"
   >("basic");
+
+  useEffect(() => {
+    setShowBasePrice(false);
+  }, [id]);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [showLabelModal, setShowLabelModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -551,11 +556,66 @@ export default function SourcewizProductDetailPage() {
           <div style={{ paddingTop: "12px" }}>
             {/* Top Summary Block */}
             <div style={{ marginBottom: "24px" }}>
-              <div style={{ fontSize: "12px", color: "#6b7280", fontWeight: 500, marginBottom: "4px" }}>
+              <div style={{ fontSize: "12px", color: "#6b7280", fontWeight: 500, marginBottom: "6px" }}>
                 Base selling price
               </div>
-              <div style={{ fontSize: "16px", fontWeight: 700, color: "#111827", marginBottom: "18px" }}>
-                {formatProductPrice(product)}
+              <div style={{ marginBottom: "18px" }}>
+                {showBasePrice ? (
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
+                    <span style={{ fontSize: "16px", fontWeight: 700, color: "#111827" }}>
+                      {formatProductPrice(product)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowBasePrice(false)}
+                      style={{
+                        padding: "3px 10px",
+                        borderRadius: "6px",
+                        border: "1px solid #d1d5db",
+                        background: "#f9fafb",
+                        color: "#4b5563",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Hide
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowBasePrice(true)}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "5px 12px",
+                      borderRadius: "6px",
+                      border: "1px solid #0d9488",
+                      background: "#f0fdfa",
+                      color: "#0f766e",
+                      fontSize: "12.5px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                    View
+                  </button>
+                )}
               </div>
 
               <div style={{ fontSize: "12px", color: "#6b7280", fontWeight: 500, marginBottom: "4px" }}>

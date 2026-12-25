@@ -219,6 +219,7 @@ import {
   AdministrativeMasterHubPage,
   HumanResourceMasterHubPage,
   CostingMasterHubPage,
+  ShippingDispatchMasterHubPage,
 } from "../../modules/admin/masterdata/pages/MasterDataSubHubPage";
 
 
@@ -466,6 +467,20 @@ const ComplaintsHubPage = lazy(() => import("../../modules/crm/pages/ComplaintsH
 const HelpTicketHubPage = lazy(() => import("../../modules/admin/helptickets/pages/HelpTicketHubPage").then(module => ({ default: module.HelpTicketHubPage })));
 const ProductionReportHubPage = lazy(() => import("../../modules/reports/pages/ProductionReportHubPage").then(module => ({ default: module.ProductionReportHubPage })));
 
+const ManpowerDetailsPage = lazy(() => import("../../modules/hr/pages/ManpowerDetailsPage"));
+const LiveManufacturingPage = lazy(() => import("../../modules/manufacturing/pages/LiveManufacturingPage"));
+const SourcewizListProductsPage = lazy(() => import("../../modules/sourcewiz/pages/SourcewizListProductsPage"));
+const ShippingDispatchDashboardPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingDispatchDashboardPage"));
+const ShippingDocumentationPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingDocumentationPage"));
+const ShippingInvoicePage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingInvoicePage"));
+const ShippingInvoiceEditorPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingInvoiceEditorPage"));
+const ShippingStuffingSheetPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingStuffingSheetPage"));
+const ShippingInstructionPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingInstructionPage"));
+const ShippingVgmPage = lazy(() => import("../../modules/shippingdispatch/pages/ShippingVgmPage"));
+const InvoiceFormatsPage = lazy(() => import("../../modules/admin/masterdata/pages/InvoiceFormatsPage"));
+const AuthorizedSignatoryPage = lazy(() => import("../../modules/admin/masterdata/pages/AuthorizedSignatoryPage"));
+const DirectorsDashboardView = lazy(() => import("../../modules/dashboard/components/DirectorsDashboardView"));
+
 export default function AppRouter() {
   return (
     <Suspense fallback={<LoadStatus loading label="Loading page…" />}><Routes>
@@ -506,6 +521,9 @@ export default function AppRouter() {
           <Route path="master-data/administrative" element={<AdministrativeMasterHubPage />} />
           <Route path="master-data/human-resource" element={<HumanResourceMasterHubPage />} />
           <Route path="master-data/costing" element={<CostingMasterHubPage />} />
+          <Route path="master-data/shipping-dispatch" element={<ShippingDispatchMasterHubPage />} />
+          <Route path="master-data/shipping-dispatch/invoice-formats" element={<InvoiceFormatsPage />} />
+          <Route path="master-data/shipping-dispatch/authorized-signatory" element={<AuthorizedSignatoryPage />} />
           <Route path="factories" element={<FactoriesPage />} />
           <Route path="master-data/factories" element={<FactoriesPage />} />
           <Route path="wood-types" element={<WoodTypesPage />} />
@@ -545,6 +563,8 @@ export default function AppRouter() {
 
           {/* Product Catalogue 2.0 (Sourcewiz) Routes */}
           <Route path="sourcewiz" element={<SourcewizHubPage />} />
+          <Route path="dashboard/directors" element={<DirectorsDashboardView />} />
+          <Route path="sourcewiz/list-products" element={<SourcewizListProductsPage />} />
           <Route path="sourcewiz/products" element={<SourcewizProductsPage />} />
           <Route path="sourcewiz/products/:id" element={<SourcewizProductDetailPage />} />
           <Route path="sourcewiz/manage-products" element={<SourcewizManageProductsPage />} />
@@ -591,6 +611,7 @@ export default function AppRouter() {
           <Route path="machine-efficiency/hub" element={<MachineEfficiencyHubPage />} />
           <Route path="machine-efficiency/new" element={<AddMachineEfficiencyPage />} />
           <Route path="machine-efficiency" element={<ListMachineEfficiencyPage />} />
+          <Route path="manufacturing/live-manufacturing" element={<LiveManufacturingPage />} />
           <Route path="manufacturing/production-progress" element={<ProductionProgressPage />} />
           <Route path="manufacturing/production-planning-sheet" element={<ProductionPlanningSheetPage />} />
           <Route path="manufacturing/production-insight" element={<NewProductionPlanningSheetPage />} />
@@ -640,6 +661,14 @@ export default function AppRouter() {
           <Route path="crm/leads/:id/edit" element={<LeadFormPage />} />
           <Route path="crm/leads/:id" element={<LeadDetailPage />} />
           <Route path="crm/dashboards" element={<CrmDashboardsPage />} />
+          <Route path="shipping-dispatch" element={<ShippingDispatchDashboardPage />} />
+          <Route path="shipping-dispatch/documentation" element={<ShippingDocumentationPage />} />
+          <Route path="shipping-dispatch/documentation/invoice" element={<ShippingInvoicePage />} />
+          <Route path="shipping-dispatch/documentation/invoice/new" element={<ShippingInvoiceEditorPage />} />
+          <Route path="shipping-dispatch/documentation/invoice/:id" element={<ShippingInvoiceEditorPage />} />
+          <Route path="shipping-dispatch/documentation/stuffing-sheet" element={<ShippingStuffingSheetPage />} />
+          <Route path="shipping-dispatch/documentation/si" element={<ShippingInstructionPage />} />
+          <Route path="shipping-dispatch/documentation/vgm" element={<ShippingVgmPage />} />
           <Route path="user-dashboard/delegation" element={<UserDelegationPage />} />
           <Route path="user-dashboard/checklist" element={<UserChecklistPage />} />
           <Route path="user-dashboard/fms" element={<MyFmsPage />} />
@@ -700,6 +729,7 @@ export default function AppRouter() {
           <Route path="reports/production-em" element={<ProductionEmReportPage />} />
           <Route path="reports/office-em-list" element={<EmListReportPage />} />
 
+          <Route path="hr/manpower-details" element={<ManpowerDetailsPage />} />
           <Route path="hr/attendance-calculator" element={<AttendanceCalculatorPage />} />
           <Route path="hr/weekly-payroll" element={<WeeklyPayrollPage />} />
           <Route path="hr/monthly-salary-sheet" element={<MonthlySalarySheetPage />} />

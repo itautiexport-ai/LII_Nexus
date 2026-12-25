@@ -145,7 +145,12 @@ export function AdministrativeMasterHubPage() {
       title="Administrative Master"
       subtitle="Access all administrative master data configuration modules below."
       subModuleLabel="Administrative Master"
-      allItems={[]}
+      allItems={[
+        { label: "Factories", to: "/admin/factories", desc: "Manage factory locations and production units" },
+        { label: "Wood Types", to: "/admin/wood-types", desc: "Manage wood types" },
+        { label: "UOMs", to: "/admin/uoms", desc: "Manage units of measurement" },
+        { label: "Priorities", to: "/admin/priorities", desc: "Manage priority levels" },
+      ]}
     />
   );
 }
@@ -156,7 +161,36 @@ export function HumanResourceMasterHubPage() {
       title="Human Resource Master"
       subtitle="Access all human resource master data configuration modules below."
       subModuleLabel="Human Resource Master"
-      allItems={[]}
+      allItems={[
+        { label: "Departments", to: "/admin/departments", desc: "Manage company departments" },
+        { label: "Designations", to: "/admin/designations", desc: "Manage employee roles and titles" },
+        { label: "Shifts", to: "/admin/shifts", desc: "Manage work shifts" },
+        { label: "Employees", to: "/admin/employees", desc: "Manage employee records" },
+        { label: "HOD Names", to: "/admin/hods", desc: "Manage heads of departments" },
+        { label: "Merchants", to: "/admin/merchants", desc: "Manage merchant accounts" },
+      ]}
+    />
+  );
+}
+
+export function ShippingDispatchMasterHubPage() {
+  return (
+    <MasterDataSubHub
+      title="Shipping & Dispatch Master"
+      subtitle="Access all shipping and dispatch master data configuration modules below."
+      subModuleLabel="Shipping & Dispatch Master"
+      allItems={[
+        {
+          label: "Invoice Formats",
+          to: "/admin/master-data/shipping-dispatch/invoice-formats",
+          desc: "Upload and manage invoice format templates",
+        },
+        {
+          label: "Authorized Signatory",
+          to: "/admin/master-data/shipping-dispatch/authorized-signatory",
+          desc: "Upload and manage the active authorized signatory stamp/signature across all documents",
+        },
+      ]}
     />
   );
 }
