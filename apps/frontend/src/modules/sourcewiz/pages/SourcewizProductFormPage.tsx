@@ -1,3 +1,4 @@
+import { createUuid } from "../../../shared/utils/createUuid";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { axiosInstance } from "../../../services/api/axiosInstance";
@@ -398,7 +399,12 @@ export default function SourcewizProductFormPage() {
     if(images.length+files.length>30){setSaveError('Maximum 30 photos per product.');return;}
     setIsUploadingImages(true);setSaveError('');const added:ProductImage[]=[];
     try{
-      for(const file of files){const upload=await catalogueProductsApi.uploadWithPreview(file,file.name);const url=getAssetUrl(upload.url);added.push({id:crypto.randomUUID(),label:'',url,previewUrl:getAssetUrl(upload.previewUrl),isMain:images.length+added.length===0});}
+      for (const file of files) {
+        const id = createUuid();
+        const upload = await catalogueProductsApi.uploadWithPreview(file, file.name);
+        const url = getAssetUrl(upload.url);
+        added.push({id, label: '', url, previewUrl: getAssetUrl(upload.previewUrl), isMain: images.length + added.length === 0});
+      }
     }catch(error){setSaveError(catalogueError(error));}
     finally{setImages(prev=>[...prev,...added]);setIsUploadingImages(false);}
   };

@@ -1,3 +1,4 @@
+import { createUuid } from "../../../shared/utils/createUuid";
 import { useCatalogueRefresh } from "../hooks/useCatalogueRefresh";
 import { CatalogueCardImage } from "../components/CatalogueCardImage";
 import { getProductCardImageUrl } from "../utils/productImages";
@@ -1647,7 +1648,7 @@ export default function SourcewizManageProductsPage() {
   const handleSaveCustomTemplate = async () => {
    const name=templateNameInput.trim();if(!name||!templateSelectedAttrs.length){showToast('Enter a name and select attributes.','warn');return;}
    try {
-    const saved=(await axiosInstance.post('/catalogue/excel-templates',{...customTemplates.find(t=>t.id===editingTemplateId),id:editingTemplateId||crypto.randomUUID(),name,attributes:templateSelectedAttrs})).data.data;
+    const saved=(await axiosInstance.post('/catalogue/excel-templates',{...customTemplates.find(t=>t.id===editingTemplateId),id:editingTemplateId||createUuid(),name,attributes:templateSelectedAttrs})).data.data;
     await persistCustomTemplates([saved,...customTemplates.filter(t=>t.id!==saved.id)],saved.id);
     setExportDrawerMode('templates_list');showToast('Template saved.');
    }catch(error){showToast(catalogueError(error),'warn');}
