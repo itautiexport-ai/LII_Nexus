@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { costingApi } from "../../costing/api/costingApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
+import DirectorsDashboardView from "../components/DirectorsDashboardView";
 
 export type DashboardRoleType = "directors" | "gm" | "hods" | "merchants" | "managers";
 
@@ -77,6 +78,13 @@ const ROLE_CONFIGS: Record<DashboardRoleType, RoleDashboardConfig> = {
 };
 
 export default function RoleDashboardPage({ roleType }: { roleType: DashboardRoleType }) {
+  if (roleType === "directors") {
+    return <DirectorsDashboardView />;
+  }
+  return <StandardRoleDashboard roleType={roleType} />;
+}
+
+function StandardRoleDashboard({ roleType }: { roleType: DashboardRoleType }) {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const config = ROLE_CONFIGS[roleType];

@@ -5,6 +5,17 @@ export interface MachineTarget {
   size: string;
   target: number;
   uom: string;
+  processOperationNo?: string | null;
+  processDescription?: string | null;
+  linkedProcess?: string | null;
+  workingHoursPerShift?: number | null;
+  plannedDowntimePerShift?: number | null;
+  identicalMachines?: number | null;
+  shiftsPerDay?: number | null;
+  daysPerWeek?: number | null;
+  weeksPerYear?: number | null;
+  totalAvailableHoursDay?: number | null;
+  totalAvailableHoursWeek?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -19,6 +30,9 @@ export interface MachineEfficiencyEntry {
   target: number;
   achieved: number;
   manpowerCount: number;
+  machineCount?: number | null;
+  operatorName?: string | null;
+  remarks?: string | null;
   efficiency: number;
   createdBy: string;
   createdByName?: string;
@@ -29,7 +43,7 @@ export interface MachineEfficiencyEntry {
 export interface IMachineEfficiencyRepository {
   // Machine Targets
   createTarget(target: MachineTarget): Promise<void>;
-  updateTarget(id: string, target: number, uom: string): Promise<void>;
+  updateTarget(id: string, data: Partial<MachineTarget>): Promise<void>;
   deleteTarget(id: string): Promise<void>;
   listTargets(machineId?: string): Promise<MachineTarget[]>;
   getTargetById(id: string): Promise<MachineTarget | null>;

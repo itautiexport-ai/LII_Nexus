@@ -31,7 +31,7 @@ export default function SourcewizDashboardPage() {
       <div className="sw-header-gradient">
         <div>
           <h1 className="sw-title">
-            <span>✨ Product Catalogue 2.0</span>
+            <span>✨ Laxmi Gallery</span>
             <span className="sw-badge-pro">PRO ENTERPRISE</span>
           </h1>
           <p className="sw-subtitle">
@@ -159,7 +159,7 @@ export default function SourcewizDashboardPage() {
 
             <div style={{ marginTop: "16px", padding: "16px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
               <div style={{ fontSize: "0.85rem", fontWeight: 700, color: "#1e293b", marginBottom: "4px" }}>
-                💡 Product Catalogue 2.0 Integration Status
+                💡 Laxmi Gallery Integration Status
               </div>
               <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
                 Connected to LII Factory ERP & Buyer Order Pipeline. Container CBM math active.

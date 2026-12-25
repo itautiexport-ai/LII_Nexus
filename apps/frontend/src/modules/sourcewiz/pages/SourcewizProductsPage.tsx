@@ -13,6 +13,7 @@ import {
 } from "../utils/pptxExport";
 import { exportProductsToExcel } from "../utils/excelExport";
 import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
+import { axiosInstance } from "../../../services/api/axiosInstance";
 import { pptMasterApi, PptMasterTheme, PptFrontPage } from "../../admin/masterdata/api/pptMasterApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
@@ -517,14 +518,36 @@ export default function SourcewizProductsPage() {
   const [sharedDecksHistory, setSharedDecksHistory] = useState<SharedDeckData[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  // Only show products that have been Authorized & Approved in List Products
+  const [approvedIds, setApprovedIds] = useState<Set<string>>(new Set());
+
+  const loadApprovals = async () => {
+    try {
+      const res = await axiosInstance.get("/catalogue/product-approvals");
+      const map = (res.data?.data || {}) as Record<string, { authorized?: boolean; approved?: boolean }>;
+      const next = new Set<string>();
+      Object.entries(map).forEach(([id, st]) => {
+        if (st?.approved) next.add(String(id));
+      });
+      setApprovedIds(next);
+    } catch {
+      // keep existing approvedIds on transient error
+    }
+  };
+
   useEffect(() => {
     setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
     fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => {
       setProducts(fresh);
     });
-    const onLocalRefresh = () => setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+    loadApprovals();
+    const onLocalRefresh = () => {
+      setProducts(readCachedCatalogueProducts(DEFAULT_SOURCEWIZ_PRODUCTS));
+      loadApprovals();
+    };
     const onFocusRefresh = () => {
       fetchCatalogueProductsFromDb(DEFAULT_SOURCEWIZ_PRODUCTS).then((fresh) => setProducts(fresh));
+      loadApprovals();
     };
     window.addEventListener("storage", onLocalRefresh);
     window.addEventListener(CATALOGUE_PRODUCTS_UPDATED_EVENT, onLocalRefresh);
@@ -536,32 +559,37 @@ export default function SourcewizProductsPage() {
     };
   }, []);
 
+  const approvedProducts = React.useMemo(
+    () => products.filter((p) => approvedIds.has(String(p.id))),
+    [products, approvedIds]
+  );
+
   const allCategories = React.useMemo(() => {
     const set = new Set(["All", "Chairs", "Tables", "Storage", "Sofas", "Outdoor", "Decor"]);
-    products.forEach((p) => {
+    approvedProducts.forEach((p) => {
       if (p.category) set.add(p.category);
     });
     return Array.from(set);
-  }, [products]);
+  }, [approvedProducts]);
 
   const allSubCategories = React.useMemo(() => {
     const set = new Set(["All", "Lounge Chairs", "Dining Chairs", "Accent Chairs", "Sideboards", "Coffee Tables", "Dining Tables"]);
-    products.forEach((p) => {
+    approvedProducts.forEach((p) => {
       if (p.subCategory) set.add(p.subCategory);
     });
     return Array.from(set);
-  }, [products]);
+  }, [approvedProducts]);
 
   const allCollections = React.useMemo(() => {
     const set = new Set(["All", "Nordic Haven", "Heritage Oak", "Modern Minimal", "Artisan Atelier", "Coastal Retreat"]);
-    products.forEach((p) => {
+    approvedProducts.forEach((p) => {
       if (p.collectionName) set.add(p.collectionName);
     });
     return Array.from(set);
-  }, [products]);
+  }, [approvedProducts]);
 
   const filteredProducts = React.useMemo(() => {
-    return products.filter((p) => {
+    return approvedProducts.filter((p) => {
       if (categoryFilter !== "All" && (p.category || "").toLowerCase() !== categoryFilter.toLowerCase()) {
         return false;
       }
@@ -591,7 +619,7 @@ export default function SourcewizProductsPage() {
       }
       return true;
     });
-  }, [products, categoryFilter, subCategoryFilter, collectionFilter, materialFilter, stockFilter, searchQuery]);
+  }, [approvedProducts, categoryFilter, subCategoryFilter, collectionFilter, materialFilter, stockFilter, searchQuery]);
 
   const displayedProducts = React.useMemo(() => {
     const list = [...filteredProducts];
@@ -875,104 +903,8 @@ export default function SourcewizProductsPage() {
               </button>
             </div>
 
-            {/* Right Buttons: Add Product (Single Upload / Bulk Upload) & Manage Products */}
+            {/* Right Buttons: Manage Products */}
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <div
-                style={{ position: "relative" }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  onClick={() => setIsAddProductMenuOpen((v) => !v)}
-                  style={{
-                    background: "#f0fdfa",
-                    border: "1.5px solid #2dd4bf",
-                    color: "#0f766e",
-                    fontSize: "13.5px",
-                    fontWeight: 600,
-                    padding: "8px 18px",
-                    borderRadius: "8px",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "7px",
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  <span>Add Product</span>
-                  <IconChevronDown size={13} color="#0f766e" />
-                </button>
-
-                {isAddProductMenuOpen && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "calc(100% + 6px)",
-                      left: 0,
-                      minWidth: 165,
-                      background: "#ffffff",
-                      border: "1px solid #e5e7eb",
-                      borderRadius: "8px",
-                      boxShadow: "0 10px 24px rgba(15, 23, 42, 0.12)",
-                      zIndex: 60,
-                      padding: "4px",
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAddProductMenuOpen(false);
-                        navigate("/admin/sourcewiz/product-details/add");
-                      }}
-                      style={{
-                        width: "100%",
-                        display: "block",
-                        padding: "9px 14px",
-                        background: "transparent",
-                        border: "none",
-                        borderRadius: "6px",
-                        textAlign: "left",
-                        fontSize: 13.5,
-                        fontWeight: 600,
-                        color: "#111827",
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f0fdfa")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    >
-                      Single Upload
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAddProductMenuOpen(false);
-                        setIsBulkUploadModalOpen(true);
-                      }}
-                      style={{
-                        width: "100%",
-                        display: "block",
-                        padding: "9px 14px",
-                        background: "transparent",
-                        border: "none",
-                        borderRadius: "6px",
-                        textAlign: "left",
-                        fontSize: 13.5,
-                        fontWeight: 600,
-                        color: "#111827",
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "#f0fdfa")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    >
-                      Bulk Upload
-                    </button>
-                  </div>
-                )}
-              </div>
-
               <button
                 type="button"
                 onClick={() => navigate("/admin/sourcewiz/manage-products")}
@@ -1654,37 +1586,37 @@ export default function SourcewizProductsPage() {
               {
                 name: "Chairs",
                 desc: "Lounge armchairs, accent chairs & dining seating",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "chairs").length || 3,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "chairs").length,
                 img: "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=600&q=80",
               },
               {
                 name: "Storage",
                 desc: "Solid wood sideboards, buffets & cabinets",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "storage").length || 1,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "storage").length,
                 img: "https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=600&q=80",
               },
               {
                 name: "Tables",
                 desc: "Dining tables, coffee tables & console accents",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "tables").length || 0,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "tables").length,
                 img: "https://images.unsplash.com/photo-1530018607912-eff2daa1bac4?auto=format&fit=crop&w=600&q=80",
               },
               {
                 name: "Sofas",
                 desc: "Modular sectionals, loveseats & upholstered daybeds",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "sofas").length || 0,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "sofas").length,
                 img: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=80",
               },
               {
                 name: "Outdoor",
                 desc: "Weather-resistant teak, rope & powder-coated sets",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "outdoor").length || 0,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "outdoor").length,
                 img: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80",
               },
               {
                 name: "Decor",
                 desc: "Architectural lighting, mirrors & ceramic accents",
-                count: products.filter((p) => (p.category || "").toLowerCase() === "decor").length || 0,
+                count: approvedProducts.filter((p) => (p.category || "").toLowerCase() === "decor").length,
                 img: "https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=600&q=80",
               },
             ].map((cat) => (

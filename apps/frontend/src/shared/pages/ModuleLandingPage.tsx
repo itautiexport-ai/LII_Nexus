@@ -93,6 +93,63 @@ export default function ModuleLandingPage() {
           gap: 24 
         }}>
           {visibleItems.map((item: any) => {
+            // If a group has its own dedicated hub page (hideChildrenInSidebar + to), render it as a clean Sub-Module card
+            if (item.hideChildrenInSidebar && item.to) {
+              return (
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    background: "#fff",
+                    border: "1px solid #bfdbfe",
+                    borderRadius: 16,
+                    padding: 24,
+                    textDecoration: "none",
+                    boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)",
+                    transition: "transform 0.2s, box-shadow 0.2s",
+                    cursor: "pointer",
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = "translateY(-4px)";
+                    e.currentTarget.style.boxShadow =
+                      "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.boxShadow =
+                      "0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05)";
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+                    <h3 style={{ fontSize: 18, fontWeight: 700, color: "#1e293b", margin: 0 }}>
+                      {item.label}
+                    </h3>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: "3px 8px",
+                        borderRadius: 999,
+                        background: "#eff6ff",
+                        color: "#2563eb",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      Sub-Module
+                    </span>
+                  </div>
+                  <p style={{ color: "#64748b", fontSize: 14, margin: "0 0 16px 0", flex: 1 }}>
+                    Manage Administrative Master, Human Resource Master, Costing Master, Shipping &amp; Dispatch Master, and all master configurations
+                  </p>
+                  <div style={{ color: "#3b82f6", fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", gap: 4 }}>
+                    Open Sub-Module <span>&rarr;</span>
+                  </div>
+                </Link>
+              );
+            }
+
             const isGroup = !!item.items;
             // If it's a group, clicking the card navigates to the first sub-item, 
             // or we just render sub-items as nested links.

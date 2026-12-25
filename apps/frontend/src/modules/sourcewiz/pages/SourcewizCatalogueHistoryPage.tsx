@@ -18,6 +18,10 @@ import {
   fetchCatalogueProductsFromDb,
   readCachedCatalogueProducts,
 } from "../api/catalogueProductsApi";
+import {
+  getCatalogueDisplayProductCount,
+  resolveCatalogueProductsPure,
+} from "../utils/catalogueRecordProducts";
 import { DEFAULT_SOURCEWIZ_PRODUCTS } from "./SourcewizProductsPage";
 
 interface CatalogueProductSummary {
@@ -242,60 +246,7 @@ export default function SourcewizCatalogueHistoryPage() {
   };
 
   const resolveCatalogueProducts = (rec: CatalogueRecord): CatalogProductItem[] => {
-    const byId = new Map<string, CatalogProductItem>();
-    allProducts.forEach((p) => byId.set(p.id, p));
-
-    if (Array.isArray(rec.productIds) && rec.productIds.length > 0) {
-      const resolved: CatalogProductItem[] = [];
-      rec.productIds.forEach((pid) => {
-        const full = byId.get(pid);
-        if (full) {
-          resolved.push(full);
-        } else {
-          const sum = rec.productSummaries?.find((s) => s.id === pid);
-          if (sum) {
-            resolved.push({
-              id: sum.id,
-              sku: sum.sku || sum.id,
-              name: sum.name || "Product",
-              category: sum.category || "Furniture",
-              subCategory: sum.subCategory,
-              material: sum.material,
-              sizeCm: sum.sizeCm,
-              woodFinish: sum.woodFinish,
-              cbm: sum.cbm || 0,
-              fobPriceUsd: sum.fobPriceUsd || 0,
-              moq: 1,
-              image: sum.image,
-            });
-          }
-        }
-      });
-      if (resolved.length > 0) return resolved;
-    }
-
-    if (Array.isArray(rec.productSummaries) && rec.productSummaries.length > 0) {
-      return rec.productSummaries.map((sum) => {
-        const full = byId.get(sum.id);
-        if (full) return full;
-        return {
-          id: sum.id,
-          sku: sum.sku || sum.id,
-          name: sum.name || "Product",
-          category: sum.category || "Furniture",
-          subCategory: sum.subCategory,
-          material: sum.material,
-          sizeCm: sum.sizeCm,
-          woodFinish: sum.woodFinish,
-          cbm: sum.cbm || 0,
-          fobPriceUsd: sum.fobPriceUsd || 0,
-          moq: 1,
-          image: sum.image,
-        };
-      });
-    }
-
-    return [];
+    return resolveCatalogueProductsPure(rec, allProducts).products;
   };
 
   const getCreatorEmail = (rec: CatalogueRecord): string => {
@@ -875,8 +826,7 @@ export default function SourcewizCatalogueHistoryPage() {
             ) : (
               displayedRecords.map((rec) => {
                 const isDraft = isDraftRecord(rec);
-                const prods = resolveCatalogueProducts(rec);
-                const prodCount = prods.length || rec.productCount || 0;
+                const prodCount = getCatalogueDisplayProductCount(rec, allProducts);
                 const creatorEmail = getCreatorEmail(rec);
                 const deckStats = rec.token ? sharedDecksMap[rec.token] : undefined;
                 const hasActivity = Boolean(deckStats && deckStats.viewCount > 0);

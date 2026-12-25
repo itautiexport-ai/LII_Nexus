@@ -129,6 +129,7 @@ const FALLBACK_PREFIX_TO_SECTION_KEY: Array<[string, string]> = [
   ["/admin/finishing-recipe", "finishing"],
   ["/admin/finishing-library", "finishing"],
   ["/admin/crm", "crm"],
+  ["/admin/shipping-dispatch", "shipping-dispatch"],
   ["/admin/qms", "qms"],
   ["/admin/costing", "costing-estimation"],
   ["/admin/manufacturing", "manufacturing"],

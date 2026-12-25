@@ -20,6 +20,17 @@ export class MachineEfficiencyService {
       size: dto.size,
       target: dto.target,
       uom: dto.uom,
+      processOperationNo: dto.processOperationNo ?? null,
+      processDescription: dto.processDescription ?? null,
+      linkedProcess: dto.linkedProcess ?? null,
+      workingHoursPerShift: dto.workingHoursPerShift ?? null,
+      plannedDowntimePerShift: dto.plannedDowntimePerShift ?? null,
+      identicalMachines: dto.identicalMachines ?? null,
+      shiftsPerDay: dto.shiftsPerDay ?? null,
+      daysPerWeek: dto.daysPerWeek ?? null,
+      weeksPerYear: dto.weeksPerYear ?? null,
+      totalAvailableHoursDay: dto.totalAvailableHoursDay ?? null,
+      totalAvailableHoursWeek: dto.totalAvailableHoursWeek ?? null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -32,7 +43,21 @@ export class MachineEfficiencyService {
     if (!existing) {
       throw new Error("Target not found");
     }
-    await repo.updateTarget(id, dto.target, dto.uom);
+    await repo.updateTarget(id, {
+      target: dto.target,
+      uom: dto.uom,
+      processOperationNo: dto.processOperationNo ?? null,
+      processDescription: dto.processDescription ?? null,
+      linkedProcess: dto.linkedProcess ?? null,
+      workingHoursPerShift: dto.workingHoursPerShift ?? null,
+      plannedDowntimePerShift: dto.plannedDowntimePerShift ?? null,
+      identicalMachines: dto.identicalMachines ?? null,
+      shiftsPerDay: dto.shiftsPerDay ?? null,
+      daysPerWeek: dto.daysPerWeek ?? null,
+      weeksPerYear: dto.weeksPerYear ?? null,
+      totalAvailableHoursDay: dto.totalAvailableHoursDay ?? null,
+      totalAvailableHoursWeek: dto.totalAvailableHoursWeek ?? null,
+    });
     return this.getTargetById(id);
   }
 
@@ -63,6 +88,9 @@ export class MachineEfficiencyService {
       target: dto.target,
       achieved: dto.achieved,
       manpowerCount: dto.manpowerCount,
+      machineCount: dto.machineCount ?? null,
+      operatorName: dto.operatorName?.trim() || null,
+      remarks: dto.remarks?.trim() || null,
       efficiency: Number(efficiency.toFixed(2)),
       createdBy,
       createdAt: new Date().toISOString(),

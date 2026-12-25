@@ -96,12 +96,21 @@ function syncCreatedCataloguesSummaries(allProducts: CatalogProductItem[]) {
   }
 }
 
-export function writeLocalCatalogueProducts(allProducts: CatalogProductItem[]) {
-  const json = JSON.stringify(allProducts);
-  localStorage.setItem(STORAGE_PRIMARY, json);
-  localStorage.setItem(STORAGE_SECONDARY, json);
-  syncCreatedCataloguesSummaries(allProducts);
-  window.dispatchEvent(new Event(CATALOGUE_PRODUCTS_UPDATED_EVENT));
+export function writeLocalCatalogueProducts(
+  allProducts: CatalogProductItem[],
+  notify = true
+) {
+  try {
+    const json = JSON.stringify(allProducts);
+    localStorage.setItem(STORAGE_PRIMARY, json);
+    localStorage.setItem(STORAGE_SECONDARY, json);
+    syncCreatedCataloguesSummaries(allProducts);
+  } catch {
+    // Ignore localStorage QuotaExceededError (e.g. large base64 images) so DB fetch never fails
+  }
+  if (notify) {
+    window.dispatchEvent(new Event(CATALOGUE_PRODUCTS_UPDATED_EVENT));
+  }
 }
 
 export async function fetchCatalogueProductsFromDb(
@@ -116,7 +125,7 @@ export async function fetchCatalogueProductsFromDb(
     if (dbItems.length > 0) {
       const cleaned = stripLegacyMocks(dbItems);
       const list = cleaned.length > 0 ? cleaned : dbItems;
-      writeLocalCatalogueProducts(list);
+      writeLocalCatalogueProducts(list, false);
       return list;
     }
 
@@ -125,7 +134,7 @@ export async function fetchCatalogueProductsFromDb(
       await axiosInstance
         .post("/catalogue/products/sync", { products: localCached })
         .catch(() => null);
-      writeLocalCatalogueProducts(localCached);
+      writeLocalCatalogueProducts(localCached, false);
       return localCached;
     }
   } catch {

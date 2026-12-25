@@ -18,14 +18,16 @@ export function MasterDataHubPage() {
     {
       label: "Administrative Master",
       to: "/admin/master-data/administrative",
-      desc: "Manage administrative master data configurations",
+      desc: "Manage Factories, Wood Types, UOMs, Priorities, and administrative master data configurations",
       isSubModule: true,
+      childrenLabels: ["Factories", "Wood Types", "UOMs", "Priorities"],
     },
     {
       label: "Human Resource Master",
       to: "/admin/master-data/human-resource",
-      desc: "Manage human resource master data configurations",
+      desc: "Manage Departments, Designations, Shifts, Employees, HOD Names, Merchants, and human resource master data configurations",
       isSubModule: true,
+      childrenLabels: ["Departments", "Designations", "Shifts", "Employees", "HOD Names", "Merchants"],
     },
     {
       label: "Costing Master",
@@ -42,19 +44,15 @@ export function MasterDataHubPage() {
         "Currency Conversion Rates",
       ],
     },
-    { label: "Departments", to: "/admin/departments", desc: "Manage company departments" },
-    { label: "Designations", to: "/admin/designations", desc: "Manage employee roles and titles" },
-    { label: "Factories", to: "/admin/factories", desc: "Manage factory locations and production units" },
-    { label: "Shifts", to: "/admin/shifts", desc: "Manage work shifts" },
-    { label: "Wood Types", to: "/admin/wood-types", desc: "Manage wood types" },
-    { label: "Priorities", to: "/admin/priorities", desc: "Manage priority levels" },
-    { label: "UOMs", to: "/admin/uoms", desc: "Manage units of measurement" },
-    { label: "HOD Names", to: "/admin/hods", desc: "Manage heads of departments" },
-    { label: "Merchants", to: "/admin/merchants", desc: "Manage merchant accounts" },
+    {
+      label: "Shipping & Dispatch Master",
+      to: "/admin/master-data/shipping-dispatch",
+      desc: "Manage shipping and dispatch master data configurations",
+      isSubModule: true,
+    },
     { label: "Module Weights", to: "/admin/module-weights", desc: "Manage scoring weights" },
     { label: "Machine Targets", to: "/admin/machine-targets", desc: "Manage production targets" },
     { label: "Machine Names", to: "/admin/machines-products", desc: "Manage machine configurations" },
-    { label: "Employees", to: "/admin/employees", desc: "Manage employee records" },
     { label: "Buyers", to: "/admin/buyers", desc: "Manage buyers" },
     { label: "Finish Codes", to: "/admin/finish-codes", desc: "Manage finish codes" },
     { label: "QC Names", to: "/admin/qc-names", desc: "Manage Quality Controller (QC) inspectors" },
@@ -76,21 +74,18 @@ export function MasterDataHubPage() {
 
   return (
     <div style={{ padding: "32px 40px", maxWidth: 1200, margin: "0 auto" }}>
-      <div style={{ marginBottom: 40 }}>
+      <div style={{ marginBottom: 32 }}>
         <h1
           style={{
             fontSize: 32,
             fontWeight: 800,
             color: "#0f172a",
-            margin: "0 0 12px 0",
+            margin: 0,
             letterSpacing: "-0.02em",
           }}
         >
           Master Data Module
         </h1>
-        <p style={{ color: "#64748b", fontSize: 16, maxWidth: 600, lineHeight: 1.5 }}>
-          Access all master data configuration modules below.
-        </p>
       </div>
 
       <div

@@ -54,8 +54,28 @@ export const SECTIONS: NavSection[] = [
         to: "/admin/master-data",
         hideChildrenInSidebar: true,
         items: [
-          { label: "Administrative Master", to: "/admin/master-data/administrative" },
-          { label: "Human Resource Master", to: "/admin/master-data/human-resource" },
+          {
+            label: "Administrative Master",
+            to: "/admin/master-data/administrative",
+            items: [
+              { label: "Factories", to: "/admin/factories" },
+              { label: "Wood Types", to: "/admin/wood-types" },
+              { label: "UOMs", to: "/admin/uoms" },
+              { label: "Priorities", to: "/admin/priorities" },
+            ]
+          },
+          {
+            label: "Human Resource Master",
+            to: "/admin/master-data/human-resource",
+            items: [
+              { label: "Departments", to: "/admin/departments" },
+              { label: "Designations", to: "/admin/designations" },
+              { label: "Shifts", to: "/admin/shifts" },
+              { label: "Employees", to: "/admin/employees" },
+              { label: "HOD Names", to: "/admin/hods" },
+              { label: "Merchants", to: "/admin/merchants" },
+            ]
+          },
           {
             label: "Costing Master",
             to: "/admin/master-data/costing",
@@ -69,23 +89,20 @@ export const SECTIONS: NavSection[] = [
               { label: "Currency Conversion Rates", to: "/admin/currency-rates" },
             ]
           },
-          { label: "Departments", to: "/admin/departments" },
-          { label: "Designations", to: "/admin/designations" },
-          { label: "Factories", to: "/admin/factories" },
-          { label: "Shifts", to: "/admin/shifts" },
-          { label: "Wood Types", to: "/admin/wood-types" },
-          { label: "Priorities", to: "/admin/priorities" },
-          { label: "UOMs", to: "/admin/uoms" },
-          { label: "HOD Names", to: "/admin/hods" },
-          { label: "Merchants", to: "/admin/merchants" },
+          {
+            label: "Shipping & Dispatch Master",
+            to: "/admin/master-data/shipping-dispatch",
+            items: [
+              { label: "Invoice Formats", to: "/admin/master-data/shipping-dispatch/invoice-formats" },
+              { label: "Authorized Signatory", to: "/admin/master-data/shipping-dispatch/authorized-signatory" },
+            ]
+          },
           { label: "Module Weights", to: "/admin/module-weights" },
           { label: "Machine Targets", to: "/admin/machine-targets" },
           { label: "Machine Names", to: "/admin/machines-products" },
-          { label: "Employees", to: "/admin/employees" },
           { label: "Buyers", to: "/admin/buyers" },
           { label: "Finish Codes", to: "/admin/finish-codes" },
           { label: "QC Names", to: "/admin/qc-names" },
-          { label: "Weights", to: "/admin/module-weights" },
         ]
       }
     ],
@@ -153,8 +170,10 @@ export const SECTIONS: NavSection[] = [
   },
   {
     key: "sourcewiz",
-    label: "Product Catalogue 2.0",
+    label: "Laxmi Gallery",
     items: [
+      { label: "Add Products", to: "/admin/sourcewiz/product-details/add" },
+      { label: "List Products", to: "/admin/sourcewiz/list-products" },
       { label: "Products", to: "/admin/sourcewiz/products" },
       { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
       { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
@@ -240,6 +259,15 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
+    key: "shipping-dispatch",
+    label: "Shipping & Dispatch",
+    allowedRoles: ["System Admin", "Shipping & Dispatch Access", "Merchant", "CEO", "HOD"],
+    items: [
+      { label: "Dashboard", to: "/admin/shipping-dispatch" },
+      { label: "Documentation", to: "/admin/shipping-dispatch/documentation" },
+    ],
+  },
+  {
     key: "qms",
     label: "QMS",
     allowedRoles: ["System Admin", "QMS Access", "Quality", "HOD", "CEO", "Supervisor"],
@@ -272,9 +300,7 @@ export const SECTIONS: NavSection[] = [
     label: "Manufacturing Insight",
     allowedRoles: ["System Admin", "Manufacturing Access", "HOD", "CEO"],
     items: [
-      { label: "Production Progress", to: "/admin/manufacturing/production-progress" },
-      { label: "Production Planning Sheet", to: "/admin/manufacturing/production-planning-sheet" },
-      { label: "Production Insight", to: "/admin/manufacturing/production-insight" }
+      { label: "Production Tracker", to: "/admin/manufacturing/live-manufacturing" }
     ],
   },
   {
@@ -302,6 +328,7 @@ export const SECTIONS: NavSection[] = [
     label: "HR",
     allowedRoles: ["System Admin", "HR", "CEO", "HOD", "HR Admin", "Help Ticket Access"],
     items: [
+      { label: "Manpower Details", to: "/admin/hr/manpower-details" },
       { label: "Attendance Calculator", to: "/admin/hr/attendance-calculator" },
       { label: "Weekly Payroll", to: "/admin/hr/weekly-payroll" },
       { label: "Monthly Salary Sheet", to: "/admin/hr/monthly-salary-sheet" },

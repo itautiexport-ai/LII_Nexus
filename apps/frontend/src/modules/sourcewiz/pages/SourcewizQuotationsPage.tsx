@@ -1390,7 +1390,7 @@ export default function SourcewizQuotationsPage() {
                     : "Create proforma invoice"}
                 </h2>
                 <div style={{ fontSize: 13, color: "#6B7280", marginTop: 4 }}>
-                  Select buyer details and line items from Product Catalogue 2.0
+                  Select buyer details and line items from Laxmi Gallery
                 </div>
               </div>
 
@@ -1496,7 +1496,7 @@ export default function SourcewizQuotationsPage() {
                 }}
               >
                 <label style={{ ...modalLabelStyle, marginBottom: 8 }}>
-                  Add Product from Product Catalogue 2.0
+                  Add Product from Laxmi Gallery
                 </label>
                 <input
                   type="text"

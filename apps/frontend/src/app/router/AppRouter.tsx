@@ -3,6 +3,7 @@ import { FinishingRecipePage } from "../../modules/finishing/pages/FinishingReci
 import FinishingRecipeListPage from "../../modules/finishing/pages/FinishingRecipeListPage";
 import FinishingLibraryPage from "../../modules/finishing/pages/FinishingLibraryPage";
 import AttendanceCalculatorPage from "../../modules/hr/pages/AttendanceCalculatorPage";
+import ManpowerDetailsPage from "../../modules/hr/pages/ManpowerDetailsPage";
 import AnnualTrainingPlannerPage from "../../modules/hr/pages/AnnualTrainingPlannerPage";
 import DelegationHubPage from "../../modules/officeperf/delegation/pages/DelegationHubPage";
 import LoginPage from "../../modules/auth/pages/LoginPage";
@@ -158,6 +159,7 @@ import ProductionProgressPage from "../../modules/manufacturing/pages/Production
 import { FmsManagerPage } from "../../modules/fms/pages/FmsManagerPage";
 import ProductionPlanningSheetPage from "../../modules/manufacturing/pages/ProductionPlanningSheetPage";
 import NewProductionPlanningSheetPage from "../../modules/manufacturing/pages/NewProductionPlanningSheetPage";
+import LiveManufacturingPage from "../../modules/manufacturing/pages/LiveManufacturingPage";
 import WhatsAppIntegrationPage from "../../modules/admin/whatsapp/pages/WhatsAppIntegrationPage";
 
 import IqcInspectionPage from "../../modules/qms/pages/IqcInspectionPage";
@@ -184,11 +186,19 @@ import ManualsPage from "../../modules/resourcescenter/pages/ManualsPage";
 import FormatsLibraryPage from "../../modules/resourcescenter/pages/FormatsLibraryPage";
 import SourcewizProductFormPage from "../../modules/sourcewiz/pages/SourcewizProductFormPage";
 import SourcewizProductsPage from "../../modules/sourcewiz/pages/SourcewizProductsPage";
+import SourcewizListProductsPage from "../../modules/sourcewiz/pages/SourcewizListProductsPage";
 import SourcewizManageProductsPage from "../../modules/sourcewiz/pages/SourcewizManageProductsPage";
 import SourcewizProductDetailPage from "../../modules/sourcewiz/pages/SourcewizProductDetailPage";
 import SourcewizCreateCataloguePage from "../../modules/sourcewiz/pages/SourcewizCreateCataloguePage";
 import SourcewizCatalogueHistoryPage from "../../modules/sourcewiz/pages/SourcewizCatalogueHistoryPage";
 import SourcewizEditCataloguePage from "../../modules/sourcewiz/pages/SourcewizEditCataloguePage";
+import ShippingDispatchDashboardPage from "../../modules/shippingdispatch/pages/ShippingDispatchDashboardPage";
+import ShippingDocumentationPage from "../../modules/shippingdispatch/pages/ShippingDocumentationPage";
+import ShippingInvoicePage from "../../modules/shippingdispatch/pages/ShippingInvoicePage";
+import ShippingInvoiceEditorPage from "../../modules/shippingdispatch/pages/ShippingInvoiceEditorPage";
+import ShippingStuffingSheetPage from "../../modules/shippingdispatch/pages/ShippingStuffingSheetPage";
+import ShippingInstructionPage from "../../modules/shippingdispatch/pages/ShippingInstructionPage";
+import ShippingVgmPage from "../../modules/shippingdispatch/pages/ShippingVgmPage";
 import SourcewizDashboardPage from "../../modules/sourcewiz/pages/SourcewizDashboardPage";
 import SourcewizHubPage from "../../modules/sourcewiz/pages/SourcewizHubPage";
 import SourcewizQuotationsPage from "../../modules/sourcewiz/pages/SourcewizQuotationsPage";
@@ -218,7 +228,10 @@ import {
   AdministrativeMasterHubPage,
   HumanResourceMasterHubPage,
   CostingMasterHubPage,
+  ShippingDispatchMasterHubPage,
 } from "../../modules/admin/masterdata/pages/MasterDataSubHubPage";
+import InvoiceFormatsPage from "../../modules/admin/masterdata/pages/InvoiceFormatsPage";
+import AuthorizedSignatoryPage from "../../modules/admin/masterdata/pages/AuthorizedSignatoryPage";
 import { MachineEfficiencyHubPage } from "../../modules/admin/machineefficiency/pages/MachineEfficiencyHubPage";
 import { QuotationsHubPage } from "../../modules/crm/pages/QuotationsHubPage";
 import { ComplaintsHubPage } from "../../modules/crm/pages/ComplaintsHubPage";
@@ -284,6 +297,9 @@ export default function AppRouter() {
           <Route path="master-data/administrative" element={<AdministrativeMasterHubPage />} />
           <Route path="master-data/human-resource" element={<HumanResourceMasterHubPage />} />
           <Route path="master-data/costing" element={<CostingMasterHubPage />} />
+          <Route path="master-data/shipping-dispatch" element={<ShippingDispatchMasterHubPage />} />
+          <Route path="master-data/shipping-dispatch/invoice-formats" element={<InvoiceFormatsPage />} />
+          <Route path="master-data/shipping-dispatch/authorized-signatory" element={<AuthorizedSignatoryPage />} />
           <Route path="factories" element={<FactoriesPage />} />
           <Route path="master-data/factories" element={<FactoriesPage />} />
           <Route path="wood-types" element={<WoodTypesPage />} />
@@ -323,6 +339,7 @@ export default function AppRouter() {
 
           {/* Product Catalogue 2.0 (Sourcewiz) Routes */}
           <Route path="sourcewiz" element={<SourcewizHubPage />} />
+          <Route path="sourcewiz/list-products" element={<SourcewizListProductsPage />} />
           <Route path="sourcewiz/products" element={<SourcewizProductsPage />} />
           <Route path="sourcewiz/products/:id" element={<SourcewizProductDetailPage />} />
           <Route path="sourcewiz/manage-products" element={<SourcewizManageProductsPage />} />
@@ -369,6 +386,7 @@ export default function AppRouter() {
           <Route path="machine-efficiency/hub" element={<MachineEfficiencyHubPage />} />
           <Route path="machine-efficiency/new" element={<AddMachineEfficiencyPage />} />
           <Route path="machine-efficiency" element={<ListMachineEfficiencyPage />} />
+          <Route path="manufacturing/live-manufacturing" element={<LiveManufacturingPage />} />
           <Route path="manufacturing/production-progress" element={<ProductionProgressPage />} />
           <Route path="manufacturing/production-planning-sheet" element={<ProductionPlanningSheetPage />} />
           <Route path="manufacturing/production-insight" element={<NewProductionPlanningSheetPage />} />
@@ -418,6 +436,14 @@ export default function AppRouter() {
           <Route path="crm/leads/:id/edit" element={<LeadFormPage />} />
           <Route path="crm/leads/:id" element={<LeadDetailPage />} />
           <Route path="crm/dashboards" element={<CrmDashboardsPage />} />
+          <Route path="shipping-dispatch" element={<ShippingDispatchDashboardPage />} />
+          <Route path="shipping-dispatch/documentation" element={<ShippingDocumentationPage />} />
+          <Route path="shipping-dispatch/documentation/invoice" element={<ShippingInvoicePage />} />
+          <Route path="shipping-dispatch/documentation/invoice/new" element={<ShippingInvoiceEditorPage />} />
+          <Route path="shipping-dispatch/documentation/invoice/:id" element={<ShippingInvoiceEditorPage />} />
+          <Route path="shipping-dispatch/documentation/stuffing-sheet" element={<ShippingStuffingSheetPage />} />
+          <Route path="shipping-dispatch/documentation/si" element={<ShippingInstructionPage />} />
+          <Route path="shipping-dispatch/documentation/vgm" element={<ShippingVgmPage />} />
           <Route path="user-dashboard/delegation" element={<UserDelegationPage />} />
           <Route path="user-dashboard/checklist" element={<UserChecklistPage />} />
           <Route path="user-dashboard/fms" element={<MyFmsPage />} />
@@ -479,6 +505,7 @@ export default function AppRouter() {
           <Route path="reports/production-em" element={<ProductionEmReportPage />} />
           <Route path="reports/office-em-list" element={<EmListReportPage />} />
 
+          <Route path="hr/manpower-details" element={<ManpowerDetailsPage />} />
           <Route path="hr/attendance-calculator" element={<AttendanceCalculatorPage />} />
           <Route path="hr/weekly-payroll" element={<WeeklyPayrollPage />} />
           <Route path="hr/monthly-salary-sheet" element={<MonthlySalarySheetPage />} />

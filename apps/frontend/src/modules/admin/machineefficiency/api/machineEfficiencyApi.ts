@@ -7,6 +7,17 @@ export interface MachineTarget {
   size: string;
   target: number;
   uom: string;
+  processOperationNo?: string | null;
+  processDescription?: string | null;
+  linkedProcess?: string | null;
+  workingHoursPerShift?: number | null;
+  plannedDowntimePerShift?: number | null;
+  identicalMachines?: number | null;
+  shiftsPerDay?: number | null;
+  daysPerWeek?: number | null;
+  weeksPerYear?: number | null;
+  totalAvailableHoursDay?: number | null;
+  totalAvailableHoursWeek?: number | null;
   createdAt: string;
 }
 
@@ -15,6 +26,17 @@ export interface CreateMachineTargetPayload {
   size: string;
   target: number;
   uom: string;
+  processOperationNo?: string | null;
+  processDescription?: string | null;
+  linkedProcess?: string | null;
+  workingHoursPerShift?: number | null;
+  plannedDowntimePerShift?: number | null;
+  identicalMachines?: number | null;
+  shiftsPerDay?: number | null;
+  daysPerWeek?: number | null;
+  weeksPerYear?: number | null;
+  totalAvailableHoursDay?: number | null;
+  totalAvailableHoursWeek?: number | null;
 }
 
 export interface MachineEfficiencyEntry {
@@ -27,6 +49,9 @@ export interface MachineEfficiencyEntry {
   target: number;
   achieved: number;
   manpowerCount: number;
+  machineCount?: number | null;
+  operatorName?: string | null;
+  remarks?: string | null;
   efficiency: number;
   createdBy: string;
   createdByName?: string;
@@ -40,6 +65,9 @@ export interface CreateMachineEfficiencyEntryPayload {
   target: number;
   achieved: number;
   manpowerCount: number;
+  machineCount?: number | null;
+  operatorName?: string | null;
+  remarks?: string | null;
 }
 
 export const machineEfficiencyApi = {
