@@ -5,6 +5,7 @@ import { useAuthStore } from "../../auth/hooks/useAuthStore";
 import { SECTIONS, NavItem } from "../../../shared/components/AdminLayout";
 
 import { employeesApi, EmployeeRecord } from "../../admin/organization/employees/api/employeesApi";
+import HomeTasksOverview from "../components/HomeTasksOverview";
 import "./HomePage.css";
 
 interface Shortcut {
@@ -217,6 +218,8 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      <HomeTasksOverview />
 
       <div className="home-shortcuts-header">
         <h2>My Shortcuts</h2>

@@ -80,6 +80,9 @@ router.put("/live-manufacturing/stage", authMiddleware, asyncHandler(invoiceCont
 router.get("/product-approvals", authMiddleware, asyncHandler(invoiceController.listProductApprovals));
 router.put("/product-approvals/:productId", authMiddleware, asyncHandler(invoiceController.updateProductApproval));
 
+// Laxmi Gallery: Photo Offer Excel Export (with embedded product images & logo)
+router.post("/export-photo-offer-excel", authMiddleware, asyncHandler(invoiceController.exportPhotoOfferExcel));
+
 // Public routes for buyers to view shared presentations
 router.get("/shared-decks/:token", asyncHandler(controller.getSharedDeckByToken));
 router.post("/shared-decks/:token/view", asyncHandler(controller.recordDeckView));

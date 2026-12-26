@@ -15,7 +15,7 @@ import {
   readCachedCatalogueProducts,
 } from "../api/catalogueProductsApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
+import { useIsSystemAdmin, useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 
 const FALLBACK_IMG = "https://images.unsplash.com/photo-1567538096630-e0c55bd6374c?auto=format&fit=crop&w=1000&q=80";
 
@@ -53,6 +53,8 @@ export default function SourcewizProductDetailPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isSysAdmin = useIsSystemAdmin();
+  const { canEdit: canEditGallery, canDelete: canDeleteGallery } =
+    useModuleCrudPermissions("Laxmi Gallery");
   const isAdmin =
     isSysAdmin ||
     (user?.email || "").toLowerCase().trim() === "admin@liinexus.com" ||
@@ -138,7 +140,7 @@ export default function SourcewizProductDetailPage() {
     <div
       style={{
         padding: "16px 36px 60px",
-        maxWidth: "1440px",
+        maxWidth: "1680px",
         margin: "0 auto",
         fontFamily:
           "var(--sw-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
@@ -287,7 +289,7 @@ export default function SourcewizProductDetailPage() {
           </div>
 
           {/* Delete Trash Button */}
-          {isAdmin && (
+          {canDeleteGallery && (
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
@@ -364,26 +366,28 @@ export default function SourcewizProductDetailPage() {
           </button>
 
           {/* Edit Mode Button */}
-          <Link
-            to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
-            style={{
-              padding: "8px 18px",
-              borderRadius: "8px",
-              border: "none",
-              background: "#115e59",
-              color: "#ffffff",
-              fontSize: "13.5px",
-              fontWeight: 600,
-              textDecoration: "none",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-              boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
-            }}
-          >
-            <span>Edit Mode</span>
-          </Link>
+          {canEditGallery && (
+            <Link
+              to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
+              style={{
+                padding: "8px 18px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#115e59",
+                color: "#ffffff",
+                fontSize: "13.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                cursor: "pointer",
+                boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
+              }}
+            >
+              <span>Edit Mode</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -444,8 +448,8 @@ export default function SourcewizProductDetailPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1.1fr 1fr",
-            gap: "48px",
+            gridTemplateColumns: "minmax(0, 1.35fr) minmax(340px, 0.9fr)",
+            gap: "44px",
             alignItems: "start",
           }}
         >
@@ -468,7 +472,7 @@ export default function SourcewizProductDetailPage() {
             {/* Large Main Image Display */}
             <div
               style={{
-                height: "440px",
+                height: "clamp(460px, 64vh, 720px)",
                 background: "#ffffff",
                 borderRadius: "14px",
                 border: "1px solid #f1f5f9",
@@ -476,13 +480,15 @@ export default function SourcewizProductDetailPage() {
                 alignItems: "center",
                 justifyContent: "center",
                 position: "relative",
-                padding: "24px",
+                padding: "12px",
               }}
             >
               <img
                 src={activeImage}
                 alt={product.name || `Product ${product.sku}`}
                 style={{
+                  width: "100%",
+                  height: "100%",
                   maxHeight: "100%",
                   maxWidth: "100%",
                   objectFit: "contain",
@@ -576,9 +582,9 @@ export default function SourcewizProductDetailPage() {
                     type="button"
                     onClick={() => setSelectedImageIndex(idx)}
                     style={{
-                      width: "60px",
-                      height: "60px",
-                      borderRadius: "6px",
+                      width: "68px",
+                      height: "68px",
+                      borderRadius: "8px",
                       border: isActive ? "2px solid #111827" : "1px solid #e5e7eb",
                       background: "#ffffff",
                       padding: "4px",

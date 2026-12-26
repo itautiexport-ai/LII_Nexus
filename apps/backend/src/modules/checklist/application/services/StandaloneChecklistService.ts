@@ -440,6 +440,66 @@ export class StandaloneChecklistService {
       history,
     };
   }
+
+  async getTeamSummary(): Promise<
+    Array<{
+      userId: string;
+      employeeId: string;
+      fullName: string;
+      email: string | null;
+      pendingCount: number;
+      overdueCount: number;
+      completedToday: number;
+      pendingItems: Array<{
+        id: string;
+        taskName: string;
+        occurrenceDate: string;
+        plannedDate: string;
+        priority: string;
+        isOverdue: boolean;
+        frequency: string;
+        assignerName?: string;
+      }>;
+    }>
+  > {
+    const [empRows] = await pool.query<any[]>(
+      `SELECT DISTINCT e.id AS employeeId, e.user_id AS userId, e.full_name AS fullName, u.email AS email
+       FROM employees e
+       INNER JOIN standalone_checklists sc ON sc.assign_to = e.id AND sc.deleted_at IS NULL
+       LEFT JOIN users u ON u.id = e.user_id
+       WHERE e.deleted_at IS NULL AND e.user_id IS NOT NULL
+       ORDER BY e.full_name ASC`
+    );
+
+    const results = await Promise.all(
+      (empRows || []).map(async (emp) => {
+        const dash = await this.getDashboardData(String(emp.userId));
+        const active: any[] = Array.isArray(dash?.active) ? dash.active : [];
+        const overdueCount = active.filter((it) => Boolean(it?.isOverdue)).length;
+        return {
+          userId: String(emp.userId),
+          employeeId: String(emp.employeeId),
+          fullName: String(emp.fullName || emp.email || "Unknown User"),
+          email: emp.email ? String(emp.email) : null,
+          pendingCount: active.length,
+          overdueCount,
+          completedToday: Number(dash?.metrics?.completedToday || 0),
+          pendingItems: active.map((it) => ({
+            id: String(it.id),
+            taskName: String(it.taskName || "Checklist Task"),
+            occurrenceDate: String(it.occurrenceDate || ""),
+            plannedDate: String(it.plannedDate || ""),
+            priority: String(it.priority || "Medium"),
+            isOverdue: Boolean(it.isOverdue),
+            frequency: String(it.frequency || "One-time"),
+            assignerName: it.assigner_name ? String(it.assigner_name) : undefined,
+          })),
+        };
+      })
+    );
+
+    return results;
+  }
 }
 
 function parseLocalDateStr(d: Date): string {

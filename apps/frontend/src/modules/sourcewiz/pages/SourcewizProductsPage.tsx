@@ -16,7 +16,7 @@ import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { pptMasterApi, PptMasterTheme, PptFrontPage } from "../../admin/masterdata/api/pptMasterApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
+import { useIsSystemAdmin, useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
 import {
   CATALOGUE_PRODUCTS_UPDATED_EVENT,
@@ -326,6 +326,8 @@ export default function SourcewizProductsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isSysAdmin = useIsSystemAdmin();
+  const { canWrite: canWriteGallery, canEdit: canEditGallery, canDelete: canDeleteGallery } =
+    useModuleCrudPermissions("Laxmi Gallery");
   const isAdmin =
     isSysAdmin ||
     (user?.email || "").toLowerCase().trim() === "admin@liinexus.com" ||
@@ -904,28 +906,30 @@ export default function SourcewizProductsPage() {
             </div>
 
             {/* Right Buttons: Manage Products */}
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <button
-                type="button"
-                onClick={() => navigate("/admin/sourcewiz/manage-products")}
-                style={{
-                  background: "#115e59",
-                  border: "none",
-                  color: "#ffffff",
-                  fontSize: "13.5px",
-                  fontWeight: 600,
-                  padding: "8px 20px",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                <span>Manage Products</span>
-              </button>
-            </div>
+            {(canWriteGallery || canEditGallery || canDeleteGallery) && (
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <button
+                  type="button"
+                  onClick={() => navigate("/admin/sourcewiz/manage-products")}
+                  style={{
+                    background: "#115e59",
+                    border: "none",
+                    color: "#ffffff",
+                    fontSize: "13.5px",
+                    fontWeight: 600,
+                    padding: "8px 20px",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <span>Manage Products</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* CONTROL ROW 2: CATEGORY, SUB CATEGORY, COLLECTION, MORE FILTERS, RECENT FIRST */}
@@ -1464,60 +1468,63 @@ export default function SourcewizProductsPage() {
                       </div>
                     )}
 
-                    {/* Quick action buttons on card top-right (Edit / PPT preview / Delete) */}
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: 12,
-                        right: 12,
-                        display: "flex",
-                        gap: "6px",
-                        zIndex: 2,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditProduct(product.id);
-                        }}
+                    {/* Quick action buttons on card top-right (Edit / Delete) */}
+                    {(canEditGallery || canDeleteGallery) && (
+                      <div
                         style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          background: "rgba(255,255,255,0.9)",
-                          border: "1px solid #e5e7eb",
+                          position: "absolute",
+                          top: 12,
+                          right: 12,
                           display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                          color: "#0284c7",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                          gap: "6px",
+                          zIndex: 2,
                         }}
-                        title="Edit product"
                       >
-                        <IconEdit size={13} color="#0284c7" />
-                      </button>
+                        {canEditGallery && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditProduct(product.id);
+                            }}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              background: "rgba(255,255,255,0.9)",
+                              border: "1px solid #e5e7eb",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              color: "#0284c7",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                            }}
+                            title="Edit product"
+                          >
+                            <IconEdit size={13} color="#0284c7" />
+                          </button>
+                        )}
 
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteProduct(product.id, product.name);
-                          }}
-                          style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: "50%",
-                            background: "rgba(255,255,255,0.9)",
-                            border: "1px solid #fecdd3",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            cursor: "pointer",
-                            color: "#e11d48",
-                            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        {canDeleteGallery && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteProduct(product.id, product.name);
+                            }}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              background: "rgba(255,255,255,0.9)",
+                              border: "1px solid #fecdd3",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              color: "#e11d48",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
                           }}
                           title="Delete product"
                         >
@@ -1525,6 +1532,7 @@ export default function SourcewizProductsPage() {
                         </button>
                       )}
                     </div>
+                    )}
 
                     {/* Centered Image Box */}
                     <div

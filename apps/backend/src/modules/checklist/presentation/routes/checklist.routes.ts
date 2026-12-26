@@ -22,6 +22,7 @@ import { requireAdmin } from "../../../../shared/middlewares/rbac.middleware";
 router.post("/standalone-checklists", authMiddleware, controller.createChecklist);
 router.put("/standalone-checklists/:id", authMiddleware, controller.updateChecklist);
 router.get("/standalone-checklists/my-dashboard", authMiddleware, controller.getMyDashboard);
+router.get("/standalone-checklists/team-summary", authMiddleware, controller.getTeamSummary);
 router.get("/standalone-checklists", authMiddleware, controller.getAllChecklists);
 router.delete("/standalone-checklists/:id", authMiddleware, requireAdmin(), controller.deleteChecklist);
 router.post("/standalone-checklists/:id/complete", authMiddleware, controller.completeChecklist);

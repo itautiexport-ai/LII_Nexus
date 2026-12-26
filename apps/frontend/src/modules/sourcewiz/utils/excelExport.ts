@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { axiosInstance } from "../../../services/api/axiosInstance";
 import { CatalogProductItem, PresentationFieldsConfig, DEFAULT_PRESENTATION_FIELDS } from "./pptxExport";
 
 export interface ExportExcelOptions {
@@ -6,109 +7,90 @@ export interface ExportExcelOptions {
   customerName?: string;
   includePricing?: boolean;
   fields?: Partial<PresentationFieldsConfig>;
+  paymentTerms?: string;
 }
 
-export function exportProductsToExcel(
+/**
+ * Generates and downloads the official Laxmi Ideal Interiors "PHOTO OFFER" Excel sheet
+ * with embedded Laxmi logo, green header terms block, frozen Row 9 headers, and real
+ * embedded product images in Column C. Falls back to client-side XLSX if backend is offline.
+ */
+async function downloadPhotoOfferExcelFromBackend(
   products: CatalogProductItem[],
   options: ExportExcelOptions = {}
-): void {
+): Promise<boolean> {
+  const { deckTitle = "PHOTO_OFFER", customerName = "", paymentTerms = "" } = options;
+  try {
+    const res = await axiosInstance.post(
+      "/catalogue/export-photo-offer-excel",
+      {
+        products,
+        deckTitle,
+        customerName,
+        paymentTerms,
+      },
+      { responseType: "blob" }
+    );
+    const blob = new Blob([res.data], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const sanitizedTitle =
+      (customerName ? `${customerName}_` : "") +
+      deckTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
+    a.href = url;
+    a.download = `${sanitizedTitle}_PHOTO_OFFER_${new Date().toISOString().split("T")[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+    return true;
+  } catch (err) {
+    console.warn("Photo Offer backend Excel export failed, using fallback:", err);
+    return false;
+  }
+}
+
+export async function exportProductsToExcel(
+  products: CatalogProductItem[],
+  options: ExportExcelOptions = {}
+): Promise<void> {
+  const ok = await downloadPhotoOfferExcelFromBackend(products, options);
+  if (ok) return;
+
   const {
     deckTitle = "LII_Product_Catalogue",
     customerName = "",
   } = options;
 
-  const fields: PresentationFieldsConfig = {
-    ...DEFAULT_PRESENTATION_FIELDS,
-    ...(options.includePricing !== undefined ? { includePricing: options.includePricing } : {}),
-    ...(options.fields || {}),
-  };
-
-  // Transform data for Excel rows based on selected fields
+  // Fallback client-side Photo Offer sheet (without embedded images)
   const dataRows = products.map((item, idx) => {
-    const row: Record<string, string | number> = {
-      "S.No.": idx + 1,
+    const price = Number(item.fobPriceUsd || 0);
+    return {
+      Category: item.category || "Furniture",
+      "Sub Category": item.subCategory || "",
+      Image: "",
+      "Product ID": item.sku || item.id || `PROD-${idx + 1}`,
+      "Collection Name": item.collectionName || "",
+      Color: item.color || "",
+      Material: item.material || "",
+      "Size (CM)": item.sizeCm || item.dimensions || "",
+      "Product Name": item.name || "",
+      "Original Selling Price": price > 0 ? `USD ${price} per-piece` : "",
+      "Shared Selling Price": price > 0 ? `USD ${price.toFixed(1)} per-piece` : "",
+      "Metal Finish": item.metalFinish || "",
+      "Wood Finish": item.woodFinish || "",
+      CBM: Number((item.cbm || 0).toFixed(3)),
     };
-
-    if (fields.includeSku) {
-      row["SKU Code"] = item.sku || `PROD-${idx + 1}`;
-    }
-
-    row["Product Name"] = item.name;
-
-    if (fields.includeCategory) {
-      row["Category"] = item.category || "General";
-      row["Sub Category"] = item.subCategory || "General";
-    }
-
-    if (fields.includeCollection) {
-      row["Collection"] = item.collectionName || "-";
-    }
-
-    if (fields.includeMaterial) {
-      row["Material"] = item.material || "-";
-    }
-
-    if (fields.includeWoodFinish) {
-      row["Wood Finish"] = item.woodFinish || "Standard";
-    }
-
-    if (fields.includeMetalFinish) {
-      row["Metal Finish"] = item.metalFinish || "N/A";
-    }
-
-    if (fields.includeDimensions) {
-      row["Dimensions (L x W x H cm)"] = item.sizeCm || "-";
-    }
-
-    if (fields.includePricing) {
-      row["FOB Price (USD $)"] = Number((item.fobPriceUsd || 0).toFixed(2));
-    }
-
-    if (fields.includeMoq) {
-      row["MOQ (Pcs)"] = item.moq || 1;
-    }
-
-    if (fields.includeCbm) {
-      row["Unit CBM (m³)"] = Number((item.cbm || 0).toFixed(3));
-    }
-
-    if (fields.includeContainerQty) {
-      row["40' HQ Qty (Pcs)"] = item.gp40ft || Math.floor(68 / (item.cbm || 0.5));
-    }
-
-    if (fields.includeAssembly) {
-      row["Assembly Type"] = item.assembledKd || "KD";
-    }
-
-    if (fields.includeStockStatus) {
-      row["Production Status"] = item.stockStatus || "Active";
-    }
-
-    return row;
   });
 
   const worksheet = XLSX.utils.json_to_sheet(dataRows);
-
-  // Set column widths based on keys
-  if (dataRows.length > 0) {
-    const keys = Object.keys(dataRows[0]);
-    worksheet["!cols"] = keys.map((k) => {
-      if (k === "S.No.") return { wch: 6 };
-      if (k === "Product Name") return { wch: 32 };
-      if (k.includes("Dimensions")) return { wch: 24 };
-      if (k.includes("SKU")) return { wch: 18 };
-      if (k.includes("Material") || k.includes("Collection")) return { wch: 22 };
-      return { wch: 16 };
-    });
-  }
-
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Product Catalogue");
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Sheet1");
 
-  // Generate safe filename
   const sanitizedTitle = (customerName ? `${customerName}_` : "") + deckTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const fileName = `${sanitizedTitle}_${new Date().toISOString().split("T")[0]}.xlsx`;
-
+  const fileName = `${sanitizedTitle}_PHOTO_OFFER_${new Date().toISOString().split("T")[0]}.xlsx`;
   XLSX.writeFile(workbook, fileName);
 }
 
@@ -340,58 +322,11 @@ export function mapSelectedAttributesToPptFields(
   };
 }
 
-export function exportCatalogueWithSelectedAttributesToExcel(
+export async function exportCatalogueWithSelectedAttributesToExcel(
   products: CatalogProductItem[],
-  selectedAttributes: string[],
+  _selectedAttributes: string[],
   options: { deckTitle?: string; customerName?: string } = {}
-): void {
-  const { deckTitle = "Product_Catalogue", customerName = "" } = options;
-  const activeAttrs =
-    Array.isArray(selectedAttributes) && selectedAttributes.length > 0
-      ? selectedAttributes
-      : DEFAULT_CATALOGUE_TABLE_ATTRIBUTES;
-
-  const dataRows = products.map((item, idx) => {
-    const primaryImg =
-      typeof item.image === "string" && !item.image.startsWith("data:")
-        ? item.image
-        : Array.isArray(item.images)
-        ? item.images.find((im) => typeof im === "string" && !im.startsWith("data:")) || ""
-        : "";
-
-    const row: Record<string, string | number> = {
-      "S.No.": idx + 1,
-      "Product ID": item.sku || item.id || `PROD-${idx + 1}`,
-      Image: primaryImg || (item.image ? "Embedded Image" : ""),
-      Category: item.category || "",
-      "Sub Category": item.subCategory || "",
-    };
-
-    for (const attr of activeAttrs) {
-      row[attr] = getCatalogueProductAttrValue(item, attr);
-    }
-
-    return row;
-  });
-
-  const worksheet = XLSX.utils.json_to_sheet(dataRows);
-  if (dataRows.length > 0) {
-    const keys = Object.keys(dataRows[0]);
-    worksheet["!cols"] = keys.map((k) => {
-      if (k === "S.No.") return { wch: 7 };
-      if (k === "Image") return { wch: 28 };
-      if (k === "Product Name" || k === "Remarks" || k === "Buyer session notes") return { wch: 28 };
-      if (k === "Size (CM)" || k.includes("Loadability")) return { wch: 22 };
-      return { wch: 18 };
-    });
-  }
-
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Catalogue");
-
-  const sanitizedTitle =
-    (customerName ? `${customerName}_` : "") + deckTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const fileName = `${sanitizedTitle}_${new Date().toISOString().split("T")[0]}.xlsx`;
-  XLSX.writeFile(workbook, fileName);
+): Promise<void> {
+  await exportProductsToExcel(products, options);
 }
 

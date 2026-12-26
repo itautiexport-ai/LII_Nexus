@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { axiosInstance } from "../../../services/api/axiosInstance";
+import { useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
 import {
@@ -659,6 +660,8 @@ interface EditableTableRow {
 
 export default function SourcewizManageProductsPage() {
   const navigate = useNavigate();
+  const { canEdit: canEditGallery, canDelete: canDeleteGallery } =
+    useModuleCrudPermissions("Laxmi Gallery");
   const [products, setProducts] = useState<CatalogProductItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -2619,7 +2622,13 @@ export default function SourcewizManageProductsPage() {
                       </svg>
                     ),
                   },
-                ].map((item) => (
+                ].filter((item) => {
+                  if (item.key === "delete_products") return canDeleteGallery;
+                  if (item.key === "change_category" || item.key === "edit_attributes" || item.key === "modify_table") {
+                    return canEditGallery;
+                  }
+                  return true;
+                }).map((item) => (
                   <button
                     key={item.key}
                     type="button"

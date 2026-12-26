@@ -50,6 +50,16 @@ export class StandaloneChecklistController {
     res.json({ success: true, data: dashboardData });
   };
 
+  getTeamSummary = async (req: AuthenticatedRequest, res: Response) => {
+    const userId = req.user!.sub;
+    const isAllowed = await isAdminUser(userId);
+    if (!isAllowed) {
+      return res.status(403).json({ success: false, message: "Access Denied" });
+    }
+    const summary = await this.service.getTeamSummary();
+    res.json({ success: true, data: summary });
+  };
+
   completeChecklist = async (req: AuthenticatedRequest, res: Response) => {
     const { id } = req.params;
     const { notes, attachmentUrl, occurrenceDate } = req.body;

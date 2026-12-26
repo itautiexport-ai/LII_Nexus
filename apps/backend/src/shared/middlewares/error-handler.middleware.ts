@@ -4,6 +4,32 @@ import { DomainError } from "../../core/domain/errors/DomainError";
 import { logger } from "../../infrastructure/logging/logger";
 
 export function errorHandlerMiddleware(err: unknown, req: Request, res: Response, _next: NextFunction) {
+  const anyErr = err as any;
+  if (anyErr?.name === "MulterError") {
+    const msg =
+      anyErr.code === "LIMIT_FILE_SIZE"
+        ? "File is too large. Maximum allowed upload size is 30 MB."
+        : anyErr.message || "File upload failed.";
+    return res.status(anyErr.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({
+      success: false,
+      data: null,
+      meta: null,
+      error: { code: anyErr.code || "UPLOAD_ERROR", message: msg, details: null },
+    });
+  }
+  if (anyErr?.type === "entity.too.large" || anyErr?.status === 413) {
+    return res.status(413).json({
+      success: false,
+      data: null,
+      meta: null,
+      error: {
+        code: "PAYLOAD_TOO_LARGE",
+        message: "Upload size exceeds the 30 MB limit.",
+        details: null,
+      },
+    });
+  }
+
   if (err instanceof DomainError) {
     if (err.statusCode >= 500) {
       logger.error(err.message, { requestId: (req as any).requestId, stack: err.stack });

@@ -1449,4 +1449,361 @@ export class ShippingInvoiceController {
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
     return res.send(Buffer.from(buffer as ArrayBuffer));
   };
+
+  // =========================================================================
+  // 10. LAXMI GALLERY — PHOTO OFFER EXCEL EXPORT (EXACT FORMAT WITH IMAGES)
+  // =========================================================================
+  private resolveImageForExcel = async (
+    rawUrl?: string | null
+  ): Promise<{ buffer: Buffer; extension: "png" | "jpeg" } | null> => {
+    const src = String(rawUrl || "").trim();
+    if (!src) return null;
+
+    // 1. Data URI (base64)
+    const dataMatch = src.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i);
+    if (dataMatch) {
+      const extRaw = dataMatch[1].toLowerCase();
+      if (extRaw === "webp") return null; // ExcelJS supports png/jpeg
+      const ext: "png" | "jpeg" = extRaw === "png" ? "png" : "jpeg";
+      try {
+        return { buffer: Buffer.from(dataMatch[2], "base64"), extension: ext };
+      } catch {
+        return null;
+      }
+    }
+
+    // 2. Local /uploads/... file path
+    if (src.startsWith("/uploads/") || src.includes("/uploads/")) {
+      const idx = src.indexOf("/uploads/");
+      const rel = src.slice(idx);
+      const localPath = resolveUploadPath(rel);
+      if (localPath && fs.existsSync(localPath)) {
+        const extRaw = path.extname(localPath).replace(".", "").toLowerCase();
+        if (extRaw === "png" || extRaw === "jpg" || extRaw === "jpeg") {
+          return {
+            buffer: fs.readFileSync(localPath),
+            extension: extRaw === "png" ? "png" : "jpeg",
+          };
+        }
+      }
+    }
+
+    // 3. Remote http(s) URL
+    if (/^https?:\/\//i.test(src)) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const resp = await fetch(src, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!resp.ok) return null;
+        const ct = (resp.headers.get("content-type") || "").toLowerCase();
+        const arrBuf = await resp.arrayBuffer();
+        const buf = Buffer.from(arrBuf);
+        if (buf.length === 0) return null;
+        const isPng = ct.includes("png") || /\.png(\?|$)/i.test(src);
+        return { buffer: buf, extension: isPng ? "png" : "jpeg" };
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  };
+
+  exportPhotoOfferExcel = async (req: Request, res: Response) => {
+    const products: any[] = Array.isArray(req.body?.products) ? req.body.products : [];
+    const customerName = String(req.body?.customerName || "").trim();
+    const deckTitle = String(req.body?.deckTitle || "PHOTO_OFFER").trim();
+    const paymentTerms = String(req.body?.paymentTerms || "").trim();
+
+    if (products.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "No products provided for Photo Offer Excel export." },
+      });
+    }
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Laxmi Ideal Interiors";
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet("Sheet1", {
+      views: [{ state: "frozen", ySplit: 9 }],
+    });
+
+    // Exact 14 column widths matching original PHOTO OFFER sheet (A through N)
+    ws.columns = [
+      { key: "A", width: 54.86 }, // Category + Logo + Company block
+      { key: "B", width: 17.29 }, // Sub Category
+      { key: "C", width: 22.01 }, // Image
+      { key: "D", width: 14.0 },  // Product ID
+      { key: "E", width: 16.0 },  // Collection Name
+      { key: "F", width: 12.0 },  // Color
+      { key: "G", width: 26.0 },  // Material
+      { key: "H", width: 17.71 }, // Size (CM)
+      { key: "I", width: 21.29 }, // Product Name
+      { key: "J", width: 20.0 },  // Original Selling Price
+      { key: "K", width: 20.0 },  // Shared Selling Price
+      { key: "L", width: 22.29 }, // Metal Finish
+      { key: "M", width: 24.29 }, // Wood Finish
+      { key: "N", width: 20.14 }, // CBM
+    ];
+
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, "0");
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const yyyy = today.getFullYear();
+    const dateStr = `${dd}-${mm}-${yyyy}`;
+
+    // Row 1: Original Logo (A1:A2) + Original Header Banner (B1:J1) + Date (M1:N1)
+    ws.getRow(1).height = 56.25;
+    ws.mergeCells("J1:L1");
+    ws.mergeCells("M1:N1");
+    const dateCell = ws.getCell("M1");
+    dateCell.value = `DATE : ${dateStr}`;
+    dateCell.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF008000" } };
+    dateCell.alignment = { vertical: "middle", horizontal: "center" };
+
+    // Embed exact original Laxmi Ideal Interiors logo (366x101 px) at A1:A2
+    const candidateLogos = [
+      path.resolve(process.cwd(), "uploads/photo_offer_logo.jpeg"),
+      path.resolve(__dirname, "../../../../../../backend/uploads/photo_offer_logo.jpeg"),
+      path.resolve(process.cwd(), "../frontend/public/logo.jpg"),
+    ];
+    const logoFile = candidateLogos.find((p) => fs.existsSync(p));
+    if (logoFile) {
+      try {
+        const logoBuf = fs.readFileSync(logoFile);
+        const logoId = wb.addImage({
+          buffer: logoBuf as any,
+          extension: "jpeg",
+        });
+        ws.addImage(logoId, {
+          tl: { col: 0, row: 0 },
+          ext: { width: 366, height: 101 },
+        });
+      } catch {
+        // continue without logo if unreadable
+      }
+    }
+
+    // Embed exact original header banner (895x71 px) at B1:J1
+    const candidateBanners = [
+      path.resolve(process.cwd(), "uploads/photo_offer_banner.jpeg"),
+      path.resolve(__dirname, "../../../../../../backend/uploads/photo_offer_banner.jpeg"),
+    ];
+    const bannerFile = candidateBanners.find((p) => fs.existsSync(p));
+    if (bannerFile) {
+      try {
+        const bannerBuf = fs.readFileSync(bannerFile);
+        const bannerId = wb.addImage({
+          buffer: bannerBuf as any,
+          extension: "jpeg",
+        });
+        ws.addImage(bannerId, {
+          tl: { col: 1, row: 0 },
+          ext: { width: 895, height: 71 },
+        });
+      } catch {
+        // continue without banner if unreadable
+      }
+    }
+
+    // Row 2: PHOTO OFFER title merged across A2:N2 (Calibri 20pt Bold Green #008000)
+    ws.getRow(2).height = 31.5;
+    ws.mergeCells("A2:N2");
+    const titleCell = ws.getCell("A2");
+    titleCell.value = "PHOTO OFFER";
+    titleCell.font = { name: "Calibri", size: 20, bold: true, color: { argb: "FF008000" } };
+    titleCell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+
+    // Rows 3-7: Full-width solid green band (#008000) across A3:N7 with EB Garamond 12pt Bold White
+    const greenFill: ExcelJS.Fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF008000" },
+    };
+    const greenTextFont: Partial<ExcelJS.Font> = {
+      name: "EB Garamond",
+      size: 12,
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    };
+
+    const leftLines = [
+      "LAXMI IDEAL INTERIORS",
+      "Jaipur (India)",
+      "Email: sales@laxmiexport.com",
+      "Web: www.laxmiidealinteriors.com",
+      "Mob:- +91 99825 55559",
+    ];
+    const midLines = [
+      "PRICES: FOB MUNDRA PORT",
+      "VALIDITY: 6 MONTHS",
+      "MOQ: MIX ITEMS IN A CONTAINER",
+      `PAYMENT TERMS: ${paymentTerms}`,
+      "DELIVERY  : 90 DAYS",
+    ];
+
+    for (let i = 0; i < 5; i++) {
+      const rNum = 3 + i;
+      const row = ws.getRow(rNum);
+      row.height = 21.75;
+
+      // Paint entire row A..N solid green #008000 so there are zero white gaps
+      for (let colIdx = 1; colIdx <= 14; colIdx++) {
+        const c = row.getCell(colIdx);
+        c.fill = greenFill;
+        c.font = greenTextFont;
+        c.alignment = { vertical: "middle", horizontal: "left" };
+      }
+
+      // Merge left info block (A:C), commercial terms block (D:L), and buyer block (M:N)
+      ws.mergeCells(`A${rNum}:C${rNum}`);
+      ws.mergeCells(`D${rNum}:L${rNum}`);
+      ws.mergeCells(`M${rNum}:N${rNum}`);
+
+      ws.getCell(`A${rNum}`).value = leftLines[i];
+      ws.getCell(`D${rNum}`).value = midLines[i];
+      if (i === 0) {
+        ws.getCell(`M${rNum}`).value = customerName ? `BUYER NAME: ${customerName}` : "BUYER NAME:";
+      }
+    }
+
+    // Row 8: Spacer
+    ws.getRow(8).height = 14;
+
+    // Row 9: Frozen Table Header (exact 14 columns, height 60, Proxima Nova Bold)
+    const headers = [
+      "Category",
+      "Sub Category",
+      "Image",
+      "Product ID",
+      "Collection Name",
+      "Color",
+      "Material",
+      "Size (CM)",
+      "Product Name",
+      "Original Selling Price",
+      "Shared Selling Price",
+      "Metal Finish",
+      "Wood Finish",
+      "CBM",
+    ];
+    const headerRow = ws.getRow(9);
+    headerRow.height = 60;
+    const thinBorder: Partial<ExcelJS.Borders> = {
+      top: { style: "thin", color: { argb: "FFD1D5DB" } },
+      bottom: { style: "thin", color: { argb: "FFD1D5DB" } },
+      left: { style: "thin", color: { argb: "FFD1D5DB" } },
+      right: { style: "thin", color: { argb: "FFD1D5DB" } },
+    };
+
+    headers.forEach((h, idx) => {
+      const cell = headerRow.getCell(idx + 1);
+      cell.value = h;
+      cell.font = { name: "Proxima Nova", size: 11, bold: true, color: { argb: "FF000000" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: idx % 2 === 0 ? "FFF3F6F4" : "FFEEEEEE" },
+      };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cell.border = thinBorder;
+    });
+
+    const whiteFill: ExcelJS.Fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFFFFF" },
+    };
+
+    // Rows 10+: Product rows (exact original height 146.75, Proxima Nova 11pt centered)
+    for (let i = 0; i < products.length; i++) {
+      const p = products[i] || {};
+      const rNum = 10 + i;
+      const row = ws.getRow(rNum);
+      row.height = 146.75;
+
+      // Resolve primary product image URL
+      let primaryImgUrl = "";
+      if (Array.isArray(p.images) && p.images.length > 0) {
+        const mainObj = p.images.find((im: any) => im && typeof im === "object" && im.isMain) || p.images[0];
+        primaryImgUrl =
+          typeof mainObj === "string"
+            ? mainObj
+            : String(mainObj?.previewUrl || mainObj?.url || mainObj?.src || "");
+      }
+      if (!primaryImgUrl && typeof p.image === "string") {
+        primaryImgUrl = p.image;
+      }
+
+      const rawPrice = Number(p.fobPriceUsd ?? p.sellingPrice ?? 0);
+      const origPriceStr =
+        rawPrice > 0
+          ? `USD ${Number.isInteger(rawPrice) ? rawPrice : Number(rawPrice.toFixed(2))} per-piece`
+          : "";
+      const sharedPriceStr = rawPrice > 0 ? `USD ${rawPrice.toFixed(1)} per-piece` : "";
+      const cbmNum = Number(p.cbm || 0);
+
+      const vals: (string | number)[] = [
+        String(p.category || "Furniture"),
+        String(p.subCategory || ""),
+        "", // Column C holds embedded image
+        String(p.sku || p.id || ""),
+        String(p.collectionName || ""),
+        String(p.color || ""),
+        String(p.material || ""),
+        String(p.sizeCm || p.dimensions || ""),
+        String(p.name || ""),
+        origPriceStr,
+        sharedPriceStr,
+        String(p.metalFinish || ""),
+        String(p.woodFinish || ""),
+        cbmNum,
+      ];
+
+      vals.forEach((v, cIdx) => {
+        const cell = row.getCell(cIdx + 1);
+        cell.value = v;
+        cell.fill = whiteFill;
+        cell.font = { name: "Proxima Nova", size: 11, color: { argb: "FF000000" } };
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: "center",
+          wrapText: true,
+        };
+        cell.border = thinBorder;
+        if (cIdx === 13) {
+          cell.numFmt = "0.000";
+        }
+      });
+
+      // Embed real product photo into Column C
+      if (primaryImgUrl) {
+        const resolved = await this.resolveImageForExcel(primaryImgUrl);
+        if (resolved) {
+          try {
+            const imgId = wb.addImage({
+              buffer: resolved.buffer as any,
+              extension: resolved.extension,
+            });
+            ws.addImage(imgId, {
+              tl: { col: 2.06, row: rNum - 1 + 0.06 },
+              ext: { width: 146, height: 176 },
+            });
+          } catch {
+            // skip corrupt image gracefully
+          }
+        }
+      }
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const safeTitle = (customerName ? `${customerName}_` : "") + deckTitle.replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const fileName = `${safeTitle}_PHOTO_OFFER_${yyyy}-${mm}-${dd}.xlsx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    return res.send(Buffer.from(buffer as ArrayBuffer));
+  };
 }

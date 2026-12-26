@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { axiosInstance } from "../../../services/api/axiosInstance";
+import { useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import { CatalogProductItem } from "../utils/pptxExport";
 import {
   CATALOGUE_PRODUCTS_UPDATED_EVENT,
@@ -45,6 +46,7 @@ function getAllImages(p: CatalogProductItem): string[] {
 
 export default function SourcewizListProductsPage() {
   const navigate = useNavigate();
+  const { canWrite: canWriteGallery } = useModuleCrudPermissions("Laxmi Gallery");
   const [products, setProducts] = useState<CatalogProductItem[]>(() => readCachedCatalogueProducts([]));
   const [approvals, setApprovals] = useState<Record<string, ProductApprovalState>>({});
   const [loading, setLoading] = useState<boolean>(true);
@@ -217,23 +219,25 @@ export default function SourcewizListProductsPage() {
               outline: "none",
             }}
           />
-          <button
-            type="button"
-            onClick={() => navigate("/admin/sourcewiz/product-details/add")}
-            style={{
-              height: 38,
-              padding: "0 18px",
-              borderRadius: 8,
-              border: "none",
-              background: "#0F766E",
-              color: "#FFFFFF",
-              fontSize: 13.5,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            + Add Product
-          </button>
+          {canWriteGallery && (
+            <button
+              type="button"
+              onClick={() => navigate("/admin/sourcewiz/product-details/add")}
+              style={{
+                height: 38,
+                padding: "0 18px",
+                borderRadius: 8,
+                border: "none",
+                background: "#0F766E",
+                color: "#FFFFFF",
+                fontSize: 13.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              + Add Product
+            </button>
+          )}
         </div>
       </div>
 

@@ -498,22 +498,38 @@ export default function SourcewizProductFormPage() {
     e.target.value = "";
   };
 
-  const handleSetMainPhoto = (imgId: string) => {
+  const [draggedImageId, setDraggedImageId] = useState<string | null>(null);
+  const [dragOverImageId, setDragOverImageId] = useState<string | null>(null);
+
+  const normalizeOrderedImages = (list: ProductImage[]): ProductImage[] =>
+    list.map((im, idx) => ({
+      ...im,
+      isMain: idx === 0,
+      label: idx === 0 ? "Main Photo" : idx === 1 ? "Secondary Photo" : `Photo ${idx + 1}`,
+    }));
+
+  const handleMoveImageToPosition = (imgId: string, targetIndex: number) => {
     setImages((prev) => {
-      const target = prev.find((im) => im.id === imgId);
-      if (!target) return prev;
-      const others = prev.filter((im) => im.id !== imgId).map((im) => ({ ...im, isMain: false }));
-      return [{ ...target, isMain: true, label: "Main Photo" }, ...others];
+      const ordered = [...prev].sort((a, b) => (a.isMain ? -1 : b.isMain ? 1 : 0));
+      const fromIndex = ordered.findIndex((im) => im.id === imgId);
+      if (fromIndex === -1) return prev;
+      const clampedTarget = Math.max(0, Math.min(ordered.length - 1, targetIndex));
+      if (fromIndex === clampedTarget) return normalizeOrderedImages(ordered);
+      const [moved] = ordered.splice(fromIndex, 1);
+      ordered.splice(clampedTarget, 0, moved);
+      return normalizeOrderedImages(ordered);
     });
+  };
+
+  const handleSetMainPhoto = (imgId: string) => {
+    handleMoveImageToPosition(imgId, 0);
   };
 
   const handleRemoveImage = (imgId: string) => {
     setImages((prev) => {
-      const next = prev.filter((im) => im.id !== imgId);
-      if (next.length > 0 && !next.some((im) => im.isMain)) {
-        next[0] = { ...next[0], isMain: true };
-      }
-      return next;
+      const ordered = [...prev].sort((a, b) => (a.isMain ? -1 : b.isMain ? 1 : 0));
+      const next = ordered.filter((im) => im.id !== imgId);
+      return normalizeOrderedImages(next);
     });
   };
 
@@ -994,9 +1010,33 @@ export default function SourcewizProductFormPage() {
               >
                 {previewFour.map((img, idx) => {
                   const isFourthWithOverflow = idx === 3 && extraImagesCount > 0;
+                  const isDragTarget = dragOverImageId === img.id && draggedImageId !== img.id;
                   return (
                     <div
                       key={img.id}
+                      draggable={!isFourthWithOverflow && orderedGallery.length > 1}
+                      onDragStart={() => setDraggedImageId(img.id)}
+                      onDragOver={(e) => {
+                        if (!isFourthWithOverflow) {
+                          e.preventDefault();
+                          if (dragOverImageId !== img.id) setDragOverImageId(img.id);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverImageId === img.id) setDragOverImageId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedImageId && draggedImageId !== img.id && !isFourthWithOverflow) {
+                          handleMoveImageToPosition(draggedImageId, idx);
+                        }
+                        setDraggedImageId(null);
+                        setDragOverImageId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedImageId(null);
+                        setDragOverImageId(null);
+                      }}
                       onClick={() => {
                         if (isFourthWithOverflow) {
                           setShowAllPhotosModal(true);
@@ -1004,13 +1044,24 @@ export default function SourcewizProductFormPage() {
                       }}
                       style={{
                         position: "relative",
-                        height: 155,
+                        height: 175,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: 6,
-                        borderRadius: 6,
-                        cursor: isFourthWithOverflow ? "pointer" : "default",
+                        padding: "26px 6px 28px",
+                        borderRadius: 8,
+                        border: isDragTarget
+                          ? "2px dashed #1E7E6C"
+                          : idx === 0
+                          ? "1.5px solid #BFE3DC"
+                          : "1px solid #F1F5F9",
+                        background: isDragTarget ? "#EFF8F6" : "#FFFFFF",
+                        cursor: isFourthWithOverflow
+                          ? "pointer"
+                          : orderedGallery.length > 1
+                          ? "grab"
+                          : "default",
+                        transition: "border-color 0.15s ease, background 0.15s ease",
                       }}
                     >
                       <img
@@ -1020,42 +1071,100 @@ export default function SourcewizProductFormPage() {
                           maxWidth: "100%",
                           maxHeight: "100%",
                           objectFit: "contain",
+                          pointerEvents: "none",
                         }}
                       />
 
-                      {/* Quick Delete & Set-Main tiny controls on top-right */}
+                      {/* Position Selector & Quick Move / Remove Controls on Top */}
                       {!isFourthWithOverflow && (
                         <div
                           style={{
                             position: "absolute",
-                            top: 2,
-                            right: 2,
+                            top: 4,
+                            left: 4,
+                            right: 4,
                             display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
                             gap: 4,
                           }}
                         >
-                          {idx !== 0 && (
-                            <button
-                              type="button"
-                              title="Make Main Photo"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSetMainPhoto(img.id);
-                              }}
-                              style={{
-                                border: "1px solid #E5E7EB",
-                                background: "rgba(255,255,255,0.92)",
-                                borderRadius: 4,
-                                fontSize: 10,
-                                fontWeight: 600,
-                                color: "#1E7E6C",
-                                padding: "2px 5px",
-                                cursor: "pointer",
-                              }}
+                          {orderedGallery.length > 1 ? (
+                            <div
+                              style={{ display: "inline-flex", alignItems: "center", gap: 3 }}
+                              onClick={(e) => e.stopPropagation()}
                             >
-                              Main
-                            </button>
+                              <select
+                                aria-label={`Position for image ${idx + 1}`}
+                                title="Set image position"
+                                value={idx}
+                                onChange={(e) =>
+                                  handleMoveImageToPosition(img.id, Number(e.target.value))
+                                }
+                                style={{
+                                  height: 22,
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  color: "#0F766E",
+                                  background: "rgba(255,255,255,0.95)",
+                                  border: "1px solid #CBD5E1",
+                                  borderRadius: 4,
+                                  padding: "0 4px",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {orderedGallery.map((_, posIdx) => (
+                                  <option key={posIdx} value={posIdx}>
+                                    #{posIdx + 1}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                title="Move earlier"
+                                disabled={idx === 0}
+                                onClick={() => handleMoveImageToPosition(img.id, idx - 1)}
+                                style={{
+                                  width: 20,
+                                  height: 22,
+                                  border: "1px solid #E5E7EB",
+                                  background: "rgba(255,255,255,0.95)",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  color: idx === 0 ? "#CBD5E1" : "#374151",
+                                  cursor: idx === 0 ? "not-allowed" : "pointer",
+                                  padding: 0,
+                                }}
+                              >
+                                ←
+                              </button>
+                              <button
+                                type="button"
+                                title="Move later"
+                                disabled={idx === orderedGallery.length - 1}
+                                onClick={() => handleMoveImageToPosition(img.id, idx + 1)}
+                                style={{
+                                  width: 20,
+                                  height: 22,
+                                  border: "1px solid #E5E7EB",
+                                  background: "rgba(255,255,255,0.95)",
+                                  borderRadius: 4,
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  color: idx === orderedGallery.length - 1 ? "#CBD5E1" : "#374151",
+                                  cursor:
+                                    idx === orderedGallery.length - 1 ? "not-allowed" : "pointer",
+                                  padding: 0,
+                                }}
+                              >
+                                →
+                              </button>
+                            </div>
+                          ) : (
+                            <span />
                           )}
+
                           <button
                             type="button"
                             title="Remove image"
@@ -1068,7 +1177,7 @@ export default function SourcewizProductFormPage() {
                               height: 20,
                               borderRadius: "50%",
                               border: "1px solid #E5E7EB",
-                              background: "rgba(255,255,255,0.92)",
+                              background: "rgba(255,255,255,0.95)",
                               color: "#6B7280",
                               fontSize: 12,
                               lineHeight: 1,
@@ -1083,25 +1192,30 @@ export default function SourcewizProductFormPage() {
                         </div>
                       )}
 
-                      {/* Main Photo / Secondary Photo White Pill Badges */}
-                      {(idx === 0 || idx === 1) && (
+                      {/* Position Pill Badge */}
+                      {!isFourthWithOverflow && (
                         <span
                           style={{
                             position: "absolute",
                             bottom: 4,
                             left: "50%",
                             transform: "translateX(-50%)",
-                            background: "#FFFFFF",
-                            color: "#1F2937",
-                            fontSize: 11,
+                            background: idx === 0 ? "#EFF8F6" : "#FFFFFF",
+                            color: idx === 0 ? "#0F766E" : "#1F2937",
+                            border: idx === 0 ? "1px solid #99F6E4" : "1px solid #E5E7EB",
+                            fontSize: 10.5,
                             fontWeight: 600,
-                            padding: "5px 12px",
+                            padding: "3px 10px",
                             borderRadius: 9999,
-                            boxShadow: "0 3px 10px rgba(15, 23, 42, 0.14)",
+                            boxShadow: "0 2px 6px rgba(15, 23, 42, 0.08)",
                             whiteSpace: "nowrap",
                           }}
                         >
-                          {idx === 0 ? "Main Photo" : "Secondary Photo"}
+                          {idx === 0
+                            ? "Main Photo (#1)"
+                            : idx === 1
+                            ? "Secondary (#2)"
+                            : `Position #${idx + 1}`}
                         </span>
                       )}
 
@@ -1156,7 +1270,7 @@ export default function SourcewizProductFormPage() {
                   : "Upload images"}
               </button>
 
-              {orderedGallery.length > 4 && (
+              {orderedGallery.length > 1 && (
                 <button
                   type="button"
                   onClick={() => setShowAllPhotosModal(true)}
@@ -1169,7 +1283,7 @@ export default function SourcewizProductFormPage() {
                     cursor: "pointer",
                   }}
                 >
-                  Manage all ({orderedGallery.length})
+                  Reorder / Manage ({orderedGallery.length})
                 </button>
               )}
             </div>
@@ -2600,7 +2714,7 @@ export default function SourcewizProductFormPage() {
               }}
             >
               <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
-                All Product Photos ({orderedGallery.length})
+                All Product Photos ({orderedGallery.length}) — Drag or Choose Position
               </h3>
               <button
                 type="button"
@@ -2614,75 +2728,187 @@ export default function SourcewizProductFormPage() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(165px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))",
                 gap: 16,
               }}
             >
-              {orderedGallery.map((im, idx) => (
-                <div
-                  key={im.id}
-                  style={{
-                    border: idx === 0 ? "1.5px solid #1E7E6C" : "1px solid #E5E7EB",
-                    borderRadius: 8,
-                    padding: 10,
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 8,
-                  }}
-                >
+              {orderedGallery.map((im, idx) => {
+                const isDragTarget = dragOverImageId === im.id && draggedImageId !== im.id;
+                return (
                   <div
+                    key={im.id}
+                    draggable={orderedGallery.length > 1}
+                    onDragStart={() => setDraggedImageId(im.id)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragOverImageId !== im.id) setDragOverImageId(im.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverImageId === im.id) setDragOverImageId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (draggedImageId && draggedImageId !== im.id) {
+                        handleMoveImageToPosition(draggedImageId, idx);
+                      }
+                      setDraggedImageId(null);
+                      setDragOverImageId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedImageId(null);
+                      setDragOverImageId(null);
+                    }}
                     style={{
-                      height: 120,
+                      border: isDragTarget
+                        ? "2px dashed #1E7E6C"
+                        : idx === 0
+                        ? "1.5px solid #1E7E6C"
+                        : "1px solid #E5E7EB",
+                      background: isDragTarget ? "#EFF8F6" : "#FFFFFF",
+                      borderRadius: 8,
+                      padding: 10,
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
+                      flexDirection: "column",
+                      gap: 8,
+                      cursor: orderedGallery.length > 1 ? "grab" : "default",
                     }}
                   >
-                    <img
-                      src={im.previewUrl}
-                      alt={im.label}
-                      style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
-                    />
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                    {idx === 0 ? (
-                      <span style={{ fontSize: 11.5, fontWeight: 700, color: "#1E7E6C" }}>
-                        Main Photo
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleSetMainPhoto(im.id)}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 6,
+                      }}
+                    >
+                      <span
                         style={{
-                          border: "1px solid #D1D5DB",
-                          background: "#FFFFFF",
-                          borderRadius: 4,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: idx === 0 ? "#0F766E" : "#475569",
+                          background: idx === 0 ? "#EFF8F6" : "#F1F5F9",
+                          padding: "2px 7px",
+                          borderRadius: 999,
+                        }}
+                      >
+                        {idx === 0 ? "#1 Main" : `#${idx + 1}`}
+                      </span>
+                      {orderedGallery.length > 1 && (
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                          <button
+                            type="button"
+                            title="Move left"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveImageToPosition(im.id, idx - 1)}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              border: "1px solid #D1D5DB",
+                              background: "#FFFFFF",
+                              borderRadius: 4,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: idx === 0 ? "#CBD5E1" : "#374151",
+                              cursor: idx === 0 ? "not-allowed" : "pointer",
+                              padding: 0,
+                            }}
+                          >
+                            ←
+                          </button>
+                          <button
+                            type="button"
+                            title="Move right"
+                            disabled={idx === orderedGallery.length - 1}
+                            onClick={() => handleMoveImageToPosition(im.id, idx + 1)}
+                            style={{
+                              width: 22,
+                              height: 22,
+                              border: "1px solid #D1D5DB",
+                              background: "#FFFFFF",
+                              borderRadius: 4,
+                              fontSize: 11,
+                              fontWeight: 700,
+                              color: idx === orderedGallery.length - 1 ? "#CBD5E1" : "#374151",
+                              cursor:
+                                idx === orderedGallery.length - 1 ? "not-allowed" : "pointer",
+                              padding: 0,
+                            }}
+                          >
+                            →
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        height: 120,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <img
+                        src={im.previewUrl}
+                        alt={im.label}
+                        style={{
+                          maxWidth: "100%",
+                          maxHeight: "100%",
+                          objectFit: "contain",
+                          pointerEvents: "none",
+                        }}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 6,
+                      }}
+                    >
+                      <select
+                        aria-label={`Set position for photo ${idx + 1}`}
+                        value={idx}
+                        onChange={(e) => handleMoveImageToPosition(im.id, Number(e.target.value))}
+                        style={{
+                          height: 26,
                           fontSize: 11.5,
                           fontWeight: 600,
-                          padding: "3px 8px",
+                          color: "#0F766E",
+                          border: "1px solid #D1D5DB",
+                          borderRadius: 5,
+                          background: "#FFFFFF",
+                          padding: "0 6px",
                           cursor: "pointer",
                         }}
                       >
-                        Set Main
+                        {orderedGallery.map((_, posIdx) => (
+                          <option key={posIdx} value={posIdx}>
+                            {posIdx === 0 ? "Pos 1 (Main)" : `Pos ${posIdx + 1}`}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(im.id)}
+                        style={{
+                          border: "none",
+                          background: "none",
+                          color: "#DC2626",
+                          fontSize: 12,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Remove
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(im.id)}
-                      style={{
-                        border: "none",
-                        background: "none",
-                        color: "#DC2626",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      Remove
-                    </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

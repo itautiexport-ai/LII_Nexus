@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { rolesApi, RoleRecord, PermissionRecord, permissionsApi } from "../../roles/api/rolesApi";
 import { usersApi, UserRecord } from "../../users/api/usersApi";
 import { SECTIONS } from "../../../../shared/components/AdminLayout";
+import {
+  CRUD_ACTIONS,
+  CrudAction,
+  NON_DATA_MODULE_KEYS,
+  getModuleCrudRoleName,
+} from "../../../auth/hooks/usePermissions";
 
 export default function PermissionsPage() {
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -43,6 +49,24 @@ export default function PermissionsPage() {
       setStagedRoles(prev => prev.filter(r => r !== roleName));
     } else {
       setStagedRoles(prev => [...prev, roleName]);
+    }
+  };
+
+  const handleToggleCrudAction = (sectionLabel: string, action: CrudAction, isAssigned: boolean) => {
+    const crudRole = getModuleCrudRoleName(sectionLabel, action);
+    const readRole = getModuleCrudRoleName(sectionLabel, "Read");
+    if (isAssigned) {
+      if (action === "Read") {
+        // Removing Read also removes Write, Edit, Delete for this module
+        const allCrud = CRUD_ACTIONS.map((a) => getModuleCrudRoleName(sectionLabel, a));
+        setStagedRoles((prev) => prev.filter((r) => !allCrud.includes(r)));
+      } else {
+        setStagedRoles((prev) => prev.filter((r) => r !== crudRole));
+      }
+    } else {
+      // Enabling Write/Edit/Delete automatically ensures Read is enabled too
+      const toAdd = action === "Read" ? [readRole] : [readRole, crudRole];
+      setStagedRoles((prev) => Array.from(new Set([...prev, ...toAdd])));
     }
   };
 
@@ -115,43 +139,131 @@ export default function PermissionsPage() {
               {SECTIONS.map(section => {
                 const sectionRoleName = `Menu: ${section.label}`;
                 const isSectionAssigned = stagedRoles.includes(sectionRoleName);
+                const supportsCrud = !NON_DATA_MODULE_KEYS.has(section.key);
+                const allCrudRolesForSection = supportsCrud
+                  ? CRUD_ACTIONS.map((a) => getModuleCrudRoleName(section.label, a))
+                  : [];
+                const readRoleForSection = getModuleCrudRoleName(section.label, "Read");
+                const hasAnySubModuleAssigned = stagedRoles.some(
+                  (r) => r === sectionRoleName || r.startsWith(`${sectionRoleName} -> `)
+                );
                 
                 return (
                   <div key={section.key} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: "hidden" }}>
-                    {/* Main Module Checkbox */}
+                    {/* Main Module Checkbox + Granular Read / Write / Edit / Delete Controls */}
                     <div style={{ 
                       padding: "12px 16px", background: isSectionAssigned ? "#f0fdf4" : "#f9fafb", 
-                      borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", gap: 12 
+                      borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 
                     }}>
-                      <input 
-                        type="checkbox" 
-                        checked={isSectionAssigned}
-                        onChange={() => {
-                          const allRolesForSection = [sectionRoleName];
-                          const collectRoles = (items: any[], prefix: string) => {
-                            items.forEach((entry: any) => {
-                              const role = `${prefix} -> ${entry.label}`;
-                              if (entry.items && entry.items.length > 0) {
-                                allRolesForSection.push(role);
-                                collectRoles(entry.items, role);
-                              } else {
-                                allRolesForSection.push(role);
-                              }
-                            });
-                          };
-                          collectRoles(section.items, sectionRoleName);
+                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        <input 
+                          type="checkbox" 
+                          checked={isSectionAssigned}
+                          onChange={() => {
+                            const allRolesForSection = [sectionRoleName];
+                            const collectRoles = (items: any[], prefix: string) => {
+                              items.forEach((entry: any) => {
+                                const role = `${prefix} -> ${entry.label}`;
+                                if (entry.items && entry.items.length > 0) {
+                                  allRolesForSection.push(role);
+                                  collectRoles(entry.items, role);
+                                } else {
+                                  allRolesForSection.push(role);
+                                }
+                              });
+                            };
+                            collectRoles(section.items, sectionRoleName);
 
-                          if (isSectionAssigned) {
-                            // Deselect main module and all its sub-modules
-                            setStagedRoles(prev => prev.filter(r => !allRolesForSection.includes(r)));
-                          } else {
-                            // Select main module and all its sub-modules
-                            setStagedRoles(prev => Array.from(new Set([...prev, ...allRolesForSection])));
-                          }
-                        }}
-                        style={{ width: 16, height: 16, cursor: "pointer" }}
-                      />
-                      <span style={{ fontWeight: 700, fontSize: 15, color: "#111827", textTransform: "uppercase" }}>{section.label} (Main Module)</span>
+                            if (isSectionAssigned) {
+                              // Deselect main module, all its sub-modules, and its CRUD roles
+                              setStagedRoles(prev =>
+                                prev.filter(
+                                  r => !allRolesForSection.includes(r) && !allCrudRolesForSection.includes(r)
+                                )
+                              );
+                            } else {
+                              // Select main module & sub-modules + default Read permission for data modules
+                              setStagedRoles(prev =>
+                                Array.from(
+                                  new Set([
+                                    ...prev,
+                                    ...allRolesForSection,
+                                    ...(supportsCrud ? [readRoleForSection] : []),
+                                  ])
+                                )
+                              );
+                            }
+                          }}
+                          style={{ width: 16, height: 16, cursor: "pointer" }}
+                        />
+                        <span style={{ fontWeight: 700, fontSize: 15, color: "#111827", textTransform: "uppercase" }}>{section.label} (Main Module)</span>
+                      </div>
+
+                      {supportsCrud && (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            flexWrap: "wrap",
+                            opacity: hasAnySubModuleAssigned ? 1 : 0.6,
+                          }}
+                        >
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", marginRight: 2 }}>
+                            Access Rights:
+                          </span>
+                          {CRUD_ACTIONS.map((action) => {
+                            const crudRoleName = getModuleCrudRoleName(section.label, action);
+                            const isChecked = stagedRoles.includes(crudRoleName);
+                            const badgeColors: Record<CrudAction, { bg: string; border: string; text: string }> = {
+                              Read: { bg: "#ecfdf5", border: "#6ee7b7", text: "#047857" },
+                              Write: { bg: "#eff6ff", border: "#93c5fd", text: "#1d4ed8" },
+                              Edit: { bg: "#fffbeb", border: "#fcd34d", text: "#b45309" },
+                              Delete: { bg: "#fef2f2", border: "#fca5a5", text: "#b91c1c" },
+                            };
+                            const palette = badgeColors[action];
+                            return (
+                              <label
+                                key={action}
+                                title={
+                                  action === "Read"
+                                    ? `Allow viewing ${section.label}`
+                                    : action === "Write"
+                                      ? `Allow adding / creating / uploading in ${section.label}`
+                                      : action === "Edit"
+                                        ? `Allow editing records in ${section.label}`
+                                        : `Allow deleting records in ${section.label}`
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "4px 10px",
+                                  borderRadius: 999,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                  userSelect: "none",
+                                  background: isChecked ? palette.bg : "#ffffff",
+                                  border: `1px solid ${isChecked ? palette.border : "#d1d5db"}`,
+                                  color: isChecked ? palette.text : "#4b5563",
+                                  transition: "all 0.15s ease",
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() =>
+                                    handleToggleCrudAction(section.label, action, isChecked)
+                                  }
+                                  style={{ width: 13, height: 13, cursor: "pointer", margin: 0 }}
+                                />
+                                <span>{action}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Sub Modules Checkboxes */}

@@ -590,6 +590,35 @@ export default function AdminLayout() {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("lii_sidebar_collapsed") === "true";
   });
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    try {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // ignore cancelled prompt
+    } finally {
+      setDeferredInstallPrompt(null);
+    }
+  };
 
   function toggleSidebarCollapsed() {
     setSidebarCollapsed((prev) => {
@@ -763,7 +792,52 @@ export default function AdminLayout() {
               )}
             </svg>
           </button>
+          <button
+            type="button"
+            className="global-back-btn"
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate("/admin");
+              }
+            }}
+            title="Go back to previous page"
+            aria-label="Go back to previous page"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+            <span>Back</span>
+          </button>
           <div style={{ flex: 1 }} />
+          {deferredInstallPrompt && (
+            <button
+              type="button"
+              onClick={handleInstallPwa}
+              title="Install LII Nexus as App"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                height: 34,
+                padding: "0 12px",
+                marginRight: 10,
+                borderRadius: 8,
+                border: "1px solid #99f6e4",
+                background: "#f0fdfa",
+                color: "#0f766e",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <span>📲</span>
+              <span>Install App</span>
+            </button>
+          )}
           <JarvisVoiceOrb />
           <NotificationBell />
           {/* User profile in top-right */}
@@ -942,6 +1016,28 @@ const SIDEBAR_STYLES = `
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
   .sidebar-toggle-btn:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  .global-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    margin-left: 10px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .global-back-btn:hover {
     background: #f1f5f9;
     border-color: #cbd5e1;
     color: #0f172a;

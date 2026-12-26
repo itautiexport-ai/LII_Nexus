@@ -202,3 +202,53 @@ export function useCanViewAllLeads(): boolean {
 }
 
 
+
+export type CrudAction = "Read" | "Write" | "Edit" | "Delete";
+export const CRUD_ACTIONS: CrudAction[] = ["Read", "Write", "Edit", "Delete"];
+
+/**
+ * Modules that are strictly AI / Dashboards / Read-only Reports (no data creation/editing).
+ * Granular Read / Write / Edit / Delete toggles are NOT applied to these modules.
+ */
+export const NON_DATA_MODULE_KEYS = new Set(["jarvis", "dashboard", "reports"]);
+
+export function getModuleCrudRoleName(moduleLabel: string, action: CrudAction): string {
+  return `CRUD: ${moduleLabel} -> ${action}`;
+}
+
+/**
+ * Returns granular Read / Write / Edit / Delete permissions for a data module
+ * (e.g. "Laxmi Gallery", "Sales & CRM", "Order Management", etc.).
+ * - System Admin always gets full Read, Write, Edit, Delete.
+ * - Other users get exactly the actions granted via `CRUD: <Module> -> <Action>` roles.
+ */
+export function useModuleCrudPermissions(moduleLabel: string): {
+  canRead: boolean;
+  canWrite: boolean;
+  canEdit: boolean;
+  canDelete: boolean;
+} {
+  const user = useAuthStore((s) => s.user);
+  const isSysAdmin = useIsSystemAdmin();
+
+  if (isSysAdmin) {
+    return { canRead: true, canWrite: true, canEdit: true, canDelete: true };
+  }
+
+  const roles = (user?.roles || []).map((r) => r.trim().toLowerCase());
+  const prefix = `crud: ${moduleLabel.trim().toLowerCase()} -> `;
+  const hasRead = roles.includes(`${prefix}read`);
+  const hasWrite = roles.includes(`${prefix}write`);
+  const hasEdit = roles.includes(`${prefix}edit`);
+  const hasDelete = roles.includes(`${prefix}delete`);
+  const hasExplicitCrud = hasRead || hasWrite || hasEdit || hasDelete;
+  const menuPrefix = `menu: ${moduleLabel.trim().toLowerCase()}`;
+  const hasMenuAccess = roles.some((r) => r === menuPrefix || r.startsWith(`${menuPrefix} ->`));
+
+  return {
+    canRead: hasRead || hasWrite || hasEdit || hasDelete || (!hasExplicitCrud && hasMenuAccess),
+    canWrite: hasWrite,
+    canEdit: hasEdit,
+    canDelete: hasDelete,
+  };
+}
