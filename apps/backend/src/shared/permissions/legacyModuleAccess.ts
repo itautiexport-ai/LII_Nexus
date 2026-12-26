@@ -1,8 +1,8 @@
 import {pool} from "../../infrastructure/database/mysql/connection";
 import {apiCrudRule} from "../utils/moduleCrudRoutes";
-import {CRUD_ACTIONS, CrudAction, ModuleAccessBaseline, isCrudSystemAdmin, isModuleCrudConfigured, resolveModuleCrudAccess} from "../utils/moduleCrud";
+import {CRUD_ACTIONS, CrudAction, ModuleAccessBaseline, isCrudSystemAdmin, isModuleCrudConfigured, resolveModuleCrudAccess, expandLegacyMenuRoles} from "../utils/moduleCrud";
 
-export const MODULE_LABELS = ["Kiki AI","Administration","Resource Center","Task Center","Laxmi Gallery","DPR Management","Machine Shop","Finishing","Sales & CRM","Shipping & Dispatch","QMS","Costing & Estimation","Manufacturing Insight","Material Inward","Executive Meetings","HR","Maintenance","Order Management","Production Planning","Performance Evaluation","Reports"];
+export const MODULE_LABELS = ["Kiki AI","Administration","Buyer Creation","Resource Center","Task Center","Laxmi Gallery","Production","Machine Shop","Finishing","Sales & CRM","Shipping & Dispatch","QMS","Costing & Estimation","Manufacturing Insight","Material Inward","Executive Meetings","HR","Maintenance","Order Management","Production Planning","Performance Evaluation","Reports"];
 interface Guard {kind:"permission"|"admin"|"system"; key?:string}
 export interface AccessRoute {module:string; actions:CrudAction[]; guards:Guard[]}
 export interface LegacyUser {id:string;email:string;roles:string[];permissions:string[];designations:string[]}
@@ -29,13 +29,17 @@ export function deriveExistingAccess(user:LegacyUser,routes:AccessRoute[]):Modul
  return Object.fromEntries(MODULE_LABELS.map(label=>{
   if(system||isModuleCrudConfigured(user.roles,label))return[label,resolveModuleCrudAccess(user,label)];
   const menuLabels=label==="Laxmi Gallery"?[label,"Product Catalogue 2.0"]:[label];
-  const visible=menuLabels.some(name=>user.roles.some(r=>r===`Menu: ${name}`||r.startsWith(`Menu: ${name} -> `)));
+  const visible=menuLabels.some(name=>expandLegacyMenuRoles(user.roles).some(r=>r===`Menu: ${name}`||r.startsWith(`Menu: ${name} -> `)));
   const access={canRead:false,canWrite:false,canEdit:false,canDelete:false};
   if(visible)for(const action of CRUD_ACTIONS) {
     access[`can${action}` as keyof typeof access]=action==="Delete"?false:routes.some(route=>route.module===label&&route.actions.includes(action)&&route.guards.every(guard=>canPass(guard,action)));
   }
   // QMS currently saves inspection records in the browser; no edit/delete handlers exist there.
   if(visible&&label==="QMS"){access.canRead=true;access.canWrite=true;}
+  if (label === "Buyer Creation" && isModuleCrudConfigured(user.roles,"Administration")) {
+    const legacy = resolveModuleCrudAccess(user,"Administration");
+    for (const key of Object.keys(access) as Array<keyof typeof access>) access[key] = access[key] && legacy[key];
+  }
   return[label,access];
  }));
 }

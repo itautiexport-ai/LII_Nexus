@@ -1,3 +1,4 @@
+import { requireSystemAdmin } from "../../../../shared/middlewares/rbac.middleware";
 import { requireGalleryAction } from "../../../../shared/middlewares/gallery-crud.middleware";
 import { Router } from "express";
 import { CatalogueShareController } from "../controllers/CatalogueShareController";
@@ -66,6 +67,17 @@ router.put("/live-manufacturing/stage", authMiddleware, asyncHandler(invoiceCont
 // Laxmi Gallery: List Products Authorize & Approve workflow
 router.get("/product-approvals", authMiddleware, requireGalleryAction("Read"), asyncHandler(invoiceController.listProductApprovals));
 router.put("/product-approvals/:productId", authMiddleware, requireGalleryAction("Edit"), asyncHandler(invoiceController.updateProductApproval));
+
+// Laxmi Gallery: Photo Offer Excel Export (with embedded product images & logo)
+router.post("/export-photo-offer-excel", authMiddleware, asyncHandler(invoiceController.exportPhotoOfferExcel));
+
+// Production: Sampling Management (Requests, List of Samples, Sampling Tracker)
+router.get("/sampling-requests", authMiddleware, asyncHandler(invoiceController.listSamplingRequests));
+router.get("/sampling-requests/:id", authMiddleware, asyncHandler(invoiceController.getSamplingRequest));
+router.post("/sampling-requests", authMiddleware, asyncHandler(invoiceController.saveSamplingRequest));
+router.put("/sampling-requests/:id", authMiddleware, asyncHandler(invoiceController.saveSamplingRequest));
+router.patch("/sampling-requests/:id/status", authMiddleware, asyncHandler(invoiceController.updateSamplingStatus));
+router.delete("/sampling-requests/:id", authMiddleware, requireSystemAdmin(), asyncHandler(invoiceController.deleteSamplingRequest));
 
 // Public routes for buyers to view shared presentations
 router.get("/shared-decks/:token", asyncHandler(controller.getSharedDeckByToken));

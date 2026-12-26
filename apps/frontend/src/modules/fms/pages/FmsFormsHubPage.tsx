@@ -17,6 +17,11 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
 
   const handleFileUpload = async (fieldName: string, file: File | undefined) => {
     if (!file) return;
+    const MAX_FMS_UPLOAD_BYTES = 30 * 1024 * 1024;
+    if (file.size > MAX_FMS_UPLOAD_BYTES) {
+      alert("File is larger than 30 MB. Maximum allowed upload size is 30 MB.");
+      return;
+    }
     setUploadingFields((prev) => ({ ...prev, [fieldName]: true }));
     try {
       const fd = new FormData();
@@ -33,9 +38,13 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
           mimetype: uploaded?.mimetype || file.type,
         },
       }));
-    } catch (err) {
+    } catch (err: any) {
       console.error("File upload failed:", err);
-      alert("Failed to upload file. Please try again.");
+      const msg =
+        err?.response?.data?.error?.message ||
+        err?.response?.data?.message ||
+        "Failed to upload file. Please try again.";
+      alert(msg);
     } finally {
       setUploadingFields((prev) => ({ ...prev, [fieldName]: false }));
     }
@@ -133,13 +142,24 @@ export function GenericFmsForm({ fms }: { fms: FmsManager }) {
                     type="file"
                     accept={
                       field.type === "image"
-                        ? "image/*"
+                        ? "image/*,.heic,.heif"
                         : field.type === "document"
-                          ? ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx"
+                          ? ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.ppt,.pptx,image/*"
                           : undefined
                     }
-                    onChange={(e) => handleFileUpload(field.name, e.target.files?.[0])}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      handleFileUpload(field.name, f);
+                      e.target.value = "";
+                    }}
                   />
+                  <div style={{ marginTop: 6, fontSize: 11.5, color: "#64748b" }}>
+                    {field.type === "image"
+                      ? "Supports Images (JPG, PNG, WEBP, HEIC) — Max 30 MB"
+                      : field.type === "document"
+                        ? "Supports PDF, Excel (.xlsx/.xls/.csv), Word, Images — Max 30 MB"
+                        : "Supports Images, PDF, Excel, Word & all files — Max 30 MB"}
+                  </div>
                   {uploadingFields[field.name] && (
                     <div style={{ marginTop: 8, fontSize: 12.5, color: "#2563eb", fontWeight: 600 }}>
                       Uploading...

@@ -11,7 +11,7 @@ assert.equal(routes.length,4);assert.equal(routes[0].guards[0].key,'identity.use
 const before=JSON.stringify(user),baseline=deriveExistingAccess(user,routes);
 assert.deepEqual(baseline.Administration,{canRead:true,canWrite:false,canEdit:false,canDelete:false});
 assert.deepEqual(baseline.HR,{canRead:false,canWrite:false,canEdit:false,canDelete:false});
-assert.equal(MODULE_LABELS.length,21);assert.equal(Object.keys(baseline).length,21);
+assert.equal(MODULE_LABELS.length,22);assert.equal(Object.keys(baseline).length,22);
 assert.equal(JSON.stringify(user),before);
 assert.equal(moduleCrudDenial(user,'/users','POST'),null,'Initialization must not invent a new restriction; old endpoint guard is authoritative');
 assert.equal(displayModuleCrudAccess(user,'Administration',baseline).canWrite,false);
@@ -26,5 +26,5 @@ assert.deepEqual(deriveExistingAccess(explicit,routes).Administration,{canRead:f
 const nested=express.Router();nested.use('/api/v1',router);assert.deepEqual(collectAccessRoutes(nested),routes);
 assert.equal(requirePermission('identity.user.create').nexusRbac.key,'identity.user.create');
 assert.equal(fs.readFileSync('src/shared/utils/moduleCrud.ts','utf8'),fs.readFileSync('../frontend/src/shared/utils/moduleCrud.ts','utf8'));
-console.log('PASS: actual router guards -> existing role/menu matrix; Read-only user; Admin designation; System Admin; deny-all; 21 modules; nested mounts; no role changes or new default grants; first direct edit preserves unchecked actions and unrelated roles.');
+console.log('PASS: actual router guards -> existing role/menu matrix; Read-only user; Admin designation; System Admin; deny-all; 22 modules; nested mounts; no role changes or new default grants; first direct edit preserves unchecked actions and unrelated roles.');
 require('../dist/infrastructure/database/mysql/connection').pool.end();

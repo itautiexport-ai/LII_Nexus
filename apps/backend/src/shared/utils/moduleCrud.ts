@@ -7,7 +7,7 @@ export function getModuleCrudRoleName(moduleLabel: string, action: CrudAction | 
   return `CRUD: ${moduleLabel} -> ${action}`;
 }
 function labels(moduleLabel: string): string[] {
-  return moduleLabel === "Laxmi Gallery" ? [moduleLabel, "Product Catalogue 2.0"] : [moduleLabel];
+  return moduleLabel === "Laxmi Gallery" ? [moduleLabel, "Product Catalogue 2.0"] : (moduleLabel === "Production" || moduleLabel === "DPR Management") ? ["Production","DPR Management"] : [moduleLabel];
 }
 export function isCrudSystemAdmin(user?: CrudUser | null): boolean {
   const email = (user?.email || "").trim().toLowerCase();
@@ -52,4 +52,20 @@ export function toggleRecordedModuleAction(roles: string[], label: string, actio
     next = [...roles, getModuleCrudRoleName(label,"Configured"), ...CRUD_ACTIONS.filter(key => current[`can${key}` as keyof ModuleCrudAccess]).map(key => getModuleCrudRoleName(label,key))];
   }
   return toggleModuleCrudAction(next,label,action,assigned);
+}
+
+// Navigation aliases are computed, never assigned to users or saved as new roles.
+export function expandLegacyMenuRoles(roles: string[]): string[] {
+  const result = new Set(roles);
+  for (const role of roles) {
+    if (role === "Menu: DPR Management" || role === "Menu: DPR Management -> DPR Entry") {
+      result.add("Menu: Production -> DPR Management");
+      result.add("Menu: Production -> DPR Management -> DPR Entry");
+    }
+    if (["Menu: Administration","Menu: Administration -> Master Data","Menu: Administration -> Master Data -> Buyers"].includes(role)) {
+      result.add("Menu: Buyer Creation -> List of Buyers");
+      result.add("Menu: Buyer Creation -> Add Buyer");
+    }
+  }
+  return [...result];
 }

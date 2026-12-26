@@ -1,4 +1,4 @@
-import { isModuleCrudConfigured, resolveModuleCrudAccess } from "../utils/moduleCrud";
+import { isModuleCrudConfigured, resolveModuleCrudAccess, expandLegacyMenuRoles } from "../utils/moduleCrud";
 import { LoadStatus } from "./LoadStatus";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -88,13 +88,21 @@ export const SECTIONS: NavSection[] = [
           { label: "Module Weights", to: "/admin/module-weights" },
           { label: "Machine Targets", to: "/admin/machine-targets" },
           { label: "Machine Names", to: "/admin/machines-products" },
-          { label: "Buyers", to: "/admin/buyers" },
           { label: "Finish Codes", to: "/admin/finish-codes" },
           { label: "QC Names", to: "/admin/qc-names" },
           { label: "Weights", to: "/admin/module-weights" },
           { label: "PPT Themes & Front Pages", to: "/admin/ppt-themes" },
         ]
       }
+    ],
+  },
+  {
+    key: "buyer-creation",
+    label: "Buyer Creation",
+    allowedRoles: ["System Admin", "Merchant", "CEO", "HOD"],
+    items: [
+      { label: "Add Buyer", to: "/admin/buyer-creation/add" },
+      { label: "List of Buyers", to: "/admin/buyer-creation/list" },
     ],
   },
   {
@@ -111,6 +119,19 @@ export const SECTIONS: NavSection[] = [
       { label: "Forms",            to: "/admin/resource-center/forms" },
       { label: "Templates",        to: "/admin/resource-center/templates" },
       { label: "Manuals",          to: "/admin/resource-center/manuals" },
+    ],
+  },
+  {
+    key: "sourcewiz",
+    label: "Laxmi Gallery",
+    items: [
+      { label: "Add Products", to: "/admin/sourcewiz/product-details/add" },
+      { label: "List Products", to: "/admin/sourcewiz/list-products" },
+      { label: "Products", to: "/admin/sourcewiz/products" },
+      { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
+      { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
+      { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
+      { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
     ],
   },
   {
@@ -159,24 +180,26 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
-    key: "sourcewiz",
-    label: "Laxmi Gallery",
-    items: [
-      { label: "Add Products", to: "/admin/sourcewiz/product-details/add" },
-      { label: "List Products", to: "/admin/sourcewiz/list-products" },
-      { label: "Products", to: "/admin/sourcewiz/products" },
-      { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
-      { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
-      { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
-      { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
-    ],
-  },
-  {
-    key: "dpr-management",
-    label: "DPR Management",
+    key: "production",
+    label: "Production",
     allowedRoles: ["System Admin", "DPR Management Access", "DPR Management"],
     items: [
-      { label: "DPR Entry", to: "/admin/dpr-entry" },
+      {
+        label: "Sampling Management",
+        to: "/admin/production/sampling-request",
+        items: [
+          { label: "Sampling Request", to: "/admin/production/sampling-request" },
+          { label: "List of Samples", to: "/admin/production/list-samples" },
+          { label: "Sampling Tracker", to: "/admin/production/sampling-tracker" },
+        ],
+      },
+      {
+        label: "DPR Management",
+        to: "/admin/dpr-entry",
+        items: [
+          { label: "DPR Entry", to: "/admin/dpr-entry" },
+        ],
+      },
     ],
   },
   {
@@ -321,8 +344,10 @@ export const SECTIONS: NavSection[] = [
     allowedRoles: ["System Admin", "HR", "CEO", "HOD", "HR Admin", "Help Ticket Access"],
     items: [
       { label: "Manpower Details", to: "/admin/hr/manpower-details" },
+      { label: "Salaries", to: "/admin/hr/salaries" },
       { label: "Attendance Calculator", to: "/admin/hr/attendance-calculator" },
       { label: "Weekly Payroll", to: "/admin/hr/weekly-payroll" },
+      { label: "View Salary", to: "/admin/hr/salary-records" },
       { label: "Monthly Salary Sheet", to: "/admin/hr/monthly-salary-sheet" },
       { label: "Notices", to: "/admin/hr/notices" },
       { label: "Annual Training Planner", to: "/admin/hr/annual-training-planner" },
@@ -440,7 +465,8 @@ export const SECTIONS: NavSection[] = [
         label: "Production",
         items: [
           { label: "Daily Report", to: "/admin/reports/daily-report" },
-          { label: "Production Report", to: "/admin/reports/daily-production" },
+          { label: "Daily Report", to: "/admin/reports/daily-production" },
+          { label: "EM Report", to: "/admin/reports/em-production" },
           { label: "Detailed DPR", to: "/admin/reports/detailed-production" },
         ]
       },
@@ -589,6 +615,35 @@ export default function AdminLayout() {
     if (typeof window === "undefined") return false;
     return window.localStorage.getItem("lii_sidebar_collapsed") === "true";
   });
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    const onAppInstalled = () => {
+      setDeferredInstallPrompt(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallPwa = async () => {
+    if (!deferredInstallPrompt) return;
+    try {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // ignore cancelled prompt
+    } finally {
+      setDeferredInstallPrompt(null);
+    }
+  };
 
   function toggleSidebarCollapsed() {
     setSidebarCollapsed((prev) => {
@@ -640,7 +695,7 @@ export default function AdminLayout() {
       <nav className="sidebar-nav">
         {SECTIONS.filter(section => {
           if (!user) return false;
-          const userRoles = user.roles || [];
+          const userRoles = expandLegacyMenuRoles(user.roles || []);
 
           // System Admin bypasses all checks
           if (userRoles.includes("System Admin")) {
@@ -655,7 +710,7 @@ export default function AdminLayout() {
           const isSectionActive = activeSectionKey === section.key;
 
           // Filter section.items based on user roles
-          const userRoles = user?.roles || [];
+          const userRoles = expandLegacyMenuRoles(user?.roles || []);
           const isSystemAdmin = userRoles.includes("System Admin");
           const sectionRolePrefix = `Menu: ${section.label}`;
 
@@ -823,7 +878,52 @@ export default function AdminLayout() {
               )}
             </svg>
           </button>
+          <button
+            type="button"
+            className="global-back-btn"
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate("/admin");
+              }
+            }}
+            title="Go back to previous page"
+            aria-label="Go back to previous page"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+            <span>Back</span>
+          </button>
           <div style={{ flex: 1 }} />
+          {deferredInstallPrompt && (
+            <button
+              type="button"
+              onClick={handleInstallPwa}
+              title="Install LII Nexus as App"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                height: 34,
+                padding: "0 12px",
+                marginRight: 10,
+                borderRadius: 8,
+                border: "1px solid #99f6e4",
+                background: "#f0fdfa",
+                color: "#0f766e",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            >
+              <span>📲</span>
+              <span>Install App</span>
+            </button>
+          )}
           <JarvisVoiceOrb />
           <NotificationBell />
           {/* User profile in top-right */}
@@ -960,6 +1060,28 @@ const SIDEBAR_STYLES = `
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
   .sidebar-toggle-btn:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  .global-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    margin-left: 10px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .global-back-btn:hover {
     background: #f1f5f9;
     border-color: #cbd5e1;
     color: #0f172a;

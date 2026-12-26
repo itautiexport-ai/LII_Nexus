@@ -1,3 +1,4 @@
+import { axiosInstance } from "../../../services/api/axiosInstance";
 import { productPrice } from "./productValues";
 
 import { CatalogProductItem, PresentationFieldsConfig, DEFAULT_PRESENTATION_FIELDS } from "./pptxExport";
@@ -6,13 +7,76 @@ export interface ExportExcelOptions {
   deckTitle?: string;
   customerName?: string;
   includePricing?: boolean;
+  paymentTerms?: string;
   fields?: Partial<PresentationFieldsConfig>;
+}
+
+function photoOfferProduct(product: CatalogProductItem, options: ExportExcelOptions) {
+  const fields = { ...DEFAULT_PRESENTATION_FIELDS, ...(options.includePricing !== undefined ? {includePricing: options.includePricing} : {}), ...options.fields };
+  const price = fields.includePricing ? productPrice(product) : null;
+  return {
+    id: fields.includeSku ? product.id : undefined,
+    sku: fields.includeSku ? product.sku : undefined,
+    name: product.name,
+    image: product.image,
+    images: product.images,
+    category: fields.includeCategory ? product.category : undefined,
+    subCategory: fields.includeCategory ? product.subCategory : undefined,
+    collectionName: fields.includeCollection ? product.collectionName : undefined,
+    color: product.color,
+    material: fields.includeMaterial ? product.material : undefined,
+    sizeCm: fields.includeDimensions ? product.sizeCm : undefined,
+    metalFinish: fields.includeMetalFinish ? product.metalFinish : undefined,
+    woodFinish: fields.includeWoodFinish ? product.woodFinish : undefined,
+    cbm: fields.includeCbm ? product.cbm : undefined,
+    sellingPrice: price?.amount,
+    sellingPriceCurrency: price?.currency,
+    fullDetails: { cbm: fields.includeCbm ? product.fullDetails?.cbm : undefined }
+  };
+}
+
+async function downloadPhotoOfferExcelFromBackend(
+  products: CatalogProductItem[],
+  options: ExportExcelOptions = {}
+): Promise<boolean> {
+  const { deckTitle = "PHOTO_OFFER", customerName = "", paymentTerms = "" } = options;
+  try {
+    const res = await axiosInstance.post(
+      "/catalogue/export-photo-offer-excel",
+      {
+        products: products.map(product => photoOfferProduct(product, options)),
+        deckTitle,
+        customerName,
+        paymentTerms,
+      },
+      { responseType: "blob" }
+    );
+    const blob = new Blob([res.data], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const sanitizedTitle =
+      (customerName ? `${customerName}_` : "") +
+      deckTitle.replace(/[^a-zA-Z0-9_-]/g, "_");
+    a.href = url;
+    a.download = `${sanitizedTitle}_PHOTO_OFFER_${new Date().toISOString().split("T")[0]}.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 1500);
+    return true;
+  } catch (err) {
+    console.warn("Photo Offer export unavailable; using the local Excel writer.");
+    return false;
+  }
 }
 
 export async function exportProductsToExcel(
   products: CatalogProductItem[],
   options: ExportExcelOptions = {}
 ): Promise<void> {
+  if (await downloadPhotoOfferExcelFromBackend(products, options)) return;
   const XLSX = await import("xlsx");
   const {
     deckTitle = "LII_Product_Catalogue",

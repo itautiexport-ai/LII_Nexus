@@ -46,7 +46,7 @@ function elements(){cursor=0;const result=[];function visit(element){if(Array.is
 function input(name){return elements().find(el=>el.type==='input'&&el.props['aria-label']===name).props}
 function save(){return elements().find(el=>el.type==='button'&&el.props.children==='Save Permissions').props.onClick()}
 (async()=>{
- assert.equal(sections.length,21);
+ assert.equal(sections.length,22);
  assert.equal(elements().some(el=>String(el.props?.['aria-label']||'').startsWith('Custom actions')),false);
  for(const section of sections)for(const action of policy.CRUD_ACTIONS)assert.equal(input(action+' access for '+section.label).disabled,action==='Delete');
  assert.equal(input('Read access for '+label).checked,true);
@@ -69,5 +69,5 @@ function save(){return elements().find(el=>el.type==='button'&&el.props.children
  states[6]=false;
  assert.equal(input('Read access for '+label).disabled,true);
  const count=calls.length;await save();assert.equal(calls.length,count);
- console.log('PASS: all 21 modules have direct controls without Custom access; existing saved access is shown; unchanged Save assigns nothing; first edit preserves unselected rights; deny-all, unrelated roles and loading failure safety. Mock APIs only.');
+ console.log('PASS: all 22 modules have direct controls without Custom access; existing saved access is shown; unchanged Save assigns nothing; first edit preserves unselected rights; deny-all, unrelated roles and loading failure safety. Mock APIs only.');
 })().catch(error=>{console.error(error);process.exitCode=1});

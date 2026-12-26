@@ -36,7 +36,7 @@ export interface DprEntryRecord {
 }
 
 export const dprApi = {
-  async list(params: { entryDate?: string; factoryDepartmentId?: string } = {}) {
+  async list(params: { entryDate?: string; factoryDepartmentId?: string; page?:number; pageSize?:number } = {}) {
     const res = await axiosInstance.get("/dpr-entries", { params: { page: 1, pageSize: 1000, ...params } });
     return { items: res.data.data as DprEntryRecord[], totalItems: res.data.meta.totalItems as number };
   },

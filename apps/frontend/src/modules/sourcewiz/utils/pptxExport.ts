@@ -541,25 +541,49 @@ export async function generateProductPptx(
     throw new Error("No products selected to generate PowerPoint presentation.");
   }
 
-  const totalDeckSlides = (fields.includeCoverSlide ? 1 : 0) + products.length + (fields.includeClosingSlide ? 1 : 0);
+  const includeCover = Boolean(fields.includeCoverSlide && options.frontPageImageUrl);
+  const totalDeckSlides = (includeCover ? 1 : 0) + products.length;
   let slideNumber = 0;
 
-  onProgress?.(0, totalDeckSlides, `Initializing ${theme.name} theme...`);
+  onProgress?.(0, totalDeckSlides, `Preparing Laxmi Ideal Interiors Catalogue...`);
 
   const { default: pptxgen } = await import("pptxgenjs");
   const pptx = new pptxgen();
   pptx.layout = "LAYOUT_16x9";
-  pptx.author = "LII Performance Nexus";
-  pptx.company = "LII Exports";
-  pptx.title = `LII Exports - ${deckTitle}`;
-  pptx.subject = `B2B Product Catalogue Deck (${theme.name})`;
+  pptx.author = "Laxmi Ideal Interiors";
+  pptx.company = "Laxmi Ideal Interiors";
+  pptx.title = `Laxmi Ideal Interiors - ${deckTitle}`;
+  pptx.subject = `Product Catalogue (${customerName || "Buyer"})`;
 
   const totalCbm = products.reduce((acc, p) => acc + (Number(p.cbm) || 0), 0);
 
+  // Pre-load Laxmi Ideal Interiors bottom-right logo once
+  const laxmiLogoBase64 = await toBase64DataUrl("/logo.jpg");
+
+  // Helper: extract ordered image URLs for a product (respecting custom #1, #2, #3 order)
+  const extractOrderedProductImages = (item: CatalogProductItem): string[] => {
+    const out: string[] = [];
+    const pushUrl = (raw: any) => {
+      const u =
+        typeof raw === "string"
+          ? raw.trim()
+          : String(raw?.url || raw?.previewUrl || raw?.src || "").trim();
+      if (u && !out.includes(u)) out.push(u);
+    };
+    if (Array.isArray(item.images) && item.images.length > 0) {
+      const sorted = [...item.images].sort((a: any, b: any) =>
+        a?.isMain ? -1 : b?.isMain ? 1 : 0
+      );
+      sorted.forEach(pushUrl);
+    }
+    if (item.image) pushUrl(item.image);
+    return out;
+  };
+
   // -------------------------------------------------------------
-  // SLIDE 1: COVER SLIDE
+  // OPTIONAL COVER SLIDE (only if user explicitly selected a custom Front Page)
   // -------------------------------------------------------------
-  if (fields.includeCoverSlide) {
+  if (includeCover) {
     slideNumber++;
     onProgress?.(slideNumber, totalDeckSlides, "Creating Cover Slide...");
     const coverSlide = pptx.addSlide();
@@ -776,314 +800,173 @@ export async function generateProductPptx(
   }
 
   // -------------------------------------------------------------
-  // SLIDES 2..N: PRODUCT SLIDES
+  // PRODUCT SLIDES — OFFICIAL LAXMI IDEAL INTERIORS CATALOGUE FORMAT
   // -------------------------------------------------------------
   for (let idx = 0; idx < products.length; idx++) {
     const p = products[idx];
     slideNumber++;
-    onProgress?.(slideNumber, totalDeckSlides, `Building Slide ${slideNumber} (${p.sku})...`);
+    onProgress?.(slideNumber, totalDeckSlides, `Building Slide ${slideNumber} (${p.sku || p.id})...`);
 
     const pSlide = pptx.addSlide();
-    pSlide.background = { color: theme.product.bg };
+    pSlide.background = { color: "FFFFFF" };
 
-    // 1. Category / Subcategory Tag
-    if (fields.includeCategory) {
-      pSlide.addText(`${(p.category || "FURNITURE").toUpperCase()} • ${(p.subCategory || "GENERAL").toUpperCase()}`, {
-        x: 5.3,
-        y: 0.4,
-        w: 4.2,
-        h: 0.25,
-        fontSize: 10,
-        bold: true,
-        color: theme.product.categoryColor,
-      });
-    }
-
-    // 2. Product Name
-    pSlide.addText(p.name || "Product Item", {
-      x: 5.3,
-      y: fields.includeCategory ? 0.65 : 0.45,
-      w: 4.2,
-      h: 0.65,
-      fontSize: 17,
-      bold: true,
-      color: theme.product.titleColor,
-      valign: "top",
+    // Top & Bottom thin warm brown horizontal lines (#8C735B)
+    pSlide.addShape(pptx.ShapeType.line, {
+      x: 0.0,
+      y: 0.28,
+      w: 9.52,
+      h: 0,
+      line: { color: "8C735B", width: 1.25 },
+    });
+    pSlide.addShape(pptx.ShapeType.line, {
+      x: 0.0,
+      y: 5.34,
+      w: 9.52,
+      h: 0,
+      line: { color: "8C735B", width: 1.25 },
     });
 
-    // 3. Price & SKU Card
-    const showCard = fields.includePricing || fields.includeMoq || fields.includeSku || fields.includeStockStatus;
-    const cardY = fields.includeCategory ? 1.35 : 1.15;
-    if (showCard) {
-      pSlide.addShape(pptx.ShapeType.roundRect, {
-        x: 5.3,
-        y: cardY,
-        w: 4.2,
-        h: 0.65,
-        fill: { color: theme.product.priceCardBg },
-        line: { color: theme.product.priceCardBorder, width: 1 },
-      });
+    // Resolve ordered product images (#1 Left Hero, #2 Top-Right Angle, #3 Top-Right Close-up)
+    const orderedUrls = extractOrderedProductImages(p);
+    const img1Base64 = orderedUrls[0] ? await toBase64DataUrl(orderedUrls[0]) : null;
+    const img2Base64 = orderedUrls[1] ? await toBase64DataUrl(orderedUrls[1]) : null;
+    const img3Base64 = orderedUrls[2] ? await toBase64DataUrl(orderedUrls[2]) : null;
 
-      if (fields.includePricing) {
-        pSlide.addText(formatProductPrice(p), {
-          x: 5.45,
-          y: cardY + 0.05,
-          w: 2.2,
-          h: 0.35,
-          fontSize: 14,
-          bold: true,
-          color: theme.product.priceColor,
-        });
-        if (fields.includeMoq) {
-          pSlide.addText(`MOQ: ${formatProductNumber(p.moq)} Pcs`, {
-            x: 5.45,
-            y: cardY + 0.37,
-            w: 2.2,
-            h: 0.22,
-            fontSize: 8.5,
-            color: theme.product.skuColor,
-          });
-        }
-      } else if (fields.includeMoq) {
-        pSlide.addText(`MOQ: ${formatProductNumber(p.moq)} Pcs`, {
-          x: 5.45,
-          y: cardY + 0.15,
-          w: 2.2,
-          h: 0.35,
-          fontSize: 12,
-          bold: true,
-          color: theme.product.priceColor,
-        });
-      }
-
-      const rightLines: string[] = [];
-      if (fields.includeSku) rightLines.push(`SKU: ${p.sku}`);
-      if (fields.includeStockStatus) rightLines.push(`Status: ${p.stockStatus || "Active"}`);
-
-      if (rightLines.length > 0) {
-        pSlide.addText(rightLines.join("\n"), {
-          x: 7.7,
-          y: cardY + 0.05,
-          w: 1.7,
-          h: 0.55,
-          fontSize: 9,
-          bold: true,
-          color: theme.product.skuColor,
-          align: "right",
-        });
-      }
-    }
-
-    // 4. Specifications Table (Filter fields based on configuration)
-    const tableRows: Array<[any, any]> = [];
-    if (fields.includeCollection) {
-      tableRows.push([
-        { text: "Collection", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.collectionName || "Factory Collection", options: { color: theme.product.tableValColor, bold: true } },
-      ]);
-    }
-    if (fields.includeMaterial) {
-      tableRows.push([
-        { text: "Material", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.material || "Wood / Metal", options: { color: theme.product.tableValColor } },
-      ]);
-    }
-    if (fields.includeWoodFinish) {
-      tableRows.push([
-        { text: "Wood Finish", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.woodFinish || "Natural", options: { color: theme.product.tableValColor } },
-      ]);
-    }
-    if (fields.includeMetalFinish) {
-      tableRows.push([
-        { text: "Metal Finish", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.metalFinish || "N/A", options: { color: theme.product.tableValColor } },
-      ]);
-    }
-    if (fields.includeDimensions) {
-      tableRows.push([
-        { text: "Dimensions (CM)", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: `${p.sizeCm || "N/A"} CM`, options: { color: theme.product.tableValColor } },
-      ]);
-    }
-    if (fields.includeAssembly) {
-      tableRows.push([
-        { text: "Assembly", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: p.assembledKd || "—", options: { color: theme.product.tableValColor } },
-      ]);
-    }
-    if (fields.includeCbm) {
-      tableRows.push([
-        { text: "Unit CBM", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: `${p.fullDetails?.cbm || formatProductNumber(p.cbm,3)} m³`, options: { color: theme.product.tableHighlightColor, bold: true } },
-      ]);
-    }
-    if (fields.includeContainerQty) {
-      tableRows.push([
-        { text: "40ft GP Qty", options: { bold: true, color: theme.product.tableLabelColor } },
-        { text: `${formatProductNumber(p.gp40ft)} Pcs`, options: { color: theme.product.tableHighlightColor, bold: true } },
-      ]);
-    }
-
-    if (tableRows.length > 0) {
-      const tableY = showCard ? cardY + 0.8 : cardY;
-      const tableHeight = Math.min(2.7, Math.max(0.6, tableRows.length * 0.32));
-
-      pSlide.addTable(tableRows, {
-        x: 5.3,
-        y: tableY,
-        w: 4.2,
-        h: tableHeight,
-        fontSize: 9,
-        fill: { color: theme.product.tableBg },
-        border: { type: "solid", pt: 1, color: theme.product.tableBorder },
-        margin: [3, 5, 3, 5],
-        colW: [1.4, 2.8],
-      });
-    }
-
-    // 5. Left Image Box
-    const base64Img = await toBase64DataUrl(getProductImageUrls(p)[0] || "");
-    if (base64Img) {
+    // 1. Left Hero Photo (Position #1)
+    if (img1Base64) {
       try {
         pSlide.addImage({
-          data: base64Img,
-          x: 0.6,
-          y: 0.5,
-          w: 4.4,
-          h: 4.3,
-          sizing: { type: "contain", w: 4.4, h: 4.3 },
+          data: img1Base64,
+          x: 0.0,
+          y: 0.36,
+          w: 4.58,
+          h: 4.90,
+          sizing: { type: "contain", w: 4.58, h: 4.90 },
         });
-      } catch (err) {
-        console.warn(`Could not add image for ${p.sku}, using fallback box:`, err);
-        pSlide.addShape(pptx.ShapeType.roundRect, {
-          x: 0.6,
-          y: 0.5,
-          w: 4.4,
-          h: 4.3,
-          fill: { color: theme.product.tableBg },
-          line: { color: theme.product.imgBorderColor, width: 1 },
-        });
-        pSlide.addText(`📸 ${p.name}\n[${p.sku}]`, {
-          x: 0.8,
-          y: 2.2,
-          w: 4.0,
-          h: 1.0,
-          fontSize: 12,
-          bold: true,
-          color: theme.product.skuColor,
-          align: "center",
-        });
+      } catch {
+        // ignore broken image
       }
     } else {
-      pSlide.addShape(pptx.ShapeType.roundRect, {
-        x: 0.6,
-        y: 0.5,
-        w: 4.4,
-        h: 4.3,
-        fill: { color: theme.product.tableBg },
-        line: { color: theme.product.imgBorderColor, width: 1 },
+      pSlide.addShape(pptx.ShapeType.rect, {
+        x: 0.0,
+        y: 0.36,
+        w: 4.58,
+        h: 4.90,
+        fill: { color: "F8F5F2" },
+        line: { color: "E5DED6", width: 0.75 },
       });
-      pSlide.addText(`📸 ${p.name}\n[${p.sku}]`, {
-        x: 0.8,
-        y: 2.2,
+      pSlide.addText(p.name || p.sku || "Product Image", {
+        x: 0.3,
+        y: 2.5,
         w: 4.0,
-        h: 1.0,
-        fontSize: 12,
-        bold: true,
-        color: theme.product.skuColor,
+        h: 0.6,
+        fontSize: 13,
+        color: "8C735B",
         align: "center",
       });
     }
 
-    // 6. Slide Footer
-    pSlide.addShape(pptx.ShapeType.line, {
-      x: 0.6,
-      y: 4.95,
-      w: 8.8,
-      h: 0,
-      line: { color: theme.product.footerLineColor, width: 1 },
-    });
-
-    pSlide.addText("LII Exports • B2B Product Catalogue Presentation Deck", {
-      x: 0.6,
-      y: 5.0,
-      w: 5.0,
-      h: 0.3,
-      fontSize: 8,
-      color: theme.product.footerTextColor,
-    });
-
-    pSlide.addText(`Slide ${slideNumber} of ${totalDeckSlides}`, {
-      x: 7.4,
-      y: 5.0,
-      w: 2.0,
-      h: 0.3,
-      fontSize: 8,
-      color: theme.product.footerTextColor,
-      align: "right",
-    });
-  }
-
-  // -------------------------------------------------------------
-  // SLIDE FINAL: CLOSING SLIDE
-  // -------------------------------------------------------------
-  if (fields.includeClosingSlide) {
-    slideNumber++;
-    onProgress?.(slideNumber, totalDeckSlides, "Adding Closing Slide...");
-    const closingSlide = pptx.addSlide();
-    closingSlide.background = { color: theme.closing.bg };
-
-    closingSlide.addText("Thank You for Exploring LII Exports", {
-      x: 0.8,
-      y: 1.4,
-      w: 8.4,
-      h: 0.8,
-      fontSize: 28,
-      bold: true,
-      color: theme.closing.titleColor,
-      align: "center",
-    });
-
-    closingSlide.addText(
-      "For sample requests, customized finishes, FOB container quotations, or factory audit visits:",
-      {
-        x: 0.8,
-        y: 2.3,
-        w: 8.4,
-        h: 0.4,
-        fontSize: 13,
-        color: theme.closing.subtitleColor,
-        align: "center",
+    // 2. Top-Right Secondary Photo (Position #2) & Detail Photo (Position #3)
+    if (img2Base64 && img3Base64) {
+      try {
+        pSlide.addImage({
+          data: img2Base64,
+          x: 4.68,
+          y: 0.72,
+          w: 3.08,
+          h: 1.95,
+          sizing: { type: "contain", w: 3.08, h: 1.95 },
+        });
+      } catch {
+        // ignore
       }
-    );
+      try {
+        pSlide.addImage({
+          data: img3Base64,
+          x: 7.84,
+          y: 0.72,
+          w: 1.92,
+          h: 1.95,
+          sizing: { type: "contain", w: 1.92, h: 1.95 },
+        });
+      } catch {
+        // ignore
+      }
+    } else if (img2Base64) {
+      try {
+        pSlide.addImage({
+          data: img2Base64,
+          x: 4.85,
+          y: 0.72,
+          w: 4.55,
+          h: 2.00,
+          sizing: { type: "contain", w: 4.55, h: 2.00 },
+        });
+      } catch {
+        // ignore
+      }
+    }
 
-    closingSlide.addShape(pptx.ShapeType.roundRect, {
-      x: 1.5,
-      y: 3.0,
-      w: 7.0,
-      h: 1.5,
-      fill: { color: theme.closing.cardBg },
-      line: { color: theme.closing.cardBorder, width: 1 },
+    // 3. Lower-Right Product Details Block (Exact 5-line Laxmi Ideal Interiors Format)
+    const rawSize = String(p.sizeCm || p.dimensions || "").trim();
+    const formattedSize = rawSize
+      ? /cm\.?$/i.test(rawSize)
+        ? rawSize
+        : `${rawSize}cm.`
+      : "-";
+    const materialLine = String(p.material || "").trim().toUpperCase();
+    const woodFin = String(p.woodFinish || "").trim();
+    const metalFin = String(p.metalFinish || "").trim();
+    const finishParts = [woodFin, metalFin].filter(
+      (v) => v && v.toLowerCase() !== "n/a" && v.toLowerCase() !== "none"
+    );
+    const finishLine = finishParts.join(" / ");
+    const cbmLine = `CBM:- ${p.fullDetails?.cbm || formatProductNumber(p.cbm, 3)}`;
+    const lines: string[] = [];
+    if (fields.includeSku) lines.push(`ITEM CODE:- ${p.sku || "—"}`);
+    if (fields.includeDimensions) lines.push(`SIZE:- ${formattedSize}`);
+    if (fields.includeMaterial && materialLine) lines.push(materialLine);
+    const selectedFinishes = [fields.includeWoodFinish ? woodFin : "", fields.includeMetalFinish ? metalFin : ""].filter(Boolean);
+    if (selectedFinishes.length) lines.push(selectedFinishes.join(" / "));
+    if (fields.includeCbm) lines.push(cbmLine);
+    if (fields.includePricing) lines.push(`PRICE: ${formatProductPrice(p)}`);
+    if (fields.includeMoq) lines.push(`MOQ: ${formatProductNumber(p.moq)}`);
+    if (fields.includeCollection && p.collectionName) lines.push(p.collectionName);
+    if (fields.includeAssembly && p.assembledKd) lines.push(p.assembledKd);
+    if (fields.includeContainerQty && p.gp40ft != null) lines.push(`40ft GP: ${p.gp40ft}`);
+    const detailRuns = lines.map((text, index) => ({text, options: {
+      bold: index === 0, fontSize: 12, color: "1A1A1A", fontFace: "Century Gothic", breakLine: index < lines.length - 1
+    }}));
+
+    pSlide.addText(detailRuns, {
+      x: 5.75,
+      y: img2Base64 ? 3.02 : 2.15,
+      w: 3.70,
+      h: 1.75,
+      valign: "top",
+      align: "left",
+      lineSpacing: 20,
     });
 
-    closingSlide.addText(
-      "📧 Email: exports@liinexus.com   |   sales@liinexus.com\n🌐 Web: www.liiexports.com   |   Direct: +91 98290 00000\n📍 Factory: Export Promotion Industrial Park, Jodhpur, Rajasthan, India\n✨ Handcrafted Solid Wood, Natural Rattan & Architectural Metal Furniture",
-      {
-        x: 1.7,
-        y: 3.15,
-        w: 6.6,
-        h: 1.2,
-        fontSize: 11,
-        color: theme.closing.cardText,
-        align: "center",
-        lineSpacing: 20,
+    // 4. Bottom-Right Laxmi Ideal Interiors Logo
+    if (laxmiLogoBase64) {
+      try {
+        pSlide.addImage({
+          data: laxmiLogoBase64,
+          x: 8.48,
+          y: 4.64,
+          w: 1.04,
+          h: 0.62,
+          sizing: { type: "contain", w: 1.04, h: 0.62 },
+        });
+      } catch {
+        // ignore logo failure
       }
-    );
+    }
   }
 
   onProgress?.(totalDeckSlides, totalDeckSlides, "Downloading PowerPoint presentation (.pptx)...");
 
-  const sanitizedFileName = `LII_${theme.name.replace(/\s+/g, "_")}_Catalogue_Deck_${new Date().toISOString().slice(0, 10)}.pptx`;
+  const sanitizedFileName = `Laxmi_Ideal_Interiors_${deckTitle.replace(/[^a-zA-Z0-9_-]+/g, "_")}_${new Date().toISOString().slice(0, 10)}.pptx`;
   await pptx.writeFile({ fileName: sanitizedFileName });
 }

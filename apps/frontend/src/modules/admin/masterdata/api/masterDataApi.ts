@@ -56,9 +56,31 @@ export interface Buyer {
   buyer_code?: string | null;
   alias_name?: string | null;
   country?: string | null;
+  state?: string | null;
+  buyer_type?: string | null;
+  currency?: string | null;
+  payment_terms?: string | null;
+  contact_person?: string | null;
+  mobile_number?: string | null;
+  buyer_email?: string | null;
+  shipping_email?: string | null;
+  address?: string | null;
+  dc?: string | null;
+  pan_number?: string | null;
+  gst_number?: string | null;
+  aadhar_number?: string | null;
+  bank_account_number?: string | null;
+  bank_name?: string | null;
+  bank_address?: string | null;
+  account_holder_name?: string | null;
+  branch_name?: string | null;
+  ifsc_swift_code?: string | null;
+  iban_routing_no?: string | null;
   created_at?: string;
   updated_at?: string;
 }
+
+export type BuyerPayload = Omit<Buyer, "id" | "created_at" | "updated_at">;
 
 export const masterDataApi = {
   // Wood Types
@@ -100,31 +122,12 @@ export const masterDataApi = {
     const res = await axiosInstance.get("/buyers");
     return res.data.data;
   },
-  async createBuyer(
-    payload:
-      | string
-      | {
-          name: string;
-          buyer_code?: string | null;
-          alias_name?: string | null;
-          country?: string | null;
-        }
-  ): Promise<Buyer> {
+  async createBuyer(payload: string | BuyerPayload): Promise<Buyer> {
     const body = typeof payload === "string" ? { name: payload } : payload;
     const res = await axiosInstance.post("/buyers", body);
     return res.data.data;
   },
-  async updateBuyer(
-    id: string,
-    payload:
-      | string
-      | {
-          name: string;
-          buyer_code?: string | null;
-          alias_name?: string | null;
-          country?: string | null;
-        }
-  ): Promise<Buyer> {
+  async updateBuyer(id: string, payload: string | BuyerPayload): Promise<Buyer> {
     const body = typeof payload === "string" ? { name: payload } : payload;
     const res = await axiosInstance.put(`/buyers/${id}`, body);
     return res.data.data;

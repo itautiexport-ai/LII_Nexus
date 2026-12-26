@@ -64,13 +64,36 @@ export class MySqlMasterDataRepository {
 
   private async ensureBuyerColumns() {
     if (MySqlMasterDataRepository.buyerColumnsEnsured) return;
-    try {
-      await pool.query(
-        "ALTER TABLE master_data_buyers ADD COLUMN country VARCHAR(150) DEFAULT NULL AFTER alias_name"
-      );
-    } catch (err: any) {
-      if (err?.errno !== 1060) {
-        console.error("Failed to ensure master_data_buyers.country column:", err?.message || err);
+    const alterStatements = [
+      "ALTER TABLE master_data_buyers ADD COLUMN country VARCHAR(150) DEFAULT NULL AFTER alias_name",
+      "ALTER TABLE master_data_buyers ADD COLUMN state VARCHAR(150) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN buyer_type VARCHAR(100) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN currency VARCHAR(30) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN payment_terms VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN contact_person VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN mobile_number VARCHAR(50) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN buyer_email VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN shipping_email VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN address TEXT DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN dc VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN pan_number VARCHAR(50) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN gst_number VARCHAR(50) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN aadhar_number VARCHAR(50) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN bank_account_number VARCHAR(100) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN bank_name VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN bank_address TEXT DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN account_holder_name VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN branch_name VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN ifsc_swift_code VARCHAR(100) DEFAULT NULL",
+      "ALTER TABLE master_data_buyers ADD COLUMN iban_routing_no VARCHAR(100) DEFAULT NULL",
+    ];
+    for (const sql of alterStatements) {
+      try {
+        await pool.query(sql);
+      } catch (err: any) {
+        if (err?.errno !== 1060) {
+          throw err;
+        }
       }
     }
     MySqlMasterDataRepository.buyerColumnsEnsured = true;
@@ -83,17 +106,69 @@ export class MySqlMasterDataRepository {
     return rows;
   }
 
-  async createBuyer(
-    name: string,
-    buyerCode?: string | null,
-    aliasName?: string | null,
-    country?: string | null
-  ) {
+  async createBuyer(payload: {
+    name: string;
+    buyer_code?: string | null;
+    alias_name?: string | null;
+    country?: string | null;
+    state?: string | null;
+    buyer_type?: string | null;
+    currency?: string | null;
+    payment_terms?: string | null;
+    contact_person?: string | null;
+    mobile_number?: string | null;
+    buyer_email?: string | null;
+    shipping_email?: string | null;
+    address?: string | null;
+    dc?: string | null;
+    pan_number?: string | null;
+    gst_number?: string | null;
+    aadhar_number?: string | null;
+    bank_account_number?: string | null;
+    bank_name?: string | null;
+    bank_address?: string | null;
+    account_holder_name?: string | null;
+    branch_name?: string | null;
+    ifsc_swift_code?: string | null;
+    iban_routing_no?: string | null;
+  }) {
     await this.ensureBuyerColumns();
     const id = uuid();
     await pool.query(
-      "INSERT INTO master_data_buyers (id, name, buyer_code, alias_name, country) VALUES (?, ?, ?, ?, ?)",
-      [id, name, buyerCode || null, aliasName || null, country || null]
+      `INSERT INTO master_data_buyers (
+        id, name, buyer_code, alias_name, country, state, buyer_type, currency,
+        payment_terms, contact_person, mobile_number, buyer_email, shipping_email,
+        address, dc, pan_number, gst_number, aadhar_number,
+        bank_account_number, bank_name, bank_address,
+        account_holder_name, branch_name, ifsc_swift_code, iban_routing_no
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        payload.name,
+        payload.buyer_code || null,
+        payload.alias_name || null,
+        payload.country || null,
+        payload.state || null,
+        payload.buyer_type || null,
+        payload.currency || null,
+        payload.payment_terms || null,
+        payload.contact_person || null,
+        payload.mobile_number || null,
+        payload.buyer_email || null,
+        payload.shipping_email || null,
+        payload.address || null,
+        payload.dc || null,
+        payload.pan_number || null,
+        payload.gst_number || null,
+        payload.aadhar_number || null,
+        payload.bank_account_number || null,
+        payload.bank_name || null,
+        payload.bank_address || null,
+        payload.account_holder_name || null,
+        payload.branch_name || null,
+        payload.ifsc_swift_code || null,
+        payload.iban_routing_no || null,
+      ]
     );
     const [rows]: any = await pool.query("SELECT * FROM master_data_buyers WHERE id = ?", [id]);
     return rows[0];
@@ -101,15 +176,39 @@ export class MySqlMasterDataRepository {
 
   async updateBuyer(
     id: string,
-    name: string,
-    buyerCode?: string | null,
-    aliasName?: string | null,
-    country?: string | null
+    payload: {
+      name: string;
+      buyer_code?: string | null;
+      alias_name?: string | null;
+      country?: string | null;
+      state?: string | null;
+      buyer_type?: string | null;
+      currency?: string | null;
+      payment_terms?: string | null;
+      contact_person?: string | null;
+      mobile_number?: string | null;
+      buyer_email?: string | null;
+      shipping_email?: string | null;
+      address?: string | null;
+      dc?: string | null;
+      pan_number?: string | null;
+      gst_number?: string | null;
+      aadhar_number?: string | null;
+      bank_account_number?: string | null;
+      bank_name?: string | null;
+      bank_address?: string | null;
+      account_holder_name?: string | null;
+      branch_name?: string | null;
+      ifsc_swift_code?: string | null;
+      iban_routing_no?: string | null;
+    }
   ) {
     await this.ensureBuyerColumns();
-    await pool.query(
-      "UPDATE master_data_buyers SET name = ?, buyer_code = ?, alias_name = ?, country = ? WHERE id = ?",
-      [name, buyerCode || null, aliasName || null, country || null, id]
+    const allowed = ["name", "buyer_code", "alias_name", "country", "state", "buyer_type", "currency", "payment_terms", "contact_person", "mobile_number", "buyer_email", "shipping_email", "address", "dc", "pan_number", "gst_number", "aadhar_number", "bank_account_number", "bank_name", "bank_address", "account_holder_name", "branch_name", "ifsc_swift_code", "iban_routing_no"];
+    const keys = allowed.filter(key => Object.prototype.hasOwnProperty.call(payload,key));
+    if (keys.length) await pool.query(
+      `UPDATE master_data_buyers SET ${keys.map(key => "`"+key+"` = ?").join(", ")} WHERE id = ?`,
+      [...keys.map(key => (payload as any)[key]),id]
     );
     const [rows]: any = await pool.query("SELECT * FROM master_data_buyers WHERE id = ?", [id]);
     return rows[0];

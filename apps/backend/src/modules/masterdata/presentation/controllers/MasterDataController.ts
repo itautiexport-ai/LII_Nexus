@@ -1,3 +1,4 @@
+import { expandLegacyMenuRoles, isCrudSystemAdmin } from "../../../../shared/utils/moduleCrud";
 import { Request, Response } from "express";
 import * as XLSX from "xlsx";
 import { MasterDataService } from "../../application/services/MasterDataService";
@@ -50,24 +51,62 @@ export class MasterDataController {
   // Buyers
   async getBuyers(req: Request, res: Response) {
     const data = await this.service.getBuyers();
-    res.json({ success: true, data });
+    const user = (req as any).user;
+    const canViewPrivateProfile = isCrudSystemAdmin(user) || (user?.roles || []).some((role:string)=>["admin","management","management executive"].includes(role.toLowerCase().trim())) || expandLegacyMenuRoles(user?.roles || []).some(role=>role === "Menu: Buyer Creation" || role.startsWith("Menu: Buyer Creation -> "));
+    const privateFields = new Set(["pan_number","gst_number","aadhar_number","bank_account_number","bank_name","bank_address","account_holder_name","branch_name","ifsc_swift_code","iban_routing_no"]);
+    const visible = canViewPrivateProfile ? data : data.map((buyer:any)=>Object.fromEntries(Object.entries(buyer).filter(([key])=>!privateFields.has(key))));
+    res.json({ success: true, data:visible });
+  }
+
+  private extractBuyerPayload(body: any) {
+    const pick = (...keys: string[]) => {
+      for (const k of keys) {
+        if (body[k] !== undefined && body[k] !== "") return body[k];
+      }
+      return null;
+    };
+    const payload: Record<string, any> = {
+      name: String(body.name || "").trim(),
+      buyer_code: pick("buyer_code", "buyerCode"),
+      alias_name: pick("alias_name", "aliasName"),
+      country: pick("country"),
+      state: pick("state"),
+      buyer_type: pick("buyer_type", "buyerType"),
+      currency: pick("currency"),
+      payment_terms: pick("payment_terms", "paymentTerms"),
+      contact_person: pick("contact_person", "contactPerson"),
+      mobile_number: pick("mobile_number", "mobileNumber"),
+      buyer_email: pick("buyer_email", "buyerEmail"),
+      shipping_email: pick("shipping_email", "shippingEmail"),
+      address: pick("address"),
+      dc: pick("dc"),
+      pan_number: pick("pan_number", "panNumber"),
+      gst_number: pick("gst_number", "gstNumber"),
+      aadhar_number: pick("aadhar_number", "aadharNumber"),
+      bank_account_number: pick("bank_account_number", "bankAccountNumber"),
+      bank_name: pick("bank_name", "bankName"),
+      bank_address: pick("bank_address", "bankAddress"),
+      account_holder_name: pick("account_holder_name", "accountHolderName"),
+      branch_name: pick("branch_name", "branchName"),
+      ifsc_swift_code: pick("ifsc_swift_code", "ifscSwiftCode"),
+      iban_routing_no: pick("iban_routing_no", "ibanRoutingNo"),
+    };
+    for (const key of Object.keys(payload)) {
+      const camel = key.replace(/_([a-z])/g, (_match, letter) => letter.toUpperCase());
+      if (!(key in body) && !(camel in body)) delete payload[key];
+    }
+    return payload as { name: string; [key: string]: any };
   }
 
   async createBuyer(req: Request, res: Response) {
-    const name = req.body.name;
-    const buyerCode = req.body.buyer_code || req.body.buyerCode || null;
-    const aliasName = req.body.alias_name || req.body.aliasName || null;
-    const country = req.body.country || null;
-    const data = await this.service.createBuyer(name, buyerCode, aliasName, country);
+    const payload = this.extractBuyerPayload(req.body);
+    const data = await this.service.createBuyer(payload);
     res.json({ success: true, data });
   }
 
   async updateBuyer(req: Request, res: Response) {
-    const name = req.body.name;
-    const buyerCode = req.body.buyer_code !== undefined ? req.body.buyer_code : (req.body.buyerCode !== undefined ? req.body.buyerCode : null);
-    const aliasName = req.body.alias_name !== undefined ? req.body.alias_name : (req.body.aliasName !== undefined ? req.body.aliasName : null);
-    const country = req.body.country !== undefined ? req.body.country : null;
-    const data = await this.service.updateBuyer(req.params.id, name, buyerCode, aliasName, country);
+    const payload = this.extractBuyerPayload(req.body);
+    const data = await this.service.updateBuyer(req.params.id, payload);
     res.json({ success: true, data });
   }
 
@@ -85,16 +124,51 @@ export class MasterDataController {
 
     const workbook = XLSX.read(file.buffer, { type: "buffer" });
     const sheetName = workbook.SheetNames[0];
-    const data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+    const data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { raw: false, defval: "" });
 
     let count = 0;
-    for (const row of data as any[]) {
-      const name = row["Name"] || row["name"] || row["Buyer Name"] || row["buyer_name"];
-      const buyerCode = row["Buyer Code"] || row["buyer_code"] || row["Code"] || row["code"] || null;
-      const aliasName = row["Alias Name"] || row["alias_name"] || row["Alias"] || row["alias"] || null;
-      const country = row["Country"] || row["country"] || row["Country Name"] || row["country_name"] || null;
+    for (const rawRow of data as any[]) {
+      const normalized: Record<string, any> = {};
+      for (const [k, v] of Object.entries(rawRow || {})) {
+        normalized[String(k).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")] = v;
+      }
+      const pick = (...keys: string[]) => {
+        for (const k of keys) {
+          const val = normalized[k];
+          if (val !== undefined && val !== null && String(val).trim() !== "") {
+            return String(val).trim();
+          }
+        }
+        return null;
+      };
+      const name = pick("buyer_name", "name", "party_name", "customer_name", "buyer");
       if (name) {
-        await this.service.createBuyer(name, buyerCode, aliasName, country);
+        await this.service.createBuyer({
+          name,
+          buyer_code: pick("buyer_code", "code", "customer_code"),
+          alias_name: pick("alias_name", "alias", "short_name"),
+          country: pick("country", "country_name"),
+          state: pick("state", "state_name", "province"),
+          buyer_type: pick("buyer_type", "type"),
+          currency: pick("currency", "curr"),
+          payment_terms: pick("payment_terms", "payment_term", "terms"),
+          contact_person: pick("contact_person", "contact_name", "contact"),
+          mobile_number: pick("mobile_number", "mobile", "phone", "phone_number", "contact_no"),
+          buyer_email: pick("buyer_email", "email", "email_id", "mail"),
+          shipping_email: pick("shipping_email", "shipping_mail", "logistics_email"),
+          address: pick("address", "billing_address", "full_address"),
+          dc: pick("dc", "distribution_center", "delivery_code"),
+          pan_number: pick("pan_number", "pan", "pan_no"),
+          gst_number: pick("gst_number", "gst", "gst_no", "gstin"),
+          aadhar_number: pick("aadhar_number", "aadhar", "aadhaar", "aadhar_no"),
+          bank_account_number: pick("bank_account_number", "account_number", "account_no", "bank_ac_no"),
+          bank_name: pick("bank_name", "bank"),
+          bank_address: pick("bank_address"),
+          account_holder_name: pick("account_holder_name", "beneficiary_name", "holder_name"),
+          branch_name: pick("branch_name", "branch"),
+          ifsc_swift_code: pick("ifsc_swift_code", "ifsc_code", "ifsc", "swift_code", "swift", "bic"),
+          iban_routing_no: pick("iban_routing_no", "iban", "routing_no", "routing_number"),
+        });
         count++;
       }
     }

@@ -46,25 +46,67 @@ export class MasterDataService {
     return await this.repo.getBuyers();
   }
 
-  async createBuyer(
-    name: string,
-    buyerCode?: string | null,
-    aliasName?: string | null,
-    country?: string | null
-  ) {
-    if (!name) throw new Error("Name is required");
-    return await this.repo.createBuyer(name, buyerCode, aliasName, country);
+  async createBuyer(payload: {
+    name: string;
+    buyer_code?: string | null;
+    alias_name?: string | null;
+    country?: string | null;
+    state?: string | null;
+    buyer_type?: string | null;
+    currency?: string | null;
+    payment_terms?: string | null;
+    contact_person?: string | null;
+    mobile_number?: string | null;
+    buyer_email?: string | null;
+    shipping_email?: string | null;
+    address?: string | null;
+    dc?: string | null;
+    pan_number?: string | null;
+    gst_number?: string | null;
+    aadhar_number?: string | null;
+    bank_account_number?: string | null;
+    bank_name?: string | null;
+    bank_address?: string | null;
+    account_holder_name?: string | null;
+    branch_name?: string | null;
+    ifsc_swift_code?: string | null;
+    iban_routing_no?: string | null;
+  }) {
+    if (!payload.name) throw new Error("Name is required");
+    return await this.repo.createBuyer(payload);
   }
 
   async updateBuyer(
     id: string,
-    name: string,
-    buyerCode?: string | null,
-    aliasName?: string | null,
-    country?: string | null
+    payload: {
+      name: string;
+      buyer_code?: string | null;
+      alias_name?: string | null;
+      country?: string | null;
+      state?: string | null;
+      buyer_type?: string | null;
+      currency?: string | null;
+      payment_terms?: string | null;
+      contact_person?: string | null;
+      mobile_number?: string | null;
+      buyer_email?: string | null;
+      shipping_email?: string | null;
+      address?: string | null;
+      dc?: string | null;
+      pan_number?: string | null;
+      gst_number?: string | null;
+      aadhar_number?: string | null;
+      bank_account_number?: string | null;
+      bank_name?: string | null;
+      bank_address?: string | null;
+      account_holder_name?: string | null;
+      branch_name?: string | null;
+      ifsc_swift_code?: string | null;
+      iban_routing_no?: string | null;
+    }
   ) {
-    if (!name) throw new Error("Name is required");
-    return await this.repo.updateBuyer(id, name, buyerCode, aliasName, country);
+    if (!payload.name) throw new Error("Name is required");
+    return await this.repo.updateBuyer(id, payload);
   }
 
   async deleteBuyer(id: string) {

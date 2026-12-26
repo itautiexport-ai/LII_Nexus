@@ -1449,4 +1449,536 @@ export class ShippingInvoiceController {
     res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
     return res.send(Buffer.from(buffer as ArrayBuffer));
   };
+
+  // =========================================================================
+  // 10. LAXMI GALLERY — PHOTO OFFER EXCEL EXPORT (EXACT FORMAT WITH IMAGES)
+  // =========================================================================
+  private resolveImageForExcel = async (
+    rawUrl?: string | null
+  ): Promise<{ buffer: Buffer; extension: "png" | "jpeg" } | null> => {
+    const src = String(rawUrl || "").trim();
+    if (!src) return null;
+
+    const { imageType, allowed, download } = require(path.join(__dirname,
+      "../../../../../scripts/lib/sourcewiz-image-migration.cjs"));
+    const maxBytes = 25 * 1024 * 1024;
+    const checked = (buffer: Buffer) => {
+      if (!buffer.length || buffer.length > maxBytes) return null;
+      const format = imageType(buffer);
+      return format === "png" || format === "jpg"
+        ? { buffer, extension: (format === "png" ? "png" : "jpeg") as "png" | "jpeg" }
+        : null;
+    };
+    try {
+      const data = src.match(/^data:image\/(png|jpeg|jpg);base64,([a-z0-9+/=]+)$/i);
+      if (data) {
+        if (data[2].length > Math.ceil(maxBytes / 3) * 4) return null;
+        return checked(Buffer.from(data[2], "base64"));
+      }
+      const pathname = decodeURIComponent(new URL(src, "http://local.invalid").pathname);
+      if (pathname.startsWith("/uploads/")) {
+        const root = fs.realpathSync(UPLOADS_DIR);
+        const candidate = path.resolve(root, pathname.slice("/uploads/".length));
+        if (!candidate.startsWith(root + path.sep)) return null;
+        const file = fs.realpathSync(candidate);
+        if (!file.startsWith(root + path.sep)) return null;
+        const stat = fs.statSync(file);
+        if (!stat.isFile() || stat.size > maxBytes) return null;
+        return checked(fs.readFileSync(file));
+      }
+      if (allowed(src)) return checked(await download(src, { maxBytes, timeoutMs: 5000 }));
+    } catch {
+      return null;
+    }
+
+    return null;
+  };
+
+  exportPhotoOfferExcel = async (req: Request, res: Response) => {
+    const products: any[] = Array.isArray(req.body?.products) ? req.body.products : [];
+    const customerName = String(req.body?.customerName || "").trim();
+    const deckTitle = String(req.body?.deckTitle || "PHOTO_OFFER").trim();
+    const paymentTerms = String(req.body?.paymentTerms || "").trim();
+
+    if (products.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "No products provided for Photo Offer Excel export." },
+      });
+    }
+
+    if (products.length > 500) return res.status(400).json({ success: false, error: { message: "Export up to 500 products at a time." } });
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Laxmi Ideal Interiors";
+    wb.created = new Date();
+
+    const ws = wb.addWorksheet("Sheet1", {
+      views: [{ state: "frozen", ySplit: 9 }],
+    });
+
+    // Exact 14 column widths matching original PHOTO OFFER sheet (A through N)
+    ws.columns = [
+      { key: "A", width: 54.86 }, // Category + Logo + Company block
+      { key: "B", width: 17.29 }, // Sub Category
+      { key: "C", width: 22.01 }, // Image
+      { key: "D", width: 14.0 },  // Product ID
+      { key: "E", width: 16.0 },  // Collection Name
+      { key: "F", width: 12.0 },  // Color
+      { key: "G", width: 26.0 },  // Material
+      { key: "H", width: 17.71 }, // Size (CM)
+      { key: "I", width: 21.29 }, // Product Name
+      { key: "J", width: 20.0 },  // Original Selling Price
+      { key: "K", width: 20.0 },  // Shared Selling Price
+      { key: "L", width: 22.29 }, // Metal Finish
+      { key: "M", width: 24.29 }, // Wood Finish
+      { key: "N", width: 20.14 }, // CBM
+    ];
+
+    const today = new Date();
+    const dd = String(today.getDate()).padStart(2, "0");
+    const mm = String(today.getMonth() + 1).padStart(2, "0");
+    const yyyy = today.getFullYear();
+    const dateStr = `${dd}-${mm}-${yyyy}`;
+
+    // Row 1: Original Logo (A1:A2) + Original Header Banner (B1:J1) + Date (M1:N1)
+    ws.getRow(1).height = 56.25;
+    ws.mergeCells("J1:L1");
+    ws.mergeCells("M1:N1");
+    const dateCell = ws.getCell("M1");
+    dateCell.value = `DATE : ${dateStr}`;
+    dateCell.font = { name: "Calibri", size: 12, bold: true, color: { argb: "FF008000" } };
+    dateCell.alignment = { vertical: "middle", horizontal: "center" };
+
+    // Embed exact original Laxmi Ideal Interiors logo (366x101 px) at A1:A2
+    const candidateLogos = [
+      path.resolve(process.cwd(), "uploads/photo_offer_logo.jpeg"),
+      path.resolve(__dirname, "../../../../../../backend/uploads/photo_offer_logo.jpeg"),
+      path.resolve(process.cwd(), "../frontend/public/logo.jpg"),
+    ];
+    const logoFile = candidateLogos.find((p) => fs.existsSync(p));
+    if (logoFile) {
+      try {
+        const logoBuf = fs.readFileSync(logoFile);
+        const logoId = wb.addImage({
+          buffer: logoBuf as any,
+          extension: "jpeg",
+        });
+        ws.addImage(logoId, {
+          tl: { col: 0, row: 0 },
+          ext: { width: 366, height: 101 },
+        });
+      } catch {
+        // continue without logo if unreadable
+      }
+    }
+
+    // Embed exact original header banner (895x71 px) at B1:J1
+    const candidateBanners = [
+      path.resolve(process.cwd(), "uploads/photo_offer_banner.jpeg"),
+      path.resolve(__dirname, "../../../../../../backend/uploads/photo_offer_banner.jpeg"),
+    ];
+    const bannerFile = candidateBanners.find((p) => fs.existsSync(p));
+    if (bannerFile) {
+      try {
+        const bannerBuf = fs.readFileSync(bannerFile);
+        const bannerId = wb.addImage({
+          buffer: bannerBuf as any,
+          extension: "jpeg",
+        });
+        ws.addImage(bannerId, {
+          tl: { col: 1, row: 0 },
+          ext: { width: 895, height: 71 },
+        });
+      } catch {
+        // continue without banner if unreadable
+      }
+    }
+
+    // Row 2: PHOTO OFFER title merged across A2:N2 (Calibri 20pt Bold Green #008000)
+    ws.getRow(2).height = 31.5;
+    ws.mergeCells("A2:N2");
+    const titleCell = ws.getCell("A2");
+    titleCell.value = "PHOTO OFFER";
+    titleCell.font = { name: "Calibri", size: 20, bold: true, color: { argb: "FF008000" } };
+    titleCell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+
+    // Rows 3-7: Full-width solid green band (#008000) across A3:N7 with EB Garamond 12pt Bold White
+    const greenFill: ExcelJS.Fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF008000" },
+    };
+    const greenTextFont: Partial<ExcelJS.Font> = {
+      name: "EB Garamond",
+      size: 12,
+      bold: true,
+      color: { argb: "FFFFFFFF" },
+    };
+
+    const leftLines = [
+      "LAXMI IDEAL INTERIORS",
+      "", "", "", "",
+    ];
+    const midLines = [
+      "PRICES:",
+      "VALIDITY:",
+      "MOQ:",
+      `PAYMENT TERMS: ${paymentTerms}`,
+      "DELIVERY:",
+    ];
+
+    for (let i = 0; i < 5; i++) {
+      const rNum = 3 + i;
+      const row = ws.getRow(rNum);
+      row.height = 21.75;
+
+      // Paint entire row A..N solid green #008000 so there are zero white gaps
+      for (let colIdx = 1; colIdx <= 14; colIdx++) {
+        const c = row.getCell(colIdx);
+        c.fill = greenFill;
+        c.font = greenTextFont;
+        c.alignment = { vertical: "middle", horizontal: "left" };
+      }
+
+      // Merge left info block (A:C), commercial terms block (D:L), and buyer block (M:N)
+      ws.mergeCells(`A${rNum}:C${rNum}`);
+      ws.mergeCells(`D${rNum}:L${rNum}`);
+      ws.mergeCells(`M${rNum}:N${rNum}`);
+
+      ws.getCell(`A${rNum}`).value = leftLines[i];
+      ws.getCell(`D${rNum}`).value = midLines[i];
+      if (i === 0) {
+        ws.getCell(`M${rNum}`).value = customerName ? `BUYER NAME: ${customerName}` : "BUYER NAME:";
+      }
+    }
+
+    // Row 8: Spacer
+    ws.getRow(8).height = 14;
+
+    // Row 9: Frozen Table Header (exact 14 columns, height 60, Proxima Nova Bold)
+    const headers = [
+      "Category",
+      "Sub Category",
+      "Image",
+      "Product ID",
+      "Collection Name",
+      "Color",
+      "Material",
+      "Size (CM)",
+      "Product Name",
+      "Original Selling Price",
+      "Shared Selling Price",
+      "Metal Finish",
+      "Wood Finish",
+      "CBM",
+    ];
+    const headerRow = ws.getRow(9);
+    headerRow.height = 60;
+    const thinBorder: Partial<ExcelJS.Borders> = {
+      top: { style: "thin", color: { argb: "FFD1D5DB" } },
+      bottom: { style: "thin", color: { argb: "FFD1D5DB" } },
+      left: { style: "thin", color: { argb: "FFD1D5DB" } },
+      right: { style: "thin", color: { argb: "FFD1D5DB" } },
+    };
+
+    headers.forEach((h, idx) => {
+      const cell = headerRow.getCell(idx + 1);
+      cell.value = h;
+      cell.font = { name: "Proxima Nova", size: 11, bold: true, color: { argb: "FF000000" } };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: idx % 2 === 0 ? "FFF3F6F4" : "FFEEEEEE" },
+      };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cell.border = thinBorder;
+    });
+
+    const whiteFill: ExcelJS.Fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFFFFFFF" },
+    };
+
+    // Rows 10+: Product rows (exact original height 146.75, Proxima Nova 11pt centered)
+    for (let i = 0; i < products.length; i++) {
+      const p = products[i] || {};
+      const rNum = 10 + i;
+      const row = ws.getRow(rNum);
+      row.height = 146.75;
+
+      // Resolve primary product image URL
+      let primaryImgUrl = "";
+      if (Array.isArray(p.images) && p.images.length > 0) {
+        const mainObj = p.images.find((im: any) => im && typeof im === "object" && im.isMain) || p.images[0];
+        primaryImgUrl =
+          typeof mainObj === "string"
+            ? mainObj
+            : String(mainObj?.previewUrl || mainObj?.url || mainObj?.src || "");
+      }
+      if (!primaryImgUrl && typeof p.image === "string") {
+        primaryImgUrl = p.image;
+      }
+
+      const raw = p.fullDetails?.sellingPriceVal ?? p.sellingPrice ?? p.fobPriceUsd;
+      const price = raw === null || raw === undefined || String(raw).trim() === "" ? null : Number(String(raw).replace(/,/g, ""));
+      const currencyRaw = p.fullDetails?.sellingPriceCurrency ?? p.sellingPriceCurrency ?? (p.fobPriceUsd != null ? "USD" : "");
+      const currency = ({ "$": "USD", "€": "EUR", "₹": "INR", "£": "GBP" } as Record<string, string>)[currencyRaw] || currencyRaw;
+      const origPriceStr = price !== null && Number.isFinite(price) ? `${currency ? currency + " " : ""}${price}` : "";
+      const sharedPriceStr = origPriceStr;
+      const cbmNum = p.fullDetails?.cbm ?? p.cbm ?? "";
+
+      const vals: (string | number)[] = [
+        String(p.category || ""),
+        String(p.subCategory || ""),
+        "", // Column C holds embedded image
+        String(p.sku || ""),
+        String(p.collectionName || ""),
+        String(p.color || ""),
+        String(p.material || ""),
+        String(p.sizeCm || p.dimensions || ""),
+        String(p.name || ""),
+        origPriceStr,
+        sharedPriceStr,
+        String(p.metalFinish || ""),
+        String(p.woodFinish || ""),
+        cbmNum,
+      ];
+
+      vals.forEach((v, cIdx) => {
+        const cell = row.getCell(cIdx + 1);
+        cell.value = v;
+        cell.fill = whiteFill;
+        cell.font = { name: "Proxima Nova", size: 11, color: { argb: "FF000000" } };
+        cell.alignment = {
+          vertical: "middle",
+          horizontal: "center",
+          wrapText: true,
+        };
+        cell.border = thinBorder;
+        if (cIdx === 13) {
+          cell.numFmt = "0.000";
+        }
+      });
+
+      // Embed real product photo into Column C
+      if (primaryImgUrl) {
+        const resolved = await this.resolveImageForExcel(primaryImgUrl);
+        if (resolved) {
+          try {
+            const imgId = wb.addImage({
+              buffer: resolved.buffer as any,
+              extension: resolved.extension,
+            });
+            ws.addImage(imgId, {
+              tl: { col: 2.06, row: rNum - 1 + 0.06 },
+              ext: { width: 146, height: 176 },
+            });
+          } catch {
+            // skip corrupt image gracefully
+          }
+        }
+      }
+    }
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const safeTitle = (customerName ? `${customerName}_` : "") + deckTitle.replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const fileName = `${safeTitle}_PHOTO_OFFER_${yyyy}-${mm}-${dd}.xlsx`;
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+    return res.send(Buffer.from(buffer as ArrayBuffer));
+  };
+
+  // =========================================================================
+  // 11. PRODUCTION — SAMPLING MANAGEMENT (REQUESTS, LIST & TRACKER)
+  // =========================================================================
+  private static samplingTableEnsured = false;
+
+  private ensureSamplingTable = async () => {
+    if (ShippingInvoiceController.samplingTableEnsured) return;
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS production_sampling_requests (
+        id VARCHAR(64) PRIMARY KEY,
+        sample_no VARCHAR(64) NOT NULL,
+        buyer_id VARCHAR(100) DEFAULT NULL,
+        buyer_name VARCHAR(255) NOT NULL,
+        sample_name VARCHAR(255) NOT NULL,
+        sample_size VARCHAR(150) DEFAULT NULL,
+        quantity INT DEFAULT 1,
+        completion_date VARCHAR(30) DEFAULT NULL,
+        notes TEXT DEFAULT NULL,
+        images_json LONGTEXT DEFAULT NULL,
+        status VARCHAR(40) NOT NULL DEFAULT 'Not Started Yet',
+        created_by VARCHAR(150) DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_sampling_status (status),
+        INDEX idx_sampling_created (created_at)
+      )
+    `);
+    ShippingInvoiceController.samplingTableEnsured = true;
+  };
+
+  private mapSamplingRow = (r: any) => {
+    let images: string[] = [];
+    try {
+      const parsed = JSON.parse(r.images_json || "[]");
+      if (Array.isArray(parsed)) images = parsed.filter((u) => typeof u === "string" && u.trim() !== "");
+    } catch {
+      images = [];
+    }
+    return {
+      id: String(r.id),
+      sampleNo: String(r.sample_no || ""),
+      buyerId: r.buyer_id ? String(r.buyer_id) : null,
+      buyerName: String(r.buyer_name || ""),
+      sampleName: String(r.sample_name || ""),
+      sampleSize: String(r.sample_size || ""),
+      quantity: Number(r.quantity || 0),
+      completionDate: String(r.completion_date || ""),
+      notes: String(r.notes || ""),
+      images,
+      status: (
+        r.status === "Planned" || r.status === "Under Production" || r.status === "Completed"
+          ? r.status
+          : "Not Started Yet"
+      ) as "Not Started Yet" | "Planned" | "Under Production" | "Completed",
+      createdBy: r.created_by ? String(r.created_by) : null,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  };
+
+  listSamplingRequests = async (_req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const [rows] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests ORDER BY created_at DESC`
+    );
+    return res.json({ success: true, data: (rows || []).map(this.mapSamplingRow) });
+  };
+
+  getSamplingRequest = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    const [rows] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, error: { message: "Sample not found." } });
+    }
+    return res.json({ success: true, data: this.mapSamplingRow(rows[0]) });
+  };
+
+  saveSamplingRequest = async (req: AuthenticatedRequest, res: Response) => {
+    await this.ensureSamplingTable();
+    const body = req.body || {};
+    const paramId = String(req.params.id || "").trim();
+    const id = paramId || String(body.id || "").trim() || uuid();
+    const buyerId = body.buyerId ? String(body.buyerId).trim() : null;
+    const buyerName = String(body.buyerName || "").trim();
+    const sampleName = String(body.sampleName || "").trim();
+    const sampleSize = String(body.sampleSize || "").trim();
+    const quantity = Math.max(0, Number(body.quantity || 0) || 0);
+    const completionDate = String(body.completionDate || "").trim();
+    const notes = String(body.notes || "").trim();
+    const images: string[] = Array.isArray(body.images)
+      ? body.images.map((u: any) => String(u || "").trim()).filter(Boolean)
+      : [];
+    const rawStatus = String(body.status || "Not Started Yet").trim();
+    const status =
+      rawStatus === "Planned" || rawStatus === "Under Production" || rawStatus === "Completed"
+        ? rawStatus
+        : "Not Started Yet";
+    const createdBy = String(req.user?.sub || req.user?.email || "").trim() || null;
+
+    if (!buyerName || !sampleName) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Buyer Name and Sample Name are required." },
+      });
+    }
+
+    // Check existing record to preserve sample_no on edit
+    const [existing] = await pool.query<any[]>(
+      `SELECT sample_no, status FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    let sampleNo = existing?.[0]?.sample_no ? String(existing[0].sample_no) : "";
+    if (!sampleNo) {
+      const [cntRows] = await pool.query<any[]>(
+        `SELECT COUNT(*) AS cnt FROM production_sampling_requests`
+      );
+      const nextNum = Number(cntRows?.[0]?.cnt || 0) + 1;
+      sampleNo = `SMP-${new Date().getFullYear()}-${String(nextNum).padStart(3, "0")}`;
+    }
+
+    await pool.execute(
+      `INSERT INTO production_sampling_requests
+        (id, sample_no, buyer_id, buyer_name, sample_name, sample_size, quantity, completion_date, notes, images_json, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         buyer_id = VALUES(buyer_id),
+         buyer_name = VALUES(buyer_name),
+         sample_name = VALUES(sample_name),
+         sample_size = VALUES(sample_size),
+         quantity = VALUES(quantity),
+         completion_date = VALUES(completion_date),
+         notes = VALUES(notes),
+         images_json = VALUES(images_json),
+         status = VALUES(status),
+         updated_at = CURRENT_TIMESTAMP`,
+      [
+        id,
+        sampleNo,
+        buyerId,
+        buyerName,
+        sampleName,
+        sampleSize,
+        quantity,
+        completionDate,
+        notes,
+        JSON.stringify(images),
+        status,
+        createdBy,
+      ]
+    );
+
+    const [saved] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    return res.json({ success: true, data: this.mapSamplingRow(saved[0]) });
+  };
+
+  updateSamplingStatus = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    const rawStatus = String(req.body?.status || "").trim();
+    if (!["Not Started Yet", "Planned", "Under Production", "Completed"].includes(rawStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Status must be Not Started Yet, Planned, Under Production, or Completed." },
+      });
+    }
+    await pool.execute(
+      `UPDATE production_sampling_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [rawStatus, id]
+    );
+    const [saved] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    if (!saved || saved.length === 0) {
+      return res.status(404).json({ success: false, error: { message: "Sample not found." } });
+    }
+    return res.json({ success: true, data: this.mapSamplingRow(saved[0]) });
+  };
+
+  deleteSamplingRequest = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    await pool.execute(`DELETE FROM production_sampling_requests WHERE id = ?`, [id]);
+    return res.json({ success: true, data: { deleted: true } });
+  };
 }

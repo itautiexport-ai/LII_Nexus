@@ -1,201 +1,378 @@
-import React, { useState, useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import * as XLSX from "xlsx";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 
+interface ParsedUploadRow {
+  departmentName: string;
+  salaryAmount: number;
+  otHours: number;
+  otAmount: number;
+}
+
 function getSundayToSaturday(dateStr: string) {
-  const d = new Date(dateStr);
-  const day = d.getDay(); // 0 is Sunday, 6 is Saturday
+  const parts = dateStr.split("-").map(Number);
+  const d =
+    parts.length === 3 && !isNaN(parts[0])
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date();
+  const day = d.getDay();
   const start = new Date(d);
-  start.setDate(d.getDate() - day); // Snap back to Sunday
-  
+  start.setDate(d.getDate() - day);
   const end = new Date(start);
-  end.setDate(start.getDate() + 6); // Forward to Saturday
-  
-  return {
-    start: start.toISOString().split("T")[0],
-    end: end.toISOString().split("T")[0]
-  };
+  end.setDate(start.getDate() + 6);
+
+  const fmt = (dt: Date) =>
+    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+
+  return { start: fmt(start), end: fmt(end) };
+}
+
+function formatWeekLabel(start: string, end: string): string {
+  if (!start || !end) return "";
+  const s = new Date(`${start}T00:00:00`);
+  const e = new Date(`${end}T00:00:00`);
+  if (isNaN(s.getTime()) || isNaN(e.getTime())) return `${start} - ${end}`;
+  return `${s.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })} - ${e.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}`;
+}
+
+function parseNumeric(val: any): number {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  const cleaned = String(val ?? "")
+    .replace(/[₹$,\s]/g, "")
+    .replace(/hrs?$/i, "")
+    .trim();
+  const n = Number(cleaned);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseSpreadsheetRows(buf: ArrayBuffer): ParsedUploadRow[] {
+  const wb = XLSX.read(buf, { type: "array" });
+  const sheetName = wb.SheetNames[0];
+  if (!sheetName) return [];
+  const ws = wb.Sheets[sheetName];
+  const rawRows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+  if (!rawRows || rawRows.length === 0) return [];
+
+  let headerRowIdx = -1;
+  let deptCol = -1;
+  let salCol = -1;
+  let otHrsCol = -1;
+  let otAmtCol = -1;
+
+  for (let r = 0; r < Math.min(rawRows.length, 15); r++) {
+    const row = rawRows[r].map((c) => String(c ?? "").trim().toLowerCase());
+    const dIdx = row.findIndex(
+      (h) => h.includes("department") || h === "dept" || h === "dept name"
+    );
+    const sIdx = row.findIndex(
+      (h) =>
+        (h.includes("salary") || h.includes("gross amt") || h === "gross" || h.includes("wages")) &&
+        !h.includes("ot")
+    );
+    const ohIdx = row.findIndex(
+      (h) => h.includes("ot hour") || h.includes("ot hr") || h === "ot_hours" || h === "ot"
+    );
+    const oaIdx = row.findIndex(
+      (h) => h.includes("ot amount") || h.includes("ot amt") || h === "ot_amount"
+    );
+
+    if (dIdx !== -1 && (sIdx !== -1 || ohIdx !== -1 || oaIdx !== -1)) {
+      headerRowIdx = r;
+      deptCol = dIdx;
+      salCol = sIdx;
+      otHrsCol = ohIdx;
+      otAmtCol = oaIdx;
+      break;
+    }
+  }
+
+  if (headerRowIdx === -1) {
+    headerRowIdx = 0;
+    deptCol = 0;
+    salCol = 1;
+    otHrsCol = 2;
+    otAmtCol = 3;
+  }
+
+  const out: ParsedUploadRow[] = [];
+  for (let r = headerRowIdx + 1; r < rawRows.length; r++) {
+    const row = rawRows[r];
+    if (!row || row.every((c) => String(c ?? "").trim() === "")) continue;
+    const dept = String(row[deptCol] ?? "").trim();
+    if (!dept || /^total$|^grand total$/i.test(dept)) continue;
+    out.push({
+      departmentName: dept,
+      salaryAmount: salCol >= 0 ? parseNumeric(row[salCol]) : 0,
+      otHours: otHrsCol >= 0 ? parseNumeric(row[otHrsCol]) : 0,
+      otAmount: otAmtCol >= 0 ? parseNumeric(row[otAmtCol]) : 0,
+    });
+  }
+  return out;
 }
 
 export default function WeeklyPayrollPage() {
+  const navigate = useNavigate();
   const today = new Date().toISOString().split("T")[0];
-  const [selectedDate, setSelectedDate] = useState(today);
-  
-  const [uploading, setUploading] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState<{name: string, url: string, parsedData?: any[]}[]>([]);
+  const initialWeek = getSundayToSaturday(today);
+
+  const [fromDate, setFromDate] = useState(initialWeek.start);
+  const [toDate, setToDate] = useState(initialWeek.end);
+  const dateRangeDisplay = useMemo(() => formatWeekLabel(fromDate, toDate), [fromDate, toDate]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [lastSavedInfo, setLastSavedInfo] = useState<{ count: number; week: string; file: string } | null>(null);
 
-  const { start, end } = getSundayToSaturday(selectedDate);
-  const dateRangeDisplay = start && end 
-    ? `${new Date(start).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} - ${new Date(end).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
-    : "";
+  const handleUploadDocument = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!fromDate || !toDate) {
+      alert("Please select From Date and To Date first.");
+      e.target.value = "";
+      return;
+    }
+    if (toDate < fromDate) {
+      alert("To Date cannot be earlier than From Date.");
+      e.target.value = "";
+      return;
+    }
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files || e.target.files.length === 0) return;
-    const file = e.target.files[0];
-    
     setUploading(true);
-    const formData = new FormData();
-    formData.append("file", file);
-    
+    setUploadedFileName(file.name);
+    setLastSavedInfo(null);
     try {
-      const res = await axiosInstance.post("/upload", formData, {
-        headers: { "Content-Type": "multipart/form-data" }
-      });
-      if (res.data?.data?.fileUrl) {
-        setUploadedFiles(prev => [...prev, { 
-          name: file.name, 
-          url: res.data.data.fileUrl, 
-          parsedData: res.data.data.parsedData 
-        }]);
-        alert("File uploaded successfully!");
+      const lowerName = file.name.toLowerCase();
+      let extracted: ParsedUploadRow[] = [];
+
+      if (lowerName.endsWith(".xlsx") || lowerName.endsWith(".xls") || lowerName.endsWith(".csv")) {
+        const buf = await file.arrayBuffer();
+        extracted = parseSpreadsheetRows(buf);
+      } else {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await axiosInstance.post("/upload", fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        const parsed = res.data?.data?.parsedData;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          extracted = parsed
+            .map((r: any) => ({
+              departmentName: String(r.departmentName || "").trim(),
+              salaryAmount: parseNumeric(r.grossAmt ?? r.gross ?? r.salary ?? 0),
+              otHours: parseNumeric(r.otHrs ?? r.otHours ?? 0),
+              otAmount: parseNumeric(r.otAmt ?? r.otAmount ?? 0),
+            }))
+            .filter((r) => r.departmentName);
+        }
       }
-    } catch (err) {
+
+      if (extracted.length === 0) {
+        alert("No valid rows (Department Name, Salary, OT Hours, OT Amount) found in this document.");
+      } else {
+        await axiosInstance.post("/hr/weekly-salaries/bulk", {
+          weekStartDate: fromDate,
+          weekEndDate: toDate,
+          rows: extracted,
+        });
+        setLastSavedInfo({
+          count: extracted.length,
+          week: dateRangeDisplay,
+          file: file.name,
+        });
+      }
+    } catch (err: any) {
       console.error(err);
-      alert("Failed to upload file.");
+      alert(err?.response?.data?.error?.message || "Failed to read or save uploaded document.");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
-  const [saving, setSaving] = useState(false);
-  const handleSaveToDatabase = async (parsedData: any[]) => {
-    if (!parsedData || parsedData.length === 0) return;
-    
-    setSaving(true);
-    try {
-      await axiosInstance.post("/hr/payroll/weekly", {
-        data: parsedData,
-        weekStartDate: start,
-        weekEndDate: end
-      });
-      alert("Weekly payroll saved successfully to database!");
-    } catch (err) {
-      console.error(err);
-      alert("Failed to save payroll to database.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <div style={{ padding: 24, maxWidth: 1200, margin: "0 auto", fontFamily: "Inter, sans-serif" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+    <div
+      data-no-enhance="true"
+      style={{
+        padding: "24px 32px 56px",
+        maxWidth: 1100,
+        margin: "0 auto",
+        fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+        color: "#0F172A",
+      }}
+    >
+      {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 14,
+          marginBottom: 24,
+        }}
+      >
         <div>
-          <h1 style={{ fontSize: 28, fontWeight: 700, color: "#111827", marginBottom: 8 }}>Weekly Payroll</h1>
-          <p style={{ color: "#6b7280", fontSize: 16, margin: 0 }}>
-            Review calculated weekly payout based on employee attendance.
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-          <div>
-            <input 
-              type="file" 
-              ref={fileInputRef}
-              style={{ display: "none" }} 
-              accept="image/*,.pdf"
-              onChange={handleFileUpload} 
-            />
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              style={{ 
-                padding: "8px 16px", background: "#4f46e5", color: "white", 
-                border: "none", borderRadius: 6, fontWeight: 500, cursor: uploading ? "not-allowed" : "pointer",
-                opacity: uploading ? 0.7 : 1
-              }}
-            >
-              {uploading ? "Uploading..." : "Upload Document"}
-            </button>
+          <div style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>
+            HR <span style={{ margin: "0 6px", color: "#CBD5E1" }}>/</span>
+            Salaries <span style={{ margin: "0 6px", color: "#CBD5E1" }}>/</span>
+            <span style={{ color: "#0F172A", fontWeight: 600 }}>Weekly Payroll</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Select any day in the week:</span>
-            <input 
-              type="date" 
-              value={selectedDate} 
-              onChange={(e) => setSelectedDate(e.target.value)} 
-              style={{ padding: "8px 12px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 14 }}
-            />
-          </div>
-          <div style={{ fontSize: 13, color: "#4b5563", background: "#f3f4f6", padding: "8px 12px", borderRadius: 6, fontWeight: 500 }}>
-            {dateRangeDisplay}
-          </div>
+          <h1 style={{ fontSize: 26, fontWeight: 800, color: "#0F172A", margin: 0 }}>
+            Weekly Payroll
+          </h1>
         </div>
       </div>
 
-      {uploadedFiles.length > 0 && (
-        <div style={{ marginBottom: 24, padding: 16, background: "#f8fafc", borderRadius: 8, border: "1px solid #e2e8f0" }}>
-          <h3 style={{ margin: "0 0 12px 0", fontSize: 16, color: "#334155" }}>Uploaded Documents for this Week</h3>
-          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: "24px" }}>
-            {uploadedFiles.map((f, i) => (
-              <li key={i}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <a href={f.url} target="_blank" rel="noreferrer" style={{ color: "#2563eb", textDecoration: "none", fontWeight: 500 }}>
-                    📄 {f.name}
-                  </a>
-                  {f.parsedData && f.parsedData.length > 0 && (
-                    <button 
-                      onClick={() => handleSaveToDatabase(f.parsedData!)}
-                      disabled={saving}
-                      style={{ 
-                        padding: "6px 12px", background: "#10b981", color: "white", 
-                        border: "none", borderRadius: 4, fontWeight: 500, cursor: saving ? "not-allowed" : "pointer",
-                        opacity: saving ? 0.7 : 1, fontSize: 14
-                      }}
-                    >
-                      {saving ? "Saving..." : "Save to Database"}
-                    </button>
-                  )}
-                </div>
-                
-                {f.parsedData && f.parsedData.length > 0 && (
-                  <div style={{ marginTop: 12, border: "1px solid #cbd5e1", borderRadius: 8, overflow: "hidden" }}>
-                    <div style={{ padding: "8px 12px", background: "#e2e8f0", fontSize: 13, fontWeight: 600, color: "#475569" }}>
-                      Parsed Data from Uploaded Sheet
-                    </div>
-                    <div style={{ overflowX: "auto" }}>
-                      <table style={{ width: "100%", borderCollapse: "collapse", background: "white", fontSize: 13 }}>
-                        <thead>
-                          <tr style={{ borderBottom: "1px solid #cbd5e1", background: "#f1f5f9" }}>
-                            <th style={{ padding: "8px 12px", textAlign: "left", color: "#64748b" }}>SR NO</th>
-                            <th style={{ padding: "8px 12px", textAlign: "left", color: "#64748b" }}>DEPARTMENT</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b" }}>GROSS</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b" }}>DAYS</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b" }}>OT HRS</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b" }}>GROSS AMT</th>
-                            <th style={{ padding: "8px 12px", textAlign: "right", color: "#64748b" }}>OT AMT</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {f.parsedData.map((row: any, idx: number) => (
-                            <tr key={idx} style={{ borderBottom: "1px solid #f1f5f9" }}>
-                              <td style={{ padding: "8px 12px" }}>{row.sNo}</td>
-                              <td style={{ padding: "8px 12px", fontWeight: 500 }}>{row.departmentName}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right" }}>{row.gross}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right" }}>{row.days}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right" }}>{row.otHrs}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right", color: "#16a34a", fontWeight: 600 }}>{row.grossAmt}</td>
-                              <td style={{ padding: "8px 12px", textAlign: "right", color: "#16a34a", fontWeight: 600 }}>{row.otAmt}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+      {/* Main Card: Week Selection + Upload Document */}
+      <div
+        style={{
+          background: "#FFFFFF",
+          border: "1px solid #E2E8F0",
+          borderRadius: 14,
+          padding: "24px 26px",
+          boxShadow: "0 2px 10px rgba(15, 23, 42, 0.04)",
+        }}
+      >
+        {/* Select Week (From Date - To Date) */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-end",
+            gap: 16,
+            flexWrap: "wrap",
+            paddingBottom: 22,
+            borderBottom: "1px solid #F1F5F9",
+          }}
+        >
+          <div>
+            <label style={labelStyle}>From Date *</label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => {
+                const nextFrom = e.target.value;
+                setFromDate(nextFrom);
+                if (toDate && nextFrom > toDate) setToDate(nextFrom);
+              }}
+              style={inputStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>To Date *</label>
+            <input
+              type="date"
+              min={fromDate || undefined}
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div
+            style={{
+              height: 40,
+              display: "inline-flex",
+              alignItems: "center",
+              padding: "0 14px",
+              borderRadius: 8,
+              background: "#F0FDFA",
+              border: "1px solid #99F6E4",
+              color: "#0F766E",
+              fontSize: 13,
+              fontWeight: 700,
+            }}
+          >
+            Selected Week: {dateRangeDisplay}
+          </div>
         </div>
-      )}
 
-      {uploadedFiles.length === 0 && (
-        <div style={{ textAlign: "center", padding: 60, color: "#9ca3af", background: "#f9fafb", borderRadius: 8, border: "1px dashed #d1d5db" }}>
-          <div style={{ fontSize: 48, marginBottom: 12 }}>📄</div>
-          <p style={{ fontSize: 16, fontWeight: 500, color: "#6b7280", margin: 0 }}>No documents uploaded yet.</p>
-          <p style={{ fontSize: 14, color: "#9ca3af", margin: "8px 0 0 0" }}>Click "Upload Document" above to upload a salary sheet and view its data here.</p>
+        {/* Upload Document Box */}
+        <div style={{ marginTop: 22 }}>
+          <input
+            type="file"
+            ref={fileInputRef}
+            style={{ display: "none" }}
+            accept=".xlsx,.xls,.csv,.pdf"
+            onChange={handleUploadDocument}
+          />
+          <div
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            style={{
+              border: "2px dashed #99F6E4",
+              background: "#F0FDFA",
+              borderRadius: 12,
+              padding: "36px 20px",
+              textAlign: "center",
+              cursor: uploading ? "wait" : "pointer",
+            }}
+          >
+            <div style={{ fontSize: 16, fontWeight: 700, color: "#0F766E" }}>
+              {uploading ? `Reading & Saving "${uploadedFileName}"...` : "📤 Upload Document"}
+            </div>
+          </div>
         </div>
-      )}
+
+        {/* Clean Success Confirmation with Direct Link to Salary Records Page */}
+        {lastSavedInfo && (
+          <div
+            style={{
+              marginTop: 20,
+              padding: "14px 18px",
+              borderRadius: 10,
+              background: "#ECFDF5",
+              border: "1px solid #A7F3D0",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 12,
+            }}
+          >
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#065F46" }}>
+              ✓ Saved <strong>{lastSavedInfo.count}</strong> department rows from{" "}
+              <strong>{lastSavedInfo.file}</strong> for <strong>{lastSavedInfo.week}</strong>.
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/hr/salary-records")}
+              style={{
+                padding: "7px 14px",
+                borderRadius: 7,
+                border: "none",
+                background: "#047857",
+                color: "#FFFFFF",
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Open Salary Records →
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+const labelStyle: React.CSSProperties = {
+  display: "block",
+  fontSize: 12,
+  fontWeight: 700,
+  color: "#475569",
+  marginBottom: 6,
+  textTransform: "uppercase",
+  letterSpacing: "0.03em",
+};
+
+const inputStyle: React.CSSProperties = {
+  height: 40,
+  padding: "0 12px",
+  borderRadius: 8,
+  border: "1px solid #CBD5E1",
+  fontSize: 14,
+  color: "#0F172A",
+  boxSizing: "border-box",
+  outline: "none",
+};

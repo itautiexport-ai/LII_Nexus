@@ -85,7 +85,7 @@ export default function SourcewizProductDetailPage() {
     <div
       style={{
         padding: "16px 36px 60px",
-        maxWidth: "1440px",
+        maxWidth: "1680px",
         margin: "0 auto",
         fontFamily:
           "var(--sw-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
@@ -393,8 +393,8 @@ export default function SourcewizProductDetailPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1.1fr 1fr",
-            gap: "48px",
+            gridTemplateColumns: "minmax(0, 1.35fr) minmax(340px, 0.9fr)",
+            gap: "44px",
             alignItems: "start",
           }}
         >
@@ -417,7 +417,7 @@ export default function SourcewizProductDetailPage() {
             {/* Large Main Image Display */}
             <div
               style={{
-                height: "440px",
+                height: "clamp(460px, 64vh, 720px)",
                 background: "#ffffff",
                 borderRadius: "14px",
                 border: "1px solid #f1f5f9",
@@ -425,13 +425,15 @@ export default function SourcewizProductDetailPage() {
                 alignItems: "center",
                 justifyContent: "center",
                 position: "relative",
-                padding: "24px",
+                padding: "12px",
               }}
             >
               <img loading="lazy" decoding="async"
                 src={activeImage}
                 alt={product.name || `Product ${product.sku}`}
                 style={{
+                  width: "100%",
+                  height: "100%",
                   maxHeight: "100%",
                   maxWidth: "100%",
                   objectFit: "contain",
@@ -525,9 +527,9 @@ export default function SourcewizProductDetailPage() {
                     type="button"
                     onClick={() => setSelectedImageIndex(idx)}
                     style={{
-                      width: "60px",
-                      height: "60px",
-                      borderRadius: "6px",
+                      width: "68px",
+                      height: "68px",
+                      borderRadius: "8px",
                       border: isActive ? "2px solid #111827" : "1px solid #e5e7eb",
                       background: "#ffffff",
                       padding: "4px",

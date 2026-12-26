@@ -51,6 +51,11 @@ export const standaloneChecklistApi = {
     return res.data.data;
   },
 
+  getTeamSummary: async () => {
+    const res = await axiosInstance.get<{ success: boolean; data: any[] }>("/standalone-checklists/team-summary");
+    return res.data.data || [];
+  },
+
   complete: async (id: string, notes?: string, attachmentUrl?: string, occurrenceDate?: string) => {
     const res = await axiosInstance.post<{ success: boolean; message: string }>(`/standalone-checklists/${id}/complete`, {
       notes,
