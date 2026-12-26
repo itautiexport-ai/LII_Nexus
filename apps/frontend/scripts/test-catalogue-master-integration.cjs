@@ -11,6 +11,7 @@ function renderPage(file){
  const m={exports:{}};const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,jsx:ts.JsxEmit.React,esModuleInterop:true}}).outputText;
  new Function('require','exports','module',code)(name=>{
   if(name==='react')return React;
+  if(name.includes('usePermissions'))return {useModuleCrudPermissions:()=>({canRead:true,canWrite:true,canEdit:true,canDelete:false})};
   if(name==='react-router-dom')return {useNavigate:()=>()=>{},useParams:()=>({}),useSearchParams:()=>[new URLSearchParams(),()=>{}],Link:({children,...props})=>React.createElement('a',props,children)};
   if(/\/(useReadOnlyLoad|useProductBatch|useCatalogueRefresh|LoadStatus|CatalogueCardImage)$/.test(name)){const base=path.resolve(path.dirname(file),name);return load(fs.existsSync(base+'.tsx')?base+'.tsx':base+'.ts');}
   if(name.endsWith('.css'))return {};

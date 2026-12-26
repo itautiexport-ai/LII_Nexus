@@ -1,3 +1,4 @@
+import { requireGalleryAction } from "../../../../shared/middlewares/gallery-crud.middleware";
 import { Router } from "express";
 import { CatalogueShareController } from "../controllers/CatalogueShareController";
 import { ShippingInvoiceController } from "../controllers/ShippingInvoiceController";
@@ -63,8 +64,8 @@ router.get("/live-manufacturing", authMiddleware, asyncHandler(invoiceController
 router.put("/live-manufacturing/stage", authMiddleware, asyncHandler(invoiceController.updateLiveManufacturingStage));
 
 // Laxmi Gallery: List Products Authorize & Approve workflow
-router.get("/product-approvals", authMiddleware, asyncHandler(invoiceController.listProductApprovals));
-router.put("/product-approvals/:productId", authMiddleware, asyncHandler(invoiceController.updateProductApproval));
+router.get("/product-approvals", authMiddleware, requireGalleryAction("Read"), asyncHandler(invoiceController.listProductApprovals));
+router.put("/product-approvals/:productId", authMiddleware, requireGalleryAction("Edit"), asyncHandler(invoiceController.updateProductApproval));
 
 // Public routes for buyers to view shared presentations
 router.get("/shared-decks/:token", asyncHandler(controller.getSharedDeckByToken));

@@ -1,3 +1,5 @@
+import { isModuleCrudConfigured, resolveModuleCrudAccess } from "../../shared/utils/moduleCrud";
+import { moduleCrudDenial } from "../../shared/utils/moduleCrudRoutes";
 import { beginRequest, finishRequest } from "../../shared/performance/requestActivity";
 import axios from "axios";
 import { env } from "../../config/env";
@@ -9,6 +11,16 @@ export const axiosInstance = axios.create({
 });
 
 axiosInstance.interceptors.request.use((config) => {
+  let denial = moduleCrudDenial(useAuthStore.getState().user, config.url || "", config.method, config.data);
+  const contextLabel = typeof window !== "undefined" ? document.querySelector<HTMLElement>("[data-crud-module]")?.dataset.crudModule : undefined;
+  const user = useAuthStore.getState().user;
+  if (contextLabel && isModuleCrudConfigured(user?.roles || [],contextLabel) && /(?:^|\/)upload(?:\?|$)/.test(config.url || "")) {
+    const access = resolveModuleCrudAccess(user,contextLabel);
+    if (!access.canWrite && !access.canEdit) denial = `${contextLabel}: Write or Edit permission is required.`;
+  }
+  if (denial) throw new axios.AxiosError(denial, "ERR_MODULE_ACCESS", config, undefined, {
+    data: { message: denial, error: { message: denial } }, status: 403, statusText: "Forbidden", headers: {}, config
+  });
   (config as typeof config & { nexusRequestId?: number }).nexusRequestId = beginRequest(config.url);
   const token = useAuthStore.getState().accessToken;
   if (token) {

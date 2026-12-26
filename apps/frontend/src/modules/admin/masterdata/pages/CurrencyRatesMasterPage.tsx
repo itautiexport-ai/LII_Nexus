@@ -1,3 +1,6 @@
+import { useModuleCrudPermissions } from "../../../auth/hooks/usePermissions";
+import { useAuthStore } from "../../../auth/hooks/useAuthStore";
+import { isModuleCrudConfigured, resolveModuleCrudAccess } from "../../../../shared/utils/moduleCrud";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -120,7 +123,7 @@ export function getLocalCurrencyRates(): CurrencyRateRecord[] {
   } catch (e) {
     console.error("Failed to read local currency rates", e);
   }
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEFAULT_CURRENCY_RATES));
+  if (resolveModuleCrudAccess(useAuthStore.getState().user,"Administration").canWrite) localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(DEFAULT_CURRENCY_RATES));
   return DEFAULT_CURRENCY_RATES;
 }
 
@@ -147,6 +150,7 @@ export function getLocalCurrencyMap(): Record<string, number> {
 }
 
 export default function CurrencyRatesMasterPage() {
+  const {canWrite,canEdit,canDelete} = useModuleCrudPermissions("Administration");
   const [rates, setRates] = useState<CurrencyRateRecord[]>(() => getLocalCurrencyRates());
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -173,6 +177,7 @@ export default function CurrencyRatesMasterPage() {
   }, []);
 
   const handleQuickSaveUsd = () => {
+    if (!canEdit) { alert("Edit permission is required."); return; }
     const num = Number(quickUsdRate);
     if (!num || num <= 0) {
       alert("Please enter a valid positive exchange rate for USD");
@@ -191,6 +196,7 @@ export default function CurrencyRatesMasterPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingId ? !canEdit : !canWrite) { alert("Permission is required to save this currency."); return; }
     const cleanCode = currencyCode.trim().toUpperCase();
     if (!cleanCode) {
       alert("Please enter Currency Code (e.g. USD, EUR)");
@@ -247,6 +253,7 @@ export default function CurrencyRatesMasterPage() {
   };
 
   const handleEdit = (item: CurrencyRateRecord) => {
+    if (!canEdit) { alert("Edit permission is required."); return; }
     setEditingId(item.id);
     setCurrencyCode(item.currencyCode);
     setCurrencyName(item.currencyName);
@@ -257,6 +264,7 @@ export default function CurrencyRatesMasterPage() {
   };
 
   const handleDelete = (id: string, code: string) => {
+    if (isModuleCrudConfigured(useAuthStore.getState().user?.roles || [],"Administration") && !canDelete) { alert("Delete permission is required."); return; }
     if (code === "USD") {
       alert("USD is the base reference currency for Costing and cannot be deleted.");
       return;

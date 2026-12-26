@@ -1,0 +1,8 @@
+const fs=require('node:fs'),path=require('node:path'),ts=require('typescript'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+function handler(file,name,context){const source=fs.readFileSync(path.join(root,file),'utf8'),ast=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);let initializer;function walk(n){if(ts.isVariableDeclaration(n)&&n.name.getText(ast)===name)initializer=n.initializer.getText(ast);ts.forEachChild(n,walk)}walk(ast);assert.ok(initializer,name);const code=ts.transpileModule('const fn = '+initializer+'; fn;',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;return vm.runInNewContext(code,{...context})}
+let messages=0,prevented=0;const context={canWrite:false,canEdit:false,canDelete:false,editingId:null,setErrorMsg:()=>messages++,alert:()=>messages++,useAuthStore:{getState:()=>({user:{roles:['CRUD: Administration -> Configured']}})},isModuleCrudConfigured:()=>true,localStorage:{setItem:()=>{throw Error('Denied action wrote business data')}}};
+for(const name of ['handleProceed','handlePmsSubmitSuccess','handleFormSubmit'])handler('src/modules/qms/pages/IqcInspectionPage.tsx',name,context)({preventDefault:()=>prevented++});
+for(const name of ['handleQuickSaveUsd','handleSubmit','handleEdit','handleDelete'])handler('src/modules/admin/masterdata/pages/CurrencyRatesMasterPage.tsx',name,context)({preventDefault:()=>prevented++});
+assert.equal(messages,7);assert.equal(prevented,2);
+console.log('PASS: real QMS and currency create/edit/delete handlers deny before changing browser business data. Isolated fixtures only.');

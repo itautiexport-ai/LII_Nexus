@@ -26,11 +26,11 @@ const start = source.indexOf('  const handleFileUpload =');
 const end = source.indexOf('  const handleSwatchUpload', start);
 assert.ok(start >= 0 && end > start);
 const handler = ts.transpileModule(source.slice(start, end) + '\nexports.upload = handleFileUpload;', {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText;
-async function simulate({existing = [], failAt = -1, uuid = createUuid} = {}) {
+async function simulate({existing = [], failAt = -1, uuid = createUuid, canSave = true} = {}) {
   let images = existing.slice(), error = '', busy = false;
   const uploads = [], exports = {};
   vm.runInNewContext(handler, {
-    exports, images: existing, isUploadingImages: false, isSaving: false,
+    exports, images: existing, isUploadingImages: false, isSaving: false, canSaveProduct: canSave,
     createUuid: uuid, getAssetUrl: value => value,
     catalogueError: value => value.message,
     setImages: update => {images = update(images);},
@@ -66,6 +66,8 @@ async function simulate({existing = [], failAt = -1, uuid = createUuid} = {}) {
   assert.equal(partial.images[1].isMain, false);
   assert.equal(partial.error, 'Fixture upload failed');
   assert.equal(partial.busy, false);
+  const denied = await simulate({canSave:false});
+  assert.equal(denied.uploads.length, 0); assert.match(denied.error, /not allowed/);
   const unsupported = await simulate({uuid: loadUuid({})});
   assert.equal(unsupported.uploads.length, 0);
   assert.match(unsupported.error, /cannot generate image IDs/);

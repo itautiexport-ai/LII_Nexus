@@ -1,3 +1,4 @@
+import { useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import { createUuid } from "../../../shared/utils/createUuid";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -87,6 +88,8 @@ export default function SourcewizProductFormPage() {
   const [searchParams] = useSearchParams();
   const editId = id || searchParams.get("editId");
   const isEditMode = Boolean(editId);
+  const { canWrite, canEdit } = useModuleCrudPermissions("Laxmi Gallery");
+  const canSaveProduct = isEditMode ? canEdit : canWrite;
 
   const [uploadMode, setUploadMode] = useState<"single" | "bulk">(
     searchParams.get("mode") === "bulk" ? "bulk" : "single"
@@ -395,6 +398,7 @@ export default function SourcewizProductFormPage() {
   };
 
   const handleFileUpload = async(event:React.ChangeEvent<HTMLInputElement>)=>{
+    if (!canSaveProduct) { setSaveError("Saving products is not allowed for your account."); return; }
     const files=Array.from(event.target.files||[]);event.target.value='';if(isUploadingImages||isSaving)return;
     if(images.length+files.length>30){setSaveError('Maximum 30 photos per product.');return;}
     setIsUploadingImages(true);setSaveError('');const added:ProductImage[]=[];
@@ -409,6 +413,7 @@ export default function SourcewizProductFormPage() {
     finally{setImages(prev=>[...prev,...added]);setIsUploadingImages(false);}
   };
   const handleSwatchUpload=async(event:React.ChangeEvent<HTMLInputElement>)=>{
+    if (!canSaveProduct) { setSaveError("Saving products is not allowed for your account."); return; }
     const file=event.target.files?.[0];event.target.value='';if(!file||isUploadingImages||isSaving)return;
     setIsUploadingImages(true);setSaveError('');
     try{const url=getAssetUrl(await catalogueProductsApi.upload(file,file.name));setFormData(prev=>({...prev,finishImage:url}));}
@@ -479,6 +484,8 @@ export default function SourcewizProductFormPage() {
   };
 
   // Bulk upload standalone mode support (?mode=bulk)
+  if (!canSaveProduct) return <div role="alert">You do not have permission to {isEditMode ? "edit" : "add"} Gallery products.</div>;
+
   if (!isEditMode && uploadMode === "bulk") {
     return (
       <div

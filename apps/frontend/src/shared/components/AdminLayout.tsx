@@ -1,3 +1,4 @@
+import { isModuleCrudConfigured, resolveModuleCrudAccess } from "../utils/moduleCrud";
 import { LoadStatus } from "./LoadStatus";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -546,6 +547,15 @@ function findActiveSectionKey(pathname: string): string | null {
   return null;
 }
 
+function pageCrudModule(path: string): string | undefined {
+  const matches: Array<{path:string; label:string}> = [];
+  const walk = (items: NavItem[], label: string) => items.forEach(item => {
+    if (item.to && (path === item.to || path.startsWith(item.to + "/"))) matches.push({path:item.to,label});
+    if (item.items) walk(item.items,label);
+  });
+  SECTIONS.forEach(section => walk(section.items,section.label));
+  return matches.sort((a,b) => b.path.length-a.path.length)[0]?.label;
+}
 export default function AdminLayout() {
   const user = useAuthStore((s) => s.user);
   const clear = useAuthStore((s) => s.clear);
@@ -554,6 +564,8 @@ export default function AdminLayout() {
   const permissions = useAuthStore((s) => s.permissions);
   const navigate = useNavigate();
   const location = useLocation();
+  const crudModule = pageCrudModule(location.pathname);
+  const deniedModuleRead = !!crudModule && isModuleCrudConfigured(user?.roles || [], crudModule) && !resolveModuleCrudAccess(user,crudModule).canRead;
 
   useEffect(() => {
     // Refresh user object and roles from server on route change to strictly enforce permissions
@@ -866,8 +878,9 @@ export default function AdminLayout() {
             </button>
           </div>
         </div>
-        <div className="content-inner">
-          <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadStatus loading label="Loading page…" />}><Outlet /></Suspense></RouteErrorBoundary>
+        <div className="content-inner" data-crud-module={crudModule}>
+          {crudModule && !deniedModuleRead && isModuleCrudConfigured(user?.roles || [],crudModule) && !resolveModuleCrudAccess(user,crudModule).canWrite && !resolveModuleCrudAccess(user,crudModule).canEdit && <div role="status" style={{padding:12,marginBottom:12,background:"#eff6ff"}}>Read-only access for {crudModule}.</div>}
+          <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadStatus loading label="Loading page…" />}>{deniedModuleRead ? <div role="alert">Read permission is required for {crudModule}. Contact your administrator.</div> : <Outlet />}</Suspense></RouteErrorBoundary>
         </div>
       </main>
       {/* Kiki assistant is available in the topbar and /admin/jarvis. */}

@@ -735,7 +735,9 @@ export class FmsExecutionService {
       `, [resolvedEmpId, linkedUserId || employeeId]);
 
       const hasAdminRole = userRows.some((r: any) => {
-        const roleName = (r.role_name || '').toLowerCase();
+        const storedRoleName = (r.role_name || '').toLowerCase();
+        // Action-control role names are not organizational Admin/Management roles.
+        const roleName = storedRoleName.startsWith('crud:') ? '' : storedRoleName;
         const desigTitle = (r.designation_title || '').toLowerCase();
         const email = (r.email || '').toLowerCase();
         return (
@@ -848,7 +850,9 @@ export class FmsExecutionService {
       `, [resolvedEmpId, linkedUserId || employeeId]);
 
       const hasAdminRole = userRows.some((r: any) => {
-        const roleName = (r.role_name || '').toLowerCase();
+        const storedRoleName = (r.role_name || '').toLowerCase();
+        // Action-control role names are not organizational Admin/Management roles.
+        const roleName = storedRoleName.startsWith('crud:') ? '' : storedRoleName;
         const desigTitle = (r.designation_title || '').toLowerCase();
         const email = (r.email || '').toLowerCase();
         return (

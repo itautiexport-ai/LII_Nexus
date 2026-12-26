@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { axiosInstance } from "../../../services/api/axiosInstance";
+import { useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 import SourcewizBulkUploadPanel from "../components/SourcewizBulkUploadPanel";
 import {
@@ -656,6 +657,8 @@ interface EditableTableRow {
 
 export default function SourcewizManageProductsPage() {
   const navigate = useNavigate();
+  const { canRead: canReadGallery, canEdit: canEditGallery, canDelete: canDeleteGallery } =
+    useModuleCrudPermissions("Laxmi Gallery");
   const [products, setProducts] = useState<CatalogProductItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -798,6 +801,7 @@ export default function SourcewizManageProductsPage() {
     updated: CatalogProductItem[],
     changedSubset?: CatalogProductItem[]
   ) => {
+    if (!canEditGallery) { showToast("Editing products is not allowed for your account.", "warn"); return false; }
     try{
       const fresh=await persistCatalogueProductsEverywhere(updated,changedSubset);setProducts(fresh);return true;
     }catch(error){showToast(catalogueError(error),'warn');await syncFromDatabase();return false;}
@@ -1846,6 +1850,8 @@ export default function SourcewizManageProductsPage() {
     }
   };
 
+  if (!canReadGallery) return <div role="alert">You do not have permission to view Gallery products.</div>;
+
   return (
     <div
       data-no-enhance="true"
@@ -2166,7 +2172,13 @@ export default function SourcewizManageProductsPage() {
                       </svg>
                     ),
                   },
-                ].map((item) => (
+                ].filter((item) => {
+                  if (item.key === "delete_products") return canDeleteGallery;
+                  if (item.key === "change_category" || item.key === "edit_attributes" || item.key === "modify_table") {
+                    return canEditGallery;
+                  }
+                  return true;
+                }).map((item) => (
                   <button
                     key={item.key}
                     type="button"

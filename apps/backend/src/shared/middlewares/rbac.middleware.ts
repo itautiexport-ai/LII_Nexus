@@ -68,7 +68,7 @@ export async function isAdminUser(userId: string): Promise<boolean> {
 }
 
 export function requireSystemAdmin() {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+  return Object.assign(async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
     if (!req.user) {
       throw new UnauthorizedError();
     }
@@ -77,11 +77,11 @@ export function requireSystemAdmin() {
       throw new ForbiddenError("Deletion is restricted strictly to System Admin users.");
     }
     next();
-  };
+  }, { nexusRbac: { kind: "system" } });
 }
 
 export function requirePermission(permissionKey: string) {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+  return Object.assign(async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
     if (!req.user) {
       throw new UnauthorizedError();
     }
@@ -110,11 +110,11 @@ export function requirePermission(permissionKey: string) {
       throw new ForbiddenError(`Missing required permission: ${permissionKey}`);
     }
     next();
-  };
+  }, { nexusRbac: { kind: "permission", key: permissionKey } });
 }
 
 export function requireAdmin() {
-  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+  return Object.assign(async (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
     if (!req.user) {
       throw new UnauthorizedError();
     }
@@ -132,5 +132,5 @@ export function requireAdmin() {
       throw new ForbiddenError("Only Admin accounts are permitted to perform this operation.");
     }
     next();
-  };
+  }, { nexusRbac: { kind: "admin" } });
 }

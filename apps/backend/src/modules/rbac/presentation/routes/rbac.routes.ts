@@ -1,3 +1,4 @@
+import { currentModuleAccess } from "../../../../shared/permissions/legacyModuleAccess";
 import { Router } from "express";
 import { RoleController } from "../controllers/RoleController";
 import { createRoleSchema, updateRoleSchema, setRolePermissionsSchema, assignRoleSchema } from "../../application/dto/role.dto";
@@ -8,6 +9,8 @@ import { asyncHandler } from "../../../../shared/utils/asyncHandler";
 
 const router = Router();
 router.use(authMiddleware);
+
+router.get("/module-access", requirePermission("rbac.role.view"), asyncHandler(async (_req,res) => { res.json({success:true,data:await currentModuleAccess()}); }));
 
 // Roles
 router.get("/roles", requirePermission("rbac.role.view"), asyncHandler(RoleController.listRoles));

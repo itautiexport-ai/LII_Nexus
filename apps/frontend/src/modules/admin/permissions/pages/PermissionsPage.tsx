@@ -1,7 +1,13 @@
+import { axiosInstance } from "../../../../services/api/axiosInstance";
+import { isCrudSystemAdmin, displayModuleCrudAccess, toggleRecordedModuleAction, ModuleAccessBaseline } from "../../../../shared/utils/moduleCrud";
 import { useEffect, useState } from "react";
-import { rolesApi, RoleRecord, PermissionRecord, permissionsApi } from "../../roles/api/rolesApi";
+import { rolesApi, RoleRecord } from "../../roles/api/rolesApi";
 import { usersApi, UserRecord } from "../../users/api/usersApi";
 import { SECTIONS } from "../../../../shared/components/AdminLayout";
+import {
+  CRUD_ACTIONS,
+  CrudAction,
+} from "../../../auth/hooks/usePermissions";
 
 export default function PermissionsPage() {
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -9,13 +15,28 @@ export default function PermissionsPage() {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [stagedRoles, setStagedRoles] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [baselines, setBaselines] = useState<Record<string, ModuleAccessBaseline>>({});
+  const [accessLoaded, setAccessLoaded] = useState(false);
+  const [accessError, setAccessError] = useState("");
 
   useEffect(() => {
-    rolesApi.list().then(setRoles);
-    usersApi.list("").then(res => {
-      if (Array.isArray(res)) setUsers(res);
-      else if ((res as any).items) setUsers((res as any).items);
-    });
+    let active = true;
+    axiosInstance.get("/module-access").then(response => {
+      if (active) { setBaselines(response.data.data); setAccessLoaded(true); }
+    }).catch(() => { if (active) setAccessError("Unable to load existing access. Reload before changing permissions."); });
+    rolesApi.list().then(list => { if (active) setRoles(list); }).catch(console.error);
+    (async () => {
+      const all = new Map<string, UserRecord>();
+      for (let page = 1; ; page++) {
+        const result = await usersApi.list("", page, 500);
+        const before = all.size;
+        result.items.forEach(user => all.set(user.id, user));
+        if (all.size >= result.totalItems || !result.items.length) break;
+        if (all.size === before) throw new Error("Unable to load remaining users.");
+      }
+      if (active) setUsers([...all.values()]);
+    })().catch(console.error);
+    return () => { active = false; };
   }, []);
 
   const selectedUser = users.find(u => u.id === selectedUserId);
@@ -46,8 +67,12 @@ export default function PermissionsPage() {
     }
   };
 
+  const handleToggleCrudAction = (label: string, action: CrudAction, assigned: boolean) => {
+    setStagedRoles(previous => toggleRecordedModuleAction(previous, label, action, assigned, displayModuleCrudAccess({...selectedUser,roles:previous},label,baselines[selectedUserId])));
+  };
+
   const handleSave = async () => {
-    if (!selectedUserId || !selectedUser) return;
+    if (!selectedUserId || !selectedUser || !accessLoaded) return;
     setIsSaving(true);
     try {
       const originalRoles = selectedUser.roles || [];
@@ -66,6 +91,9 @@ export default function PermissionsPage() {
         }
       }
 
+      const refreshed = await axiosInstance.get("/module-access");
+      setBaselines(refreshed.data.data);
+
       // Update local users array
       setUsers(prevUsers => prevUsers.map(u =>
         u.id === selectedUserId
@@ -73,7 +101,7 @@ export default function PermissionsPage() {
           : u
       ));
 
-      alert("Permissions saved successfully!");
+      alert("Permissions saved successfully. Sign in again to refresh visible controls.");
     } catch (err) {
       console.error("Failed to save roles", err);
       alert("Failed to save user permissions.");
@@ -86,9 +114,11 @@ export default function PermissionsPage() {
     <div>
       <h1 style={{ fontSize: 24, marginBottom: 16, color: "#111827", fontWeight: 700 }}>User Permissions Assignment</h1>
       <p style={{ color: "#6b7280", fontSize: 14, marginBottom: 32 }}>
-        Select a user to assign granular access to Main Modules and Sub Modules.
+        Existing menu and role access is shown below. Changes apply after Save Permissions. Creator, department and record-specific restrictions still apply. Delete remains System Admin only.
       </p>
 
+      {accessError && <p role="alert">{accessError}</p>}
+      {!accessLoaded && !accessError && <p role="status">Loading existing access…</p>}
       <div style={{ background: "#f9fafb", padding: 24, borderRadius: 12, border: "1px solid #e5e7eb", marginBottom: 48 }}>
         <div style={{ marginBottom: 24 }}>
           <label style={{ display: "block", fontSize: 14, fontWeight: 600, color: "#374151", marginBottom: 8 }}>
@@ -115,43 +145,131 @@ export default function PermissionsPage() {
               {SECTIONS.map(section => {
                 const sectionRoleName = `Menu: ${section.label}`;
                 const isSectionAssigned = stagedRoles.includes(sectionRoleName);
+                const supportsCrud = true;
+                const effectiveCrud = displayModuleCrudAccess({...selectedUser, roles: stagedRoles}, section.label,baselines[selectedUserId]);
+                const selectedIsSystemAdmin = isCrudSystemAdmin(selectedUser);
+                const hasAnySubModuleAssigned = stagedRoles.some(
+                  (r) => r === sectionRoleName || r.startsWith(`${sectionRoleName} -> `)
+                );
 
                 return (
                   <div key={section.key} style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 8, overflow: "hidden" }}>
-                    {/* Main Module Checkbox */}
+                    {/* Main Module Checkbox + Granular Read / Write / Edit / Delete Controls */}
                     <div style={{
                       padding: "12px 16px", background: isSectionAssigned ? "#f0fdf4" : "#f9fafb",
-                      borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", gap: 12
+                      borderBottom: "1px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12
                     }}>
-                      <input
-                        type="checkbox"
-                        checked={isSectionAssigned}
-                        onChange={() => {
-                          const allRolesForSection = [sectionRoleName];
-                          const collectRoles = (items: any[], prefix: string) => {
-                            items.forEach((entry: any) => {
-                              const role = `${prefix} -> ${entry.label}`;
-                              if (entry.items && entry.items.length > 0) {
-                                allRolesForSection.push(role);
-                                collectRoles(entry.items, role);
-                              } else {
-                                allRolesForSection.push(role);
-                              }
-                            });
-                          };
-                          collectRoles(section.items, sectionRoleName);
+                      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        <input
+                          type="checkbox"
+                          checked={isSectionAssigned}
+                          onChange={() => {
+                            const allRolesForSection = [sectionRoleName];
+                            const collectRoles = (items: any[], prefix: string) => {
+                              items.forEach((entry: any) => {
+                                const role = `${prefix} -> ${entry.label}`;
+                                if (entry.items && entry.items.length > 0) {
+                                  allRolesForSection.push(role);
+                                  collectRoles(entry.items, role);
+                                } else {
+                                  allRolesForSection.push(role);
+                                }
+                              });
+                            };
+                            collectRoles(section.items, sectionRoleName);
 
-                          if (isSectionAssigned) {
-                            // Deselect main module and all its sub-modules
-                            setStagedRoles(prev => prev.filter(r => !allRolesForSection.includes(r)));
-                          } else {
-                            // Select main module and all its sub-modules
-                            setStagedRoles(prev => Array.from(new Set([...prev, ...allRolesForSection])));
-                          }
-                        }}
-                        style={{ width: 16, height: 16, cursor: "pointer" }}
-                      />
-                      <span style={{ fontWeight: 700, fontSize: 15, color: "#111827", textTransform: "uppercase" }}>{section.label} (Main Module)</span>
+                            if (isSectionAssigned) {
+                              // Deselect main module, all its sub-modules, and its CRUD roles
+                              setStagedRoles(prev =>
+                                prev.filter(
+                                  r => !allRolesForSection.includes(r)
+                                )
+                              );
+                            } else {
+                              // Select main module & sub-modules + default Read permission for data modules
+                              setStagedRoles(prev =>
+                                Array.from(
+                                  new Set([
+                                    ...prev,
+                                    ...allRolesForSection,
+
+                                  ])
+                                )
+                              );
+                            }
+                          }}
+                          style={{ width: 16, height: 16, cursor: "pointer" }}
+                        />
+                        <span style={{ fontWeight: 700, fontSize: 15, color: "#111827", textTransform: "uppercase" }}>{section.label} (Main Module)</span>
+                      </div>
+
+                      {supportsCrud && (
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                            flexWrap: "wrap",
+                            opacity: hasAnySubModuleAssigned ? 1 : 0.6,
+                          }}
+                        >
+                          <span style={{ fontSize: 11.5, fontWeight: 700, color: "#64748b", marginRight: 2 }}>
+                            Access Rights:
+                          </span>
+                          {CRUD_ACTIONS.map((action) => {
+                            const accessKey = ({Read:"canRead", Write:"canWrite", Edit:"canEdit", Delete:"canDelete"} as const)[action];
+                            const isChecked = effectiveCrud[accessKey];
+                            const badgeColors: Record<CrudAction, { bg: string; border: string; text: string }> = {
+                              Read: { bg: "#ecfdf5", border: "#6ee7b7", text: "#047857" },
+                              Write: { bg: "#eff6ff", border: "#93c5fd", text: "#1d4ed8" },
+                              Edit: { bg: "#fffbeb", border: "#fcd34d", text: "#b45309" },
+                              Delete: { bg: "#fef2f2", border: "#fca5a5", text: "#b91c1c" },
+                            };
+                            const palette = badgeColors[action];
+                            return (
+                              <label
+                                key={action}
+                                title={
+                                  action === "Read"
+                                    ? `Allow viewing ${section.label}`
+                                    : action === "Write"
+                                      ? `Allow adding / creating / uploading in ${section.label}`
+                                      : action === "Edit"
+                                        ? `Allow editing records in ${section.label}`
+                                        : "Delete remains restricted to System Admin"
+                                }
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: 5,
+                                  padding: "4px 10px",
+                                  borderRadius: 999,
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: "pointer",
+                                  userSelect: "none",
+                                  background: isChecked ? palette.bg : "#ffffff",
+                                  border: `1px solid ${isChecked ? palette.border : "#d1d5db"}`,
+                                  color: isChecked ? palette.text : "#4b5563",
+                                  transition: "all 0.15s ease",
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${action} access for ${section.label}`}
+                                  checked={isChecked}
+                                  disabled={!accessLoaded || selectedIsSystemAdmin || (action === "Delete" && !selectedIsSystemAdmin)}
+                                  onChange={() =>
+                                    handleToggleCrudAction(section.label, action, isChecked)
+                                  }
+                                  style={{ width: 13, height: 13, cursor: "pointer", margin: 0 }}
+                                />
+                                <span>{action}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Sub Modules Checkboxes */}
@@ -275,7 +393,7 @@ export default function PermissionsPage() {
             <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
               <button
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || !accessLoaded}
                 style={{
                   background: isSaving ? "#9ca3af" : "#1a7f37",
                   color: "#fff",

@@ -1,3 +1,4 @@
+import { useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import React, { useEffect, useState } from "react";
 import { departmentsApi, DepartmentRecord } from "../../admin/organization/departments/api/departmentsApi";
 import { masterDataApi, QcName } from "../../admin/masterdata/api/masterDataApi";
@@ -89,6 +90,7 @@ const DEFAULT_RECORDS: IqcRecord[] = [
 ];
 
 export default function IqcInspectionPage() {
+  const { canWrite } = useModuleCrudPermissions("QMS");
   // Master Data States
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [qcList, setQcList] = useState<QcName[]>([]);
@@ -187,7 +189,7 @@ export default function IqcInspectionPage() {
   const loadRecords = () => {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_RECORDS));
+      if (canWrite) localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_RECORDS));
       setRecords(DEFAULT_RECORDS);
     } else {
       try {
@@ -208,6 +210,7 @@ export default function IqcInspectionPage() {
   };
 
   const handleProceed = () => {
+    if (!canWrite) { setErrorMsg("Write permission is required."); return; }
     if (!selectedDept || selectedDept === "") {
       setErrorMsg("Please select a Department to proceed.");
       return;
@@ -221,6 +224,7 @@ export default function IqcInspectionPage() {
   };
 
   const handlePmsSubmitSuccess = (pmsReport: PmsInspectionReportData) => {
+    if (!canWrite) { setErrorMsg("Write permission is required."); return; }
     const updatedPms = [pmsReport, ...pmsReports];
     setPmsReports(updatedPms);
     localStorage.setItem(PMS_STORAGE_KEY, JSON.stringify(updatedPms));
@@ -255,6 +259,7 @@ export default function IqcInspectionPage() {
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
+    if (!canWrite) { e.preventDefault(); setErrorMsg("Write permission is required."); return; }
     e.preventDefault();
     if (!formData.supplierName || !formData.itemName) {
       alert("Please provide Supplier Name and Material Description.");

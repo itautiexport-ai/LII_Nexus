@@ -22,7 +22,7 @@ import { catalogueShareApi, SharedDeckData } from "../api/catalogueShareApi";
 import { axiosInstance } from "../../../services/api/axiosInstance";
 import { pptMasterApi, PptMasterTheme, PptFrontPage } from "../../admin/masterdata/api/pptMasterApi";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
+import { useIsSystemAdmin, useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 import { catalogueError, catalogueProductsApi } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
 const SourcewizBulkUploadPanel = React.lazy(() => import("../components/SourcewizBulkUploadPanel"));
@@ -263,6 +263,7 @@ export default function SourcewizProductsPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isSysAdmin = useIsSystemAdmin();
+  const { canRead: canReadGallery, canWrite: canWriteGallery, canEdit: canEditGallery, canDelete: canDeleteGallery } = useModuleCrudPermissions("Laxmi Gallery");
   const isAdmin = isSysAdmin;
 
   const [products, setProducts] = useState<CatalogProductItem[]>([]);
@@ -296,11 +297,12 @@ export default function SourcewizProductsPage() {
   const [bulkDeleteConfirmation, setBulkDeleteConfirmation] = useState(false);
 
   const handleEditProduct = (productId: string) => {
+    if (!canEditGallery) return;
     navigate(`/admin/sourcewiz/product-details/edit/${encodeURIComponent(productId)}/basic`);
   };
 
   const handleDeleteProduct = (productId: string, productName: string) => {
-    if (!isAdmin) {
+    if (!isAdmin || !canDeleteGallery) {
       alert("Permission denied. Deletion is strictly reserved for the Administrator account.");
       return;
     }
@@ -321,7 +323,7 @@ export default function SourcewizProductsPage() {
   };
 
   const confirmBulkDelete = async () => {
-    if (!isAdmin || deletingProducts) return;
+    if (!isAdmin || !canDeleteGallery || deletingProducts) return;
     setDeletingProducts(true);
     try {
       await catalogueProductsApi.remove(selectedIds);
@@ -669,6 +671,8 @@ try {
 
   const currentTheme: DeckTheme = allThemesMap[selectedThemeId] || DECK_THEMES.obsidian;
 
+  if (!canReadGallery) return <div role="alert">You do not have permission to view Gallery products.</div>;
+
   return (
     <div style={{ padding: "20px 32px 60px", maxWidth: "1440px", margin: "0 auto", fontFamily: "var(--sw-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)", color: "#111827" }}>
       {productsLoading && <p role="status">Loading shared catalogue…</p>}
@@ -832,28 +836,30 @@ try {
             </div>
 
             {/* Right Buttons: Manage Products */}
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <button
-                type="button"
-                onClick={() => navigate("/admin/sourcewiz/manage-products")}
-                style={{
-                  background: "#115e59",
-                  border: "none",
-                  color: "#ffffff",
-                  fontSize: "13.5px",
-                  fontWeight: 600,
-                  padding: "8px 20px",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
-                  transition: "all 0.15s ease",
-                }}
-              >
-                <span>Manage Products</span>
-              </button>
-            </div>
+            {(canWriteGallery || canEditGallery || canDeleteGallery) && (
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <button
+                  type="button"
+                  onClick={() => navigate("/admin/sourcewiz/manage-products")}
+                  style={{
+                    background: "#115e59",
+                    border: "none",
+                    color: "#ffffff",
+                    fontSize: "13.5px",
+                    fontWeight: 600,
+                    padding: "8px 20px",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  <span>Manage Products</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* CONTROL ROW 2: CATEGORY, SUB CATEGORY, COLLECTION, MORE FILTERS, RECENT FIRST */}
@@ -1392,60 +1398,63 @@ try {
                       </div>
                     )}
 
-                    {/* Quick action buttons on card top-right (Edit / PPT preview / Delete) */}
-                    <div
-                      style={{
-                        position: "absolute",
-                        top: 12,
-                        right: 12,
-                        display: "flex",
-                        gap: "6px",
-                        zIndex: 2,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleEditProduct(product.id);
-                        }}
+                    {/* Quick action buttons on card top-right (Edit / Delete) */}
+                    {(canEditGallery || canDeleteGallery) && (
+                      <div
                         style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: "50%",
-                          background: "rgba(255,255,255,0.9)",
-                          border: "1px solid #e5e7eb",
+                          position: "absolute",
+                          top: 12,
+                          right: 12,
                           display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                          color: "#0284c7",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                          gap: "6px",
+                          zIndex: 2,
                         }}
-                        title="Edit product"
                       >
-                        <IconEdit size={13} color="#0284c7" />
-                      </button>
+                        {canEditGallery && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleEditProduct(product.id);
+                            }}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              background: "rgba(255,255,255,0.9)",
+                              border: "1px solid #e5e7eb",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              color: "#0284c7",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                            }}
+                            title="Edit product"
+                          >
+                            <IconEdit size={13} color="#0284c7" />
+                          </button>
+                        )}
 
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteProduct(product.id, product.name);
-                          }}
-                          style={{
-                            width: 28,
-                            height: 28,
-                            borderRadius: "50%",
-                            background: "rgba(255,255,255,0.9)",
-                            border: "1px solid #fecdd3",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            cursor: "pointer",
-                            color: "#e11d48",
-                            boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
+                        {canDeleteGallery && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteProduct(product.id, product.name);
+                            }}
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: "50%",
+                              background: "rgba(255,255,255,0.9)",
+                              border: "1px solid #fecdd3",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              color: "#e11d48",
+                              boxShadow: "0 1px 3px rgba(0,0,0,0.06)",
                           }}
                           title="Delete product"
                         >
@@ -1453,6 +1462,7 @@ try {
                         </button>
                       )}
                     </div>
+                    )}
 
                     {/* Centered Image Box */}
                     <div
@@ -1692,7 +1702,7 @@ try {
               <span>{isGeneratingLink ? "Creating..." : "Share Link"}</span>
             </button>
 
-            {isAdmin && selectedIds.length > 0 && (
+            {isAdmin && canDeleteGallery && selectedIds.length > 0 && (
               <button
                 type="button"
                 onClick={() => setBulkDeleteConfirmation(true)}

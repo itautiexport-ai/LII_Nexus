@@ -43,7 +43,7 @@ export class CatalogueRecordService {
     if(!rows.length)throw new NotFoundError('Catalogue not found.');
     return this.map(rows[0]);
   }
-  async save(id:string,input:any,userId:string) {
+  async save(id:string,input:any,userId:string,access = {canWrite:true,canEdit:true}) {
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw new ValidationError('Invalid catalogue ID.');
     const parsed=schema.safeParse(input);if(!parsed.success)throw new ValidationError('Enter a catalogue name and valid product selection.',parsed.error.flatten());
     const {version,linkPasscode,createdBy,createdById,createdByEmail,createdAt,updatedAt,hasPasscode,productSummaries,id:_id,...data}=parsed.data;
@@ -53,6 +53,7 @@ export class CatalogueRecordService {
       await conn.beginTransaction();
       const [existing]=await conn.query<any[]>('SELECT * FROM catalogue_records WHERE id=? FOR UPDATE',[id]);
       const previous=existing[0];
+      if (previous ? !access.canEdit : !access.canWrite) throw new ForbiddenError(previous ? "Edit permission is required." : "Write permission is required.");
       if(previous?.deleted_at)throw new ConflictError('This catalogue was deleted.');
       if(previous&&previous.created_by!==userId&&!await isSystemAdminUser(userId))throw new ForbiddenError('Only the creator or System Admin can edit this catalogue.');
       if(previous&&version!==previous.version)throw new ConflictError('Catalogue changed in another session. Reload before saving.');

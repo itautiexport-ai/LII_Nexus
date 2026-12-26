@@ -1,6 +1,7 @@
+import { moduleCrudDenial } from "../utils/moduleCrudRoutes";
 import { Request, Response, NextFunction } from "express";
 import { JwtService } from "../../infrastructure/security/jwt.service";
-import { UnauthorizedError } from "../../core/domain/errors/DomainError";
+import { ForbiddenError, UnauthorizedError } from "../../core/domain/errors/DomainError";
 import { pool } from "../../infrastructure/database/mysql/connection";
 
 export interface AuthenticatedRequest extends Request {
@@ -32,6 +33,8 @@ export async function authMiddleware(req: AuthenticatedRequest, _res: Response, 
       email: payload.email, 
       roles: freshRoles 
     };
+    const denial = moduleCrudDenial(req.user, req.originalUrl, req.method, req.body);
+    if (denial) return next(new ForbiddenError(denial));
     next();
   } catch (err) {
     return next(new UnauthorizedError("Invalid or expired access token."));

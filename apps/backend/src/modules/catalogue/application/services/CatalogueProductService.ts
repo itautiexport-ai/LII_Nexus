@@ -52,11 +52,11 @@ export class CatalogueProductService {
     return this.map(rows[0]);
   }
 
-  async create(input: unknown, userId: string, legacyId?: string): Promise<{ product: any; alreadyImported: boolean }> {
+  async create(input: unknown, userId: string, legacyId?: string, allowEnrich = true): Promise<{ product: any; alreadyImported: boolean }> {
     const data = this.validate(input);
     const importKey = legacyId
       ? createHash("sha256").update(JSON.stringify([legacyId.startsWith("sourcewiz:") ? "shared-sourcewiz" : userId, legacyId])).digest("hex") : null;
-    if (legacyId?.startsWith("sourcewiz:")) return this.importSourcewiz(data, userId, legacyId, importKey!);
+    if (legacyId?.startsWith("sourcewiz:")) return this.importSourcewiz(data, userId, legacyId, importKey!, allowEnrich);
     if (importKey) {
       const [existing] = await pool.query<any[]>("SELECT * FROM catalogue_products WHERE legacy_import_key = ?", [importKey]);
       if (existing.length) {
@@ -72,14 +72,14 @@ export class CatalogueProductService {
         [id, data.name, data.sku, JSON.stringify(data), userId, importKey]
       );
     } catch (error: any) {
-      if (importKey && error.code === "ER_DUP_ENTRY") return this.create(input, userId, legacyId);
+      if (importKey && error.code === "ER_DUP_ENTRY") return this.create(input, userId, legacyId, allowEnrich);
       throw error;
     }
     return { product: await this.get(id), alreadyImported: false };
   }
 
   // Backfill older single-image imports without replacing edited values or creating duplicate products.
-  private async importSourcewiz(data: any, userId: string, sourceKey: string, importKey: string): Promise<{product:any;alreadyImported:boolean;imagesAdded?:number}> {
+  private async importSourcewiz(data: any, userId: string, sourceKey: string, importKey: string, allowEnrich = true): Promise<{product:any;alreadyImported:boolean;imagesAdded?:number}> {
     const conn = await pool.getConnection();
     const lockName = 'catalogue:source:' + importKey.slice(0, 40);
     const parse = (value:any) => typeof value === 'string' ? JSON.parse(value) : value;
@@ -103,10 +103,10 @@ export class CatalogueProductService {
         if (previousRow.deleted_at) throw new ConflictError('Previously imported product was deleted; contact Admin before restoring.');
         id = previousRow.id;
         const previous = parse(previousRow.product_json);
-        const canEnrich = previousRow.created_by === userId || await isSystemAdminUser(userId);
+        const canEnrich = allowEnrich && (previousRow.created_by === userId || await isSystemAdminUser(userId));
         if (!canEnrich) {
           const known = new Set([previous.image, ...(previous.images || []).map((image:any) => typeof image === 'string' ? image : image.url)].filter(Boolean));
-          if ((data.images || []).some((image:any) => !known.has(image.url))) throw new ForbiddenError('Only the creator or System Admin can add photos to this existing product.');
+          if ((data.images || []).some((image:any) => !known.has(image.url))) throw new ForbiddenError(allowEnrich ? 'Only the creator or System Admin can add photos to this existing product.' : 'Edit permission is required to add photos to an existing product.');
         }
         if (canEnrich) {
           const images:any[] = [];

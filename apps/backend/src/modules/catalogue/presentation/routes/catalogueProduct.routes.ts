@@ -1,3 +1,5 @@
+import { requireGalleryAction } from "../../../../shared/middlewares/gallery-crud.middleware";
+import { resolveModuleCrudAccess } from "../../../../shared/utils/moduleCrud";
 import { sendCatalogueJson } from "./sendCatalogueJson";
 import { catalogueWorkspaceService } from "../../application/services/CatalogueWorkspaceService";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
@@ -74,13 +76,13 @@ router.put('/settings/:key',asyncHandler(async(req:AuthenticatedRequest,res)=>{
 }));
 router.get("/records", asyncHandler(async (_req, res) => res.json({ success: true, data: await catalogueRecordService.list() })));
 router.get("/records/:id", asyncHandler(async (req, res) => res.json({ success: true, data: await catalogueRecordService.get(req.params.id) })));
-router.put("/records/:id", asyncHandler(async (req: AuthenticatedRequest, res) => res.json({ success: true, data: await catalogueRecordService.save(req.params.id, req.body, req.user!.sub) })));
+router.put("/records/:id", asyncHandler(async (req: AuthenticatedRequest, res) => res.json({ success: true, data: await catalogueRecordService.save(req.params.id, req.body, req.user!.sub, resolveModuleCrudAccess(req.user,"Laxmi Gallery")) })));
 router.delete("/records/:id", asyncHandler(async (req: AuthenticatedRequest, res) => {
   await catalogueRecordService.remove(req.params.id, Number(req.body.version), req.user!.sub);res.json({ success: true });
 }));
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
-router.post("/images", (req, res, next) => {
+router.post("/images", requireGalleryAction("Write", "Edit"), (req, res, next) => {
   upload.single("file")(req, res, (error: any) => next(error ? new ValidationError(error.message) : undefined));
 }, asyncHandler(async (req, res) => {
   if (!req.file) throw new ValidationError("Choose an image to upload.");
@@ -98,29 +100,29 @@ router.post("/images", (req, res, next) => {
   res.status(201).json({ success: true, data: { url: `/uploads/catalogue/${filename}` } });
 }));
 
-router.get("/products", asyncHandler(async (req, res) => {
+router.get("/products", requireGalleryAction("Read"), asyncHandler(async (req, res) => {
   await sendCatalogueJson(req, res, { success: true, data: await service.list() });
 }));
-router.post("/products/import", asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.post("/products/import", requireGalleryAction("Write"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   if (typeof req.body.legacyId !== "string" || !req.body.legacyId || req.body.legacyId.length > 512) throw new ValidationError("Missing legacy product identifier.");
-  res.status(201).json({ success: true, data: await service.create(req.body.product, req.user!.sub, req.body.legacyId) });
+  res.status(201).json({ success: true, data: await service.create(req.body.product, req.user!.sub, req.body.legacyId, resolveModuleCrudAccess(req.user, "Laxmi Gallery").canEdit) });
 }));
-router.post("/products/bulk-delete", asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.post("/products/bulk-delete", requireGalleryAction("Delete"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   if (!Array.isArray(req.body.ids)) throw new ValidationError("Select products to delete.");
   await service.remove(req.body.ids, req.user!.sub);
   res.json({ success: true });
 }));
-router.get("/products/:id", asyncHandler(async (req, res) => {
+router.get("/products/:id", requireGalleryAction("Read"), asyncHandler(async (req, res) => {
   res.json({ success: true, data: await service.get(req.params.id) });
 }));
-router.post("/products", asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.post("/products", requireGalleryAction("Write"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   const result = await service.create(req.body, req.user!.sub);
   res.status(201).json({ success: true, data: result.product });
 }));
-router.put("/products/:id", asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.put("/products/:id", requireGalleryAction("Edit"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   res.json({ success: true, data: await service.update(req.params.id, req.body, req.user!.sub) });
 }));
-router.delete("/products/:id", asyncHandler(async (req: AuthenticatedRequest, res) => {
+router.delete("/products/:id", requireGalleryAction("Delete"), asyncHandler(async (req: AuthenticatedRequest, res) => {
   await service.remove([req.params.id], req.user!.sub);
   res.json({ success: true });
 }));

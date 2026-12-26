@@ -5,7 +5,7 @@ import { CatalogProductItem } from "../utils/pptxExport";
 import { catalogueError, catalogueProductsApi } from "../api/catalogueProductsApi";
 import { getProductImageUrls } from "../utils/productImages";
 import { useAuthStore } from "../../auth/hooks/useAuthStore";
-import { useIsSystemAdmin } from "../../auth/hooks/usePermissions";
+import { useIsSystemAdmin, useModuleCrudPermissions } from "../../auth/hooks/usePermissions";
 
 const FALLBACK_IMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="100%" height="100%" fill="#f1f5f9"/><text x="50%" y="50%" text-anchor="middle" fill="#64748b">No image</text></svg>');
 
@@ -14,6 +14,7 @@ export default function SourcewizProductDetailPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isSysAdmin = useIsSystemAdmin();
+  const { canRead: canReadGallery, canWrite: canWriteGallery, canEdit: canEditGallery, canDelete: canDeleteGallery } = useModuleCrudPermissions("Laxmi Gallery");
   const isAdmin = isSysAdmin;
 
   const [loading, setLoading] = useState(true);
@@ -58,7 +59,7 @@ export default function SourcewizProductDetailPage() {
   const activeImage = galleryImages[selectedImageIndex] || galleryImages[0] || "";
 
   const handleDelete = async () => {
-    if (!isAdmin || deleting || !product) return;
+    if (!isAdmin || !canDeleteGallery || deleting || !product) return;
     setDeleting(true);
     try {
       await catalogueProductsApi.remove([product.id]);
@@ -77,6 +78,8 @@ export default function SourcewizProductDetailPage() {
   if (loading) return <p role="status">Loading shared product…</p>;
   if (loadError) return <div role="alert">{loadError} <button onClick={() => window.location.reload()}>Retry</button></div>;
   if (!product) return <div>Product not found. <Link to="/admin/sourcewiz/products">Back to catalogue</Link></div>;
+
+  if (!canReadGallery) return <div role="alert">You do not have permission to view Gallery products.</div>;
 
   return (
     <div
@@ -231,7 +234,7 @@ export default function SourcewizProductDetailPage() {
           </div>
 
           {/* Delete Trash Button */}
-          {isAdmin && (
+          {canDeleteGallery && (
             <button
               type="button"
               onClick={() => setShowDeleteConfirm(true)}
@@ -308,26 +311,28 @@ export default function SourcewizProductDetailPage() {
           </button>
 
           {/* Edit Mode Button */}
-          <Link
-            to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
-            style={{
-              padding: "8px 18px",
-              borderRadius: "8px",
-              border: "none",
-              background: "#115e59",
-              color: "#ffffff",
-              fontSize: "13.5px",
-              fontWeight: 600,
-              textDecoration: "none",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-              boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
-            }}
-          >
-            <span>Edit Mode</span>
-          </Link>
+          {canEditGallery && (
+            <Link
+              to={`/admin/sourcewiz/product-details/edit/${encodeURIComponent(product.id)}/basic`}
+              style={{
+                padding: "8px 18px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#115e59",
+                color: "#ffffff",
+                fontSize: "13.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                cursor: "pointer",
+                boxShadow: "0 1px 3px rgba(17, 94, 89, 0.2)",
+              }}
+            >
+              <span>Edit Mode</span>
+            </Link>
+          )}
         </div>
       </div>
 

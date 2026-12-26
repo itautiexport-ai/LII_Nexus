@@ -200,3 +200,12 @@ export function useCanViewAllLeads(): boolean {
   const user = useAuthStore((s) => s.user);
   return isUserAdminManagementOrHod(user);
 }
+
+export { CRUD_ACTIONS, NON_DATA_MODULE_KEYS, getModuleCrudRoleName } from "../../../shared/utils/moduleCrud";
+import { resolveModuleCrudAccess } from "../../../shared/utils/moduleCrud";
+export function useModuleCrudPermissions(label: string) {
+  const user = useAuthStore(state => state.user);
+  return resolveModuleCrudAccess(user, label);
+}
+
+export type { CrudAction } from "../../../shared/utils/moduleCrud";
