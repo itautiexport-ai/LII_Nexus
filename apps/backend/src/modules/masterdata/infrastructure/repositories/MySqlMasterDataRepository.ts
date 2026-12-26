@@ -1,3 +1,4 @@
+import type { RowDataPacket } from "mysql2";
 import { pool } from "../../../../infrastructure/database/mysql/connection";
 import { v4 as uuid } from "uuid";
 
@@ -100,9 +101,9 @@ export class MySqlMasterDataRepository {
   }
 
   // Buyers
-  async getBuyers() {
+  async getBuyers(): Promise<RowDataPacket[]> {
     await this.ensureBuyerColumns();
-    const [rows] = await pool.query("SELECT * FROM master_data_buyers WHERE deleted_at IS NULL ORDER BY name ASC");
+    const [rows] = await pool.query<RowDataPacket[]>("SELECT * FROM master_data_buyers WHERE deleted_at IS NULL ORDER BY name ASC");
     return rows;
   }
 
