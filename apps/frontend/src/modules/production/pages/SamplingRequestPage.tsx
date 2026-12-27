@@ -19,7 +19,7 @@ interface SampleDraftRow {
   quantity: string;
   completionDate: string;
   notes: string;
-  status: "Not Started Yet" | "Planned" | "Under Production" | "Completed";
+  status: "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved";
 }
 
 function createEmptyRow(defaults?: Partial<SampleDraftRow>): SampleDraftRow {
@@ -34,7 +34,7 @@ function createEmptyRow(defaults?: Partial<SampleDraftRow>): SampleDraftRow {
     quantity: "",
     completionDate: "",
     notes: "",
-    status: "Not Started Yet",
+    status: "Not Started",
     ...defaults,
   };
 }
@@ -107,7 +107,7 @@ export default function SamplingRequestPage() {
             quantity: d.quantity !== undefined && d.quantity !== null ? String(d.quantity) : "",
             completionDate: String(d.completionDate || ""),
             notes: String(d.notes || ""),
-            status: d.status || "Not Started Yet",
+            status: d.status || "Not Started",
           }),
         ]);
       })
@@ -274,7 +274,7 @@ export default function SamplingRequestPage() {
             completionDate: r.completionDate,
             notes: r.notes.trim(),
             images: allImgs,
-            status: "Not Started Yet",
+            status: "Not Started",
           });
         }
         showToast(`Saved ${rows.length} sampling request${rows.length > 1 ? "s" : ""}!`);

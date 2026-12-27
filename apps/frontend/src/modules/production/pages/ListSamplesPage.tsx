@@ -13,11 +13,17 @@ export interface SampleRecord {
   completionDate: string;
   notes: string;
   images: string[];
-  status: "Not Started Yet" | "Planned" | "Under Production" | "Completed";
+  status: "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved";
   createdAt?: string;
 }
 
 function statusBadgeStyle(status: string): React.CSSProperties {
+  if (status === "Approved") {
+    return { background: "#F5F3FF", color: "#6D28D9", border: "1px solid #DDD6FE" };
+  }
+  if (status === "Not Approved") {
+    return { background: "#FEF2F2", color: "#DC2626", border: "1px solid #FECACA" };
+  }
   if (status === "Completed") {
     return { background: "#ECFDF5", color: "#047857", border: "1px solid #A7F3D0" };
   }

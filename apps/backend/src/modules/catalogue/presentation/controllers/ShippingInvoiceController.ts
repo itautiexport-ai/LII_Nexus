@@ -1826,7 +1826,7 @@ export class ShippingInvoiceController {
         completion_date VARCHAR(30) DEFAULT NULL,
         notes TEXT DEFAULT NULL,
         images_json LONGTEXT DEFAULT NULL,
-        status VARCHAR(40) NOT NULL DEFAULT 'Not Started Yet',
+        status VARCHAR(40) NOT NULL DEFAULT 'Not Started',
         created_by VARCHAR(150) DEFAULT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1857,10 +1857,14 @@ export class ShippingInvoiceController {
       notes: String(r.notes || ""),
       images,
       status: (
-        r.status === "Planned" || r.status === "Under Production" || r.status === "Completed"
+        r.status === "Planned" ||
+        r.status === "Under Production" ||
+        r.status === "Completed" ||
+        r.status === "Approved" ||
+        r.status === "Not Approved"
           ? r.status
-          : "Not Started Yet"
-      ) as "Not Started Yet" | "Planned" | "Under Production" | "Completed",
+          : "Not Started"
+      ) as "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved",
       createdBy: r.created_by ? String(r.created_by) : null,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -1903,11 +1907,6 @@ export class ShippingInvoiceController {
     const images: string[] = Array.isArray(body.images)
       ? body.images.map((u: any) => String(u || "").trim()).filter(Boolean)
       : [];
-    const rawStatus = String(body.status || "Not Started Yet").trim();
-    const status =
-      rawStatus === "Planned" || rawStatus === "Under Production" || rawStatus === "Completed"
-        ? rawStatus
-        : "Not Started Yet";
     const createdBy = String(req.user?.email || req.user?.sub || "").trim() || null;
 
     if (!buyerName || !sampleName) {
@@ -1917,11 +1916,20 @@ export class ShippingInvoiceController {
       });
     }
 
-    // Check existing record to preserve sample_no on edit
+    // Check existing record to preserve sample_no and status on edit; new samples always start as "Not Started"
     const [existing] = await pool.query<any[]>(
       `SELECT sample_no, status FROM production_sampling_requests WHERE id = ? LIMIT 1`,
       [id]
     );
+    const existingStatus = existing?.[0]?.status ? String(existing[0].status) : "";
+    const status =
+      existingStatus === "Planned" ||
+      existingStatus === "Under Production" ||
+      existingStatus === "Completed" ||
+      existingStatus === "Approved" ||
+      existingStatus === "Not Approved"
+        ? existingStatus
+        : "Not Started";
     let sampleNo = existing?.[0]?.sample_no ? String(existing[0].sample_no) : "";
     if (!sampleNo) {
       const [cntRows] = await pool.query<any[]>(
@@ -1973,15 +1981,16 @@ export class ShippingInvoiceController {
     await this.ensureSamplingTable();
     const id = String(req.params.id || "").trim();
     const rawStatus = String(req.body?.status || "").trim();
-    if (!["Not Started Yet", "Planned", "Under Production", "Completed"].includes(rawStatus)) {
+    const normalizedStatus = rawStatus === "Not Started Yet" ? "Not Started" : rawStatus;
+    if (!["Not Started", "Planned", "Under Production", "Completed", "Approved", "Not Approved"].includes(normalizedStatus)) {
       return res.status(400).json({
         success: false,
-        error: { message: "Status must be Not Started Yet, Planned, Under Production, or Completed." },
+        error: { message: "Status must be Not Started, Planned, Under Production, Completed, Approved, or Not Approved." },
       });
     }
     await pool.execute(
       `UPDATE production_sampling_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      [rawStatus, id]
+      [normalizedStatus, id]
     );
     const [saved] = await pool.query<any[]>(
       `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
