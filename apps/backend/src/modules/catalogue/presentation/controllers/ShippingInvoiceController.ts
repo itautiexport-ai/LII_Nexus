@@ -1806,4 +1806,197 @@ export class ShippingInvoiceController {
     res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
     return res.send(Buffer.from(buffer as ArrayBuffer));
   };
+
+  // =========================================================================
+  // 11. PRODUCTION — SAMPLING MANAGEMENT (REQUESTS, LIST & TRACKER)
+  // =========================================================================
+  private static samplingTableEnsured = false;
+
+  private ensureSamplingTable = async () => {
+    if (ShippingInvoiceController.samplingTableEnsured) return;
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS production_sampling_requests (
+        id VARCHAR(64) PRIMARY KEY,
+        sample_no VARCHAR(64) NOT NULL,
+        buyer_id VARCHAR(100) DEFAULT NULL,
+        buyer_name VARCHAR(255) NOT NULL,
+        sample_name VARCHAR(255) NOT NULL,
+        sample_size VARCHAR(150) DEFAULT NULL,
+        quantity INT DEFAULT 1,
+        completion_date VARCHAR(30) DEFAULT NULL,
+        notes TEXT DEFAULT NULL,
+        images_json LONGTEXT DEFAULT NULL,
+        status VARCHAR(40) NOT NULL DEFAULT 'Not Started Yet',
+        created_by VARCHAR(150) DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_sampling_status (status),
+        INDEX idx_sampling_created (created_at)
+      )
+    `);
+    ShippingInvoiceController.samplingTableEnsured = true;
+  };
+
+  private mapSamplingRow = (r: any) => {
+    let images: string[] = [];
+    try {
+      const parsed = JSON.parse(r.images_json || "[]");
+      if (Array.isArray(parsed)) images = parsed.filter((u) => typeof u === "string" && u.trim() !== "");
+    } catch {
+      images = [];
+    }
+    return {
+      id: String(r.id),
+      sampleNo: String(r.sample_no || ""),
+      buyerId: r.buyer_id ? String(r.buyer_id) : null,
+      buyerName: String(r.buyer_name || ""),
+      sampleName: String(r.sample_name || ""),
+      sampleSize: String(r.sample_size || ""),
+      quantity: Number(r.quantity || 0),
+      completionDate: String(r.completion_date || ""),
+      notes: String(r.notes || ""),
+      images,
+      status: (
+        r.status === "Planned" || r.status === "Under Production" || r.status === "Completed"
+          ? r.status
+          : "Not Started Yet"
+      ) as "Not Started Yet" | "Planned" | "Under Production" | "Completed",
+      createdBy: r.created_by ? String(r.created_by) : null,
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  };
+
+  listSamplingRequests = async (_req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const [rows] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests ORDER BY created_at DESC`
+    );
+    return res.json({ success: true, data: (rows || []).map(this.mapSamplingRow) });
+  };
+
+  getSamplingRequest = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    const [rows] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ success: false, error: { message: "Sample not found." } });
+    }
+    return res.json({ success: true, data: this.mapSamplingRow(rows[0]) });
+  };
+
+  saveSamplingRequest = async (req: AuthenticatedRequest, res: Response) => {
+    await this.ensureSamplingTable();
+    const body = req.body || {};
+    const paramId = String(req.params.id || "").trim();
+    const id = paramId || String(body.id || "").trim() || uuid();
+    const buyerId = body.buyerId ? String(body.buyerId).trim() : null;
+    const buyerName = String(body.buyerName || "").trim();
+    const sampleName = String(body.sampleName || "").trim();
+    const sampleSize = String(body.sampleSize || "").trim();
+    const quantity = Math.max(0, Number(body.quantity || 0) || 0);
+    const completionDate = String(body.completionDate || "").trim();
+    const notes = String(body.notes || "").trim();
+    const images: string[] = Array.isArray(body.images)
+      ? body.images.map((u: any) => String(u || "").trim()).filter(Boolean)
+      : [];
+    const rawStatus = String(body.status || "Not Started Yet").trim();
+    const status =
+      rawStatus === "Planned" || rawStatus === "Under Production" || rawStatus === "Completed"
+        ? rawStatus
+        : "Not Started Yet";
+    const createdBy = String(req.user?.email || req.user?.sub || "").trim() || null;
+
+    if (!buyerName || !sampleName) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Buyer Name and Sample Name are required." },
+      });
+    }
+
+    // Check existing record to preserve sample_no on edit
+    const [existing] = await pool.query<any[]>(
+      `SELECT sample_no, status FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    let sampleNo = existing?.[0]?.sample_no ? String(existing[0].sample_no) : "";
+    if (!sampleNo) {
+      const [cntRows] = await pool.query<any[]>(
+        `SELECT COUNT(*) AS cnt FROM production_sampling_requests`
+      );
+      const nextNum = Number(cntRows?.[0]?.cnt || 0) + 1;
+      sampleNo = `SMP-${new Date().getFullYear()}-${String(nextNum).padStart(3, "0")}`;
+    }
+
+    await pool.execute(
+      `INSERT INTO production_sampling_requests
+        (id, sample_no, buyer_id, buyer_name, sample_name, sample_size, quantity, completion_date, notes, images_json, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         buyer_id = VALUES(buyer_id),
+         buyer_name = VALUES(buyer_name),
+         sample_name = VALUES(sample_name),
+         sample_size = VALUES(sample_size),
+         quantity = VALUES(quantity),
+         completion_date = VALUES(completion_date),
+         notes = VALUES(notes),
+         images_json = VALUES(images_json),
+         status = VALUES(status),
+         updated_at = CURRENT_TIMESTAMP`,
+      [
+        id,
+        sampleNo,
+        buyerId,
+        buyerName,
+        sampleName,
+        sampleSize,
+        quantity,
+        completionDate,
+        notes,
+        JSON.stringify(images),
+        status,
+        createdBy,
+      ]
+    );
+
+    const [saved] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    return res.json({ success: true, data: this.mapSamplingRow(saved[0]) });
+  };
+
+  updateSamplingStatus = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    const rawStatus = String(req.body?.status || "").trim();
+    if (!["Not Started Yet", "Planned", "Under Production", "Completed"].includes(rawStatus)) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Status must be Not Started Yet, Planned, Under Production, or Completed." },
+      });
+    }
+    await pool.execute(
+      `UPDATE production_sampling_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [rawStatus, id]
+    );
+    const [saved] = await pool.query<any[]>(
+      `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    if (!saved || saved.length === 0) {
+      return res.status(404).json({ success: false, error: { message: "Sample not found." } });
+    }
+    return res.json({ success: true, data: this.mapSamplingRow(saved[0]) });
+  };
+
+  deleteSamplingRequest = async (req: Request, res: Response) => {
+    await this.ensureSamplingTable();
+    const id = String(req.params.id || "").trim();
+    await pool.execute(`DELETE FROM production_sampling_requests WHERE id = ?`, [id]);
+    return res.json({ success: true, data: { deleted: true } });
+  };
 }

@@ -24,7 +24,18 @@ function injectStyles() {
       box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
       box-sizing: border-box;
       width: 100%;
+      position: sticky;
+      left: 0;
+      z-index: 4;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    table[data-table-enhanced="true"] thead th {
+      position: sticky !important;
+      top: 0 !important;
+      z-index: 6 !important;
+      background-color: #f1f5f9;
+      box-shadow: inset 0 -1px 0 #cbd5e1;
     }
 
     .table-search-container {
@@ -140,6 +151,8 @@ function injectStyles() {
       box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
       box-sizing: border-box;
       width: 100%;
+      position: sticky;
+      left: 0;
     }
 
     @media print {
@@ -367,7 +380,30 @@ class TableFilterEnhancer {
 
     this.filterBar.appendChild(this.resetBtn);
 
-    this.table.parentNode?.insertBefore(this.filterBar, this.table);
+    // If the table sits inside a horizontal scroll wrapper (overflow-x: auto/scroll),
+    // place the filter bar OUTSIDE that wrapper so horizontal table scrolling never slides the filter bar!
+    const parentEl = this.table.parentElement;
+    const parentOverflowX = parentEl ? window.getComputedStyle(parentEl).overflowX : "";
+    const isScrollWrapper =
+      parentEl &&
+      (parentOverflowX === "auto" || parentOverflowX === "scroll") &&
+      parentEl.parentNode &&
+      parentEl.children.length <= 2;
+
+    if (isScrollWrapper && parentEl && parentEl.parentNode) {
+      if (!parentEl.previousElementSibling?.classList.contains("table-filter-bar")) {
+        parentEl.parentNode.insertBefore(this.filterBar, parentEl);
+      }
+      // Ensure scroll wrapper also supports vertical scrolling so sticky thead stays pinned
+      if (!parentEl.style.maxHeight) {
+        parentEl.style.maxHeight = "70vh";
+      }
+      if (!parentEl.style.overflowY || parentEl.style.overflowY === "visible") {
+        parentEl.style.overflowY = "auto";
+      }
+    } else {
+      this.table.parentNode?.insertBefore(this.filterBar, this.table);
+    }
   }
 
   updateFilterBarOptions() {

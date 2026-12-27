@@ -4,6 +4,13 @@ import FinishingRecipeListPage from "../../modules/finishing/pages/FinishingReci
 import FinishingLibraryPage from "../../modules/finishing/pages/FinishingLibraryPage";
 import AttendanceCalculatorPage from "../../modules/hr/pages/AttendanceCalculatorPage";
 import ManpowerDetailsPage from "../../modules/hr/pages/ManpowerDetailsPage";
+import SalariesPage from "../../modules/hr/pages/SalariesPage";
+import SalaryRecordsPage from "../../modules/hr/pages/SalaryRecordsPage";
+import SamplingRequestPage from "../../modules/production/pages/SamplingRequestPage";
+import ListSamplesPage from "../../modules/production/pages/ListSamplesPage";
+import SamplingTrackerPage from "../../modules/production/pages/SamplingTrackerPage";
+import AddBuyerPage from "../../modules/buyercreation/pages/AddBuyerPage";
+import ListBuyersPage from "../../modules/buyercreation/pages/ListBuyersPage";
 import AnnualTrainingPlannerPage from "../../modules/hr/pages/AnnualTrainingPlannerPage";
 import DelegationHubPage from "../../modules/officeperf/delegation/pages/DelegationHubPage";
 import LoginPage from "../../modules/auth/pages/LoginPage";
@@ -311,7 +318,10 @@ export default function AppRouter() {
           <Route path="mdf-prices" element={<MdfPricesPage />} />
           <Route path="currency-rates" element={<CurrencyRatesMasterPage />} />
           <Route path="priorities" element={<PrioritiesPage />} />
-          <Route path="buyers" element={<BuyersPage />} />
+          <Route path="buyers" element={<Navigate to="/admin/buyer-creation/list" replace />} />
+          <Route path="buyer-creation/add" element={<AddBuyerPage />} />
+          <Route path="buyer-creation/edit/:id" element={<AddBuyerPage />} />
+          <Route path="buyer-creation/list" element={<ListBuyersPage />} />
           <Route path="uoms" element={<UomsPage />} />
           <Route path="finish-codes" element={<FinishCodesPage />} />
           <Route path="hods" element={<HodsPage />} />
@@ -506,6 +516,12 @@ export default function AppRouter() {
           <Route path="reports/office-em-list" element={<EmListReportPage />} />
 
           <Route path="hr/manpower-details" element={<ManpowerDetailsPage />} />
+          <Route path="hr/salaries" element={<SalariesPage />} />
+          <Route path="hr/salary-records" element={<SalaryRecordsPage />} />
+          <Route path="production/sampling-request" element={<SamplingRequestPage />} />
+          <Route path="production/sampling-request/:id" element={<SamplingRequestPage />} />
+          <Route path="production/list-samples" element={<ListSamplesPage />} />
+          <Route path="production/sampling-tracker" element={<SamplingTrackerPage />} />
           <Route path="hr/attendance-calculator" element={<AttendanceCalculatorPage />} />
           <Route path="hr/weekly-payroll" element={<WeeklyPayrollPage />} />
           <Route path="hr/monthly-salary-sheet" element={<MonthlySalarySheetPage />} />

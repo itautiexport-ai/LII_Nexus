@@ -24,4 +24,9 @@ router.post("/attendance/bulk", requirePermission("hr.manage"), validate(bulkAtt
 router.get("/payroll/weekly", asyncHandler(PayrollController.getWeeklyPayroll));
 router.get("/payroll/monthly-sheet", asyncHandler(PayrollController.getMonthlySalarySheet));
 
+router.get("/weekly-salaries", asyncHandler(PayrollController.listWeeklyDepartmentSalaries));
+router.post("/weekly-salaries", asyncHandler(PayrollController.saveWeeklyDepartmentSalary));
+router.post("/weekly-salaries/bulk", asyncHandler(PayrollController.saveWeeklyDepartmentSalariesBulk));
+router.delete("/weekly-salaries/:id", asyncHandler(PayrollController.deleteWeeklyDepartmentSalary));
+
 export const attendanceRouter = router;

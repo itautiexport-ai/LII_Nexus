@@ -1,447 +1,611 @@
-import React, { useEffect, useState } from "react";
-import { reportApi, ReportFilters, ReportResult } from "../api/reportApi";
-import { dprApi } from "../../dpr/api/dprApi";
-import PermissionGate from "../../../shared/guards/PermissionGate";
-import { useIsAdmin, useIsSystemAdmin } from "../../auth/hooks/usePermissions";
+import React, { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
+import { dprApi, DprEntryRecord } from "../../dpr/api/dprApi";
+import { axiosInstance } from "../../../services/api/axiosInstance";
+
+interface WeeklySalaryEntry {
+  id: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  departmentName: string;
+  salaryAmount: number;
+  otHours: number;
+  otAmount: number;
+}
+
+interface MergedDepartmentRow {
+  department: string;
+  mergedSubDepts: string[];
+  achievementCbm: number;
+  operators: number;
+  helpers: number;
+  contractors: number;
+  totalManpower: number;
+  salaryAmount: number;
+  otHours: number;
+  otAmount: number;
+  totalPayout: number;
+}
+
+function getCurrentWeekRange() {
+  const now = new Date();
+  const day = now.getDay();
+  const start = new Date(now);
+  start.setDate(now.getDate() - day);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const fmt = (dt: Date) =>
+    `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  return { from: fmt(start), to: fmt(end) };
+}
+
+/**
+ * Merges sub-departments into canonical EM Report departments:
+ * - PRIMARY MS, SECONDARY MS, MACHINE SHOP -> MACHINE SHOP
+ * - ASSEMBLY01, ASSEMBLY02, ASSEMBLY 1/2/3 -> ASSEMBLY
+ * - SANDING 1/2 -> SANDING
+ * - FINISHING 1/2 -> FINISHING
+ * - PACKING / PACKAGING -> PACKING
+ * - WOOD STORE -> WOOD STORE
+ */
+function normalizeEmDepartmentGroup(rawName?: string | null): string {
+  const upper = String(rawName || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
+  if (!upper) return "OTHER";
+
+  if (
+    upper.includes("MACHINE SHOP") ||
+    upper.includes("PRIMARY MS") ||
+    upper.includes("SECONDARY MS") ||
+    /^MS[\s\-0-9]*$/.test(upper) ||
+    upper.endsWith(" MS")
+  ) {
+    return "MACHINE SHOP";
+  }
+  if (upper.includes("ASSEMBLY") || upper.includes("ASSEMBLING")) {
+    return "ASSEMBLY";
+  }
+  if (upper.includes("SANDING")) {
+    return "SANDING";
+  }
+  if (upper.includes("FINISHING") || upper.includes("POLISH")) {
+    return "FINISHING";
+  }
+  if (upper.includes("PACKING") || upper.includes("PACKAGING")) {
+    return "PACKING";
+  }
+  if (upper.includes("WOOD STORE") || upper.includes("WOODSTORE")) {
+    return "WOOD STORE";
+  }
+  if (upper.includes("CARVING") || upper.includes("CNC")) {
+    return upper.includes("CNC") ? "CNC" : "CARVING";
+  }
+
+  // Strip trailing unit numbers like " 01", "02", " - 1"
+  return upper.replace(/[\s\-_]*0?\d+$/, "").trim() || upper;
+}
+
+function extractEntryCbm(entry: DprEntryRecord): number {
+  const items = Array.isArray(entry.items) ? entry.items : [];
+  const cbmItems = items.filter(
+    (it) => String(it.uom || entry.uom || "").trim().toUpperCase() === "CBM"
+  );
+  if (cbmItems.length > 0) {
+    return cbmItems.reduce((sum, it) => {
+      const val =
+        it.qtyAsPerUom !== null && it.qtyAsPerUom !== undefined
+          ? Number(it.qtyAsPerUom)
+          : Number(it.okQty);
+      return sum + (isNaN(val) ? 0 : val);
+    }, 0);
+  }
+  if (String(entry.uom || "").trim().toUpperCase() === "CBM") {
+    return Number(entry.totalAchievement) || 0;
+  }
+  return 0;
+}
 
 export default function DailyProductionReportPage() {
-  const isSystemAdmin = useIsSystemAdmin();
-  const isAdmin = isSystemAdmin || useIsAdmin();
-
-  const [filters, setFilters] = useState<ReportFilters>({
-    dateFrom: new Date(new Date().setDate(new Date().getDate() - 30)).toISOString().split('T')[0],
-    dateTo: new Date().toISOString().split('T')[0]
-  });
-  const [result, setResult] = useState<ReportResult | null>(null);
+  const initWeek = useMemo(() => getCurrentWeekRange(), []);
+  const [dateFrom, setDateFrom] = useState(initWeek.from);
+  const [dateTo, setDateTo] = useState(initWeek.to);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showActions, setShowActions] = useState(false);
 
-  // Edit modal state (Admin only)
-  const [editEntry, setEditEntry] = useState<{
-    id: string;
-    dept: string;
-    supervisor: string;
-    hod: string;
-    totalAchievement: number | string;
-    totalRework: number | string;
-    uom: string;
-    manpower: number | string;
-  } | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
+  const [dprEntries, setDprEntries] = useState<DprEntryRecord[]>([]);
+  const [salaryEntries, setSalaryEntries] = useState<WeeklySalaryEntry[]>([]);
 
-  useEffect(() => {
-    if (!showActions) return;
-    const close = () => setShowActions(false);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [showActions]);
-
-  async function loadReport() {
+  const loadReport = async () => {
     setLoading(true);
     try {
-      const data = await reportApi.run("daily_production_report", filters);
-      setResult(data);
-    } catch (e) {
-      console.error(e);
-      alert("Failed to load report");
+      const [dprRes, salRes] = await Promise.all([
+        dprApi.list().catch(() => ({ items: [] as DprEntryRecord[], totalItems: 0 })),
+        axiosInstance
+          .get("/hr/weekly-salaries")
+          .then((r) => (Array.isArray(r.data?.data) ? r.data.data : []))
+          .catch(() => []),
+      ]);
+      setDprEntries(Array.isArray(dprRes?.items) ? dprRes.items : []);
+      setSalaryEntries(
+        salRes.map((r: any) => ({
+          id: String(r.id),
+          weekStartDate: String(r.weekStartDate || ""),
+          weekEndDate: String(r.weekEndDate || ""),
+          departmentName: String(r.departmentName || ""),
+          salaryAmount: Number(r.salaryAmount || 0),
+          otHours: Number(r.otHours || 0),
+          otAmount: Number(r.otAmount || 0),
+        }))
+      );
     } finally {
       setLoading(false);
     }
-  }
+  };
 
   useEffect(() => {
     loadReport();
   }, []);
 
-  async function handleDelete(id: string) {
-    if (!window.confirm("Are you sure you want to delete this Daily Production Report entry?")) return;
-    try {
-      await dprApi.remove(id);
-      loadReport();
-    } catch (e) {
-      console.error(e);
-      alert("Failed to delete entry");
+  const mergedRows: MergedDepartmentRow[] = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        department: string;
+        subDeptSet: Set<string>;
+        achievementCbm: number;
+        operators: number;
+        helpers: number;
+        contractors: number;
+        salaryAmount: number;
+        otHours: number;
+        otAmount: number;
+      }
+    >();
+
+    const getOrCreate = (groupName: string) => {
+      let existing = map.get(groupName);
+      if (!existing) {
+        existing = {
+          department: groupName,
+          subDeptSet: new Set<string>(),
+          achievementCbm: 0,
+          operators: 0,
+          helpers: 0,
+          contractors: 0,
+          salaryAmount: 0,
+          otHours: 0,
+          otAmount: 0,
+        };
+        map.set(groupName, existing);
+      }
+      return existing;
+    };
+
+    // 1. Aggregate DPR entries inside [dateFrom, dateTo]
+    for (const entry of dprEntries) {
+      const eDate = String(entry.entryDate || "").slice(0, 10);
+      if (dateFrom && eDate < dateFrom) continue;
+      if (dateTo && eDate > dateTo) continue;
+
+      const rawDept = String(entry.departmentName || "").trim();
+      const group = normalizeEmDepartmentGroup(rawDept);
+      const bucket = getOrCreate(group);
+      if (rawDept) bucket.subDeptSet.add(rawDept.toUpperCase());
+
+      bucket.achievementCbm += extractEntryCbm(entry);
+      bucket.operators += Number(entry.totalOperator) || 0;
+      bucket.helpers += Number(entry.totalHelper) || 0;
+      bucket.contractors += Number(entry.totalContractor) || 0;
     }
-  }
 
-  function handleExportXlsx() {
-    reportApi.downloadExport("daily_production_report", "xlsx", filters, "Daily_Production_Report.xlsx");
-  }
+    // 2. Aggregate HR Weekly Salaries overlapping [dateFrom, dateTo]
+    for (const sal of salaryEntries) {
+      const ws = String(sal.weekStartDate || "").slice(0, 10);
+      const we = String(sal.weekEndDate || "").slice(0, 10);
+      if (dateFrom && we && we < dateFrom) continue;
+      if (dateTo && ws && ws > dateTo) continue;
 
-  function handleExportPdf() {
-    reportApi.downloadExport("daily_production_report", "pdf", filters, "Daily_Production_Report.pdf");
-  }
+      const rawDept = String(sal.departmentName || "").trim();
+      const group = normalizeEmDepartmentGroup(rawDept);
+      const bucket = getOrCreate(group);
+      if (rawDept) bucket.subDeptSet.add(rawDept.toUpperCase());
+
+      bucket.salaryAmount += Number(sal.salaryAmount) || 0;
+      bucket.otHours += Number(sal.otHours) || 0;
+      bucket.otAmount += Number(sal.otAmount) || 0;
+    }
+
+    const q = search.trim().toLowerCase();
+    return Array.from(map.values())
+      .map((b) => ({
+        department: b.department,
+        mergedSubDepts: Array.from(b.subDeptSet).sort(),
+        achievementCbm: Number(b.achievementCbm.toFixed(3)),
+        operators: b.operators,
+        helpers: b.helpers,
+        contractors: b.contractors,
+        totalManpower: b.operators + b.helpers + b.contractors,
+        salaryAmount: b.salaryAmount,
+        otHours: b.otHours,
+        otAmount: b.otAmount,
+        totalPayout: b.salaryAmount + b.otAmount,
+      }))
+      .filter((row) => {
+        if (!q) return true;
+        return (
+          row.department.toLowerCase().includes(q) ||
+          row.mergedSubDepts.some((sd) => sd.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => a.department.localeCompare(b.department));
+  }, [dprEntries, salaryEntries, dateFrom, dateTo, search]);
+
+  const totals = useMemo(() => {
+    return mergedRows.reduce(
+      (acc, r) => ({
+        cbm: acc.cbm + r.achievementCbm,
+        operators: acc.operators + r.operators,
+        helpers: acc.helpers + r.helpers,
+        contractors: acc.contractors + r.contractors,
+        manpower: acc.manpower + r.totalManpower,
+        salary: acc.salary + r.salaryAmount,
+        otHours: acc.otHours + r.otHours,
+        otAmount: acc.otAmount + r.otAmount,
+        payout: acc.payout + r.totalPayout,
+      }),
+      {
+        cbm: 0,
+        operators: 0,
+        helpers: 0,
+        contractors: 0,
+        manpower: 0,
+        salary: 0,
+        otHours: 0,
+        otAmount: 0,
+        payout: 0,
+      }
+    );
+  }, [mergedRows]);
+
+  const fmtInr = (n: number) =>
+    `₹${Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const handleExportExcel = () => {
+    const exportRows = mergedRows.map((r) => ({
+      Department: r.department,
+      "Merged Units": r.mergedSubDepts.join(", "),
+      "Achievement (CBM)": Number(r.achievementCbm.toFixed(3)),
+      Operators: r.operators,
+      Helpers: r.helpers,
+      Contractors: r.contractors,
+      "Total Manpower": r.totalManpower,
+      "Weekly Salary (INR)": Number(r.salaryAmount.toFixed(2)),
+      "OT Hours": Number(r.otHours.toFixed(2)),
+      "OT Amount (INR)": Number(r.otAmount.toFixed(2)),
+      "Total Payout (INR)": Number(r.totalPayout.toFixed(2)),
+    }));
+    exportRows.push({
+      Department: "GRAND TOTAL",
+      "Merged Units": "",
+      "Achievement (CBM)": Number(totals.cbm.toFixed(3)),
+      Operators: totals.operators,
+      Helpers: totals.helpers,
+      Contractors: totals.contractors,
+      "Total Manpower": totals.manpower,
+      "Weekly Salary (INR)": Number(totals.salary.toFixed(2)),
+      "OT Hours": Number(totals.otHours.toFixed(2)),
+      "OT Amount (INR)": Number(totals.otAmount.toFixed(2)),
+      "Total Payout (INR)": Number(totals.payout.toFixed(2)),
+    });
+    const ws = XLSX.utils.json_to_sheet(exportRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "EM_Report");
+    XLSX.writeFile(wb, `EM_Report_${dateFrom}_to_${dateTo}.xlsx`);
+  };
 
   return (
     <>
       <style>{`
         @media print {
           body * { visibility: hidden; }
-          .print-area, .print-area * { visibility: visible; }
-          .print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0 !important; }
+          .em-print-area, .em-print-area * { visibility: visible; }
+          .em-print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 0 !important; }
           .no-print { display: none !important; }
-          .print-only { display: block !important; visibility: visible; }
         }
       `}</style>
-      <div className="print-area" style={{ padding: 24, background: "#fff", minHeight: "100vh", borderRadius: 8 }}>
-      <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
-        <h1 style={{ fontSize: 24, margin: 0, color: "#111827" }}>Daily Production Report</h1>
-        <div style={{ display: "flex", gap: 12 }}>
-          <input 
-            type="date" 
-            value={filters.dateFrom ?? ""} 
-            onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value || undefined })} 
-            style={{ padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 6 }} 
-          />
-          <input 
-            type="date" 
-            value={filters.dateTo ?? ""} 
-            onChange={(e) => setFilters({ ...filters, dateTo: e.target.value || undefined })} 
-            style={{ padding: "8px 12px", border: "1px solid #d1d5db", borderRadius: 6 }} 
-          />
-          <button 
-            onClick={loadReport} 
-            disabled={loading}
-            style={{ padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer" }}
-          >
-            {loading ? "Loading..." : "Run Report"}
-          </button>
-          
-          <div style={{ position: "relative", display: "inline-block" }} className="no-print">
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                setShowActions(!showActions);
+      <div
+        className="em-print-area"
+        data-no-enhance="true"
+        style={{
+          padding: "24px 30px 56px",
+          maxWidth: 1420,
+          margin: "0 auto",
+          fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+          color: "#0F172A",
+        }}
+      >
+        {/* Header */}
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 14,
+            marginBottom: 22,
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 13, color: "#64748B", marginBottom: 4 }}>
+              Reports <span style={{ margin: "0 6px", color: "#CBD5E1" }}>/</span>
+              Production <span style={{ margin: "0 6px", color: "#CBD5E1" }}>/</span>
+              <span style={{ color: "#0F172A", fontWeight: 600 }}>EM Report</span>
+            </div>
+            <h1 style={{ fontSize: 26, fontWeight: 800, color: "#0F172A", margin: 0 }}>
+              EM Report
+            </h1>
+          </div>
+
+          <div className="no-print" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              style={inputStyle}
+            />
+            <span style={{ fontSize: 13, color: "#64748B", fontWeight: 600 }}>to</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              style={inputStyle}
+            />
+            <button
+              type="button"
+              onClick={loadReport}
+              disabled={loading}
+              style={{
+                height: 38,
+                padding: "0 16px",
+                borderRadius: 8,
+                border: "none",
+                background: "#0F766E",
+                color: "#FFFFFF",
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: "pointer",
               }}
-              style={{ padding: "8px 16px", background: "#2563eb", color: "#fff", border: "none", borderRadius: 6, cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}
             >
-              📥 Options <span style={{ fontSize: "10px" }}>▼</span>
+              {loading ? "Loading..." : "Run Report"}
             </button>
-            
-            {showActions && (
-              <div style={{
-                position: "absolute",
-                top: "100%",
-                right: 0,
-                marginTop: "6px",
-                background: "#ffffff",
-                border: "1px solid #cbd5e1",
-                borderRadius: "8px",
-                boxShadow: "0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06)",
-                zIndex: 100,
-                minWidth: "160px",
-                overflow: "hidden"
-              }}>
-                <PermissionGate permission="report.export">
-                  <button 
-                    onClick={() => {
-                      handleExportXlsx();
-                      setShowActions(false);
-                    }}
-                    style={{
-                      width: "100%",
-                      padding: "10px 16px",
-                      textAlign: "left",
-                      background: "none",
-                      border: "none",
-                      color: "#1e293b",
-                      fontSize: "0.85rem",
-                      fontWeight: 500,
-                      cursor: "pointer",
-                      borderBottom: "1px solid #f1f5f9"
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
-                    onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                  >
-                    🟢 Export Excel
-                  </button>
-                  <button 
-                    onClick={() => {
-                      handleExportPdf();
-                      setShowActions(false);
-                    }}
-                    style={{
-                      width: "100%",
-                      padding: "10px 16px",
-                      textAlign: "left",
-                      background: "none",
-                      border: "none",
-                      color: "#1e293b",
-                      fontSize: "0.85rem",
-                      fontWeight: 500,
-                      cursor: "pointer",
-                      borderBottom: "1px solid #f1f5f9"
-                    }}
-                    onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
-                    onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                  >
-                    🔴 Export PDF
-                  </button>
-                </PermissionGate>
-                <button 
-                  onClick={() => {
-                    window.print();
-                    setShowActions(false);
-                  }}
-                  style={{
-                    width: "100%",
-                    padding: "10px 16px",
-                    textAlign: "left",
-                    background: "none",
-                    border: "none",
-                    color: "#1e293b",
-                    fontSize: "0.85rem",
-                    fontWeight: 500,
-                    cursor: "pointer"
-                  }}
-                  onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "#f1f5f9")}
-                  onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "transparent")}
-                >
-                  🖨️ Print / PDF
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={mergedRows.length === 0}
+              style={{
+                height: 38,
+                padding: "0 14px",
+                borderRadius: 8,
+                border: "1px solid #CBD5E1",
+                background: "#FFFFFF",
+                color: "#0F172A",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              ⬇ Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              style={{
+                height: 38,
+                padding: "0 14px",
+                borderRadius: 8,
+                border: "1px solid #CBD5E1",
+                background: "#FFFFFF",
+                color: "#0F172A",
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              🖨 Print
+            </button>
           </div>
         </div>
-      </div>
-      <h1 style={{ fontSize: 24, margin: 0, marginBottom: 16, color: "#111827", display: "none" }} className="print-only" >Daily Production Report ({filters.dateFrom} to {filters.dateTo})</h1>
 
-      {result && (
-        <div style={{ overflowX: "auto", border: "1px solid #e5e7eb", borderRadius: 8 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead style={{ background: "#f9fafb" }}>
-              <tr>
-                {result.columns.map((c) => {
-                  if (c === "_id") return null;
-                  return (
-                    <th key={c} style={{ padding: "12px 16px", textAlign: "left", fontSize: 13, fontWeight: 600, color: "#4b5563", borderBottom: "1px solid #e5e7eb" }}>
-                      {c}
-                    </th>
-                  );
-                })}
-                {isAdmin && (
-                  <th className="no-print" style={{ padding: "12px 16px", textAlign: "center", fontSize: 13, fontWeight: 600, color: "#4b5563", borderBottom: "1px solid #e5e7eb" }}>
-                    Actions
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {result.rows.map((row, i) => {
-                const idIndex = result.columns.indexOf("_id");
-                const rowId = idIndex >= 0 ? row[idIndex] : null;
-
-                return (
-                  <tr key={i} style={{ borderBottom: "1px solid #f3f4f6" }}>
-                    {row.map((cell, j) => {
-                      if (result.columns[j] === "_id") return null;
-                      return (
-                        <td key={j} style={{ padding: "12px 16px", fontSize: 14, color: "#111827" }}>
-                          {cell ?? "—"}
-                        </td>
-                      );
-                    })}
-                    {isAdmin && (
-                      <td className="no-print" style={{ padding: "12px 16px", textAlign: "center", whiteSpace: "nowrap" }}>
-                        <div style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                          <button 
-                            type="button"
-                            onClick={() => {
-                              if (!rowId) return;
-                              const c = (colName: string) => result.columns.indexOf(colName);
-                              setEditEntry({
-                                id: String(rowId),
-                                dept: String(row[c("Department Name")] || ""),
-                                supervisor: String(row[c("Supervisor Name")] || ""),
-                                hod: String(row[c("HOD Name")] || ""),
-                                manpower: row[c("Total Manpower")] ?? 0,
-                                uom: String(row[c("UOM")] || "Pcs"),
-                                totalAchievement: row[c("Total Achievement")] ?? 0,
-                                totalRework: row[c("Total Re-work")] ?? 0,
-                              });
-                            }}
-                            style={{ padding: "6px 12px", background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 4, cursor: "pointer", fontSize: 12, fontWeight: 600 }}
-                            title="Edit DPR Entry (Admin Only)"
-                          >
-                            ✏️ Edit
-                          </button>
-                          <button 
-                            type="button"
-                            onClick={() => rowId && handleDelete(rowId as string)}
-                            style={{ padding: "6px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: 4, cursor: "pointer", fontSize: 12, fontWeight: 600 }}
-                            title="Delete DPR Entry (Admin Only)"
-                          >
-                            🗑️ Delete
-                          </button>
-                        </div>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-              {result.rows.length === 0 && (
-                <tr>
-                  <td colSpan={result.columns.length + (isAdmin ? 1 : 0)} style={{ padding: 24, textAlign: "center", color: "#6b7280" }}>
-                    No data available for the selected date range.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Edit Modal (Admin Only) */}
-      {editEntry && (
+        {/* Department-Wise Merged EM Report Table */}
         <div
-          onClick={() => setEditEntry(null)}
           style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0, 0, 0, 0.5)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: 16,
+            background: "#FFFFFF",
+            border: "1px solid #E2E8F0",
+            borderRadius: 14,
+            overflow: "hidden",
+            boxShadow: "0 2px 10px rgba(15, 23, 42, 0.04)",
           }}
         >
           <div
-            onClick={(e) => e.stopPropagation()}
+            className="no-print"
             style={{
-              background: "#ffffff",
-              borderRadius: 12,
-              maxWidth: 500,
-              width: "100%",
-              padding: "24px",
-              boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.15)",
+              padding: "12px 20px",
+              borderBottom: "1px solid #E2E8F0",
+              background: "#F8FAFC",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              flexWrap: "wrap",
+              gap: 12,
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, borderBottom: "1px solid #e5e7eb", paddingBottom: 12 }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: 18, color: "#111827", fontWeight: 700 }}>✏️ Edit Production Entry</h3>
-                <p style={{ margin: "2px 0 0", fontSize: 12, color: "#6b7280" }}>
-                  {editEntry.dept} · Supervisor: {editEntry.supervisor}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditEntry(null)}
-                style={{ border: "none", background: "none", fontSize: 18, cursor: "pointer", color: "#9ca3af" }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!editEntry) return;
-                setSavingEdit(true);
-                try {
-                  await dprApi.update(editEntry.id, {
-                    totalAchievement: Number(editEntry.totalAchievement) || 0,
-                    totalRework: Number(editEntry.totalRework) || 0,
-                    uom: editEntry.uom,
-                  });
-                  setEditEntry(null);
-                  await loadReport();
-                  alert("Production entry updated successfully!");
-                } catch (err: any) {
-                  console.error("Failed to update DPR entry", err);
-                  alert(err?.response?.data?.error?.message || "Failed to update DPR entry.");
-                } finally {
-                  setSavingEdit(false);
-                }
-              }}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#374151", marginBottom: 4 }}>
-                    Total Achievement
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editEntry.totalAchievement}
-                    onChange={(e) => setEditEntry({ ...editEntry, totalAchievement: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13, boxSizing: "border-box" }}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#374151", marginBottom: 4 }}>
-                    Total Re-work
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={editEntry.totalRework}
-                    onChange={(e) => setEditEntry({ ...editEntry, totalRework: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13, boxSizing: "border-box" }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#374151", marginBottom: 4 }}>
-                    UOM
-                  </label>
-                  <select
-                    value={editEntry.uom}
-                    onChange={(e) => setEditEntry({ ...editEntry, uom: e.target.value })}
-                    style={{ width: "100%", padding: "8px 10px", borderRadius: 6, border: "1px solid #d1d5db", fontSize: 13, boxSizing: "border-box" }}
-                  >
-                    <option value="Pcs">Pcs</option>
-                    <option value="Sqft">Sqft</option>
-                    <option value="Nos">Nos</option>
-                    <option value="Kg">Kg</option>
-                    <option value="Mtr">Mtr</option>
-                    <option value="CBM">CBM</option>
-                    <option value="CFT">CFT</option>
-                  </select>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 20, paddingTop: 14, borderTop: "1px solid #f3f4f6" }}>
-                <button
-                  type="button"
-                  onClick={() => setEditEntry(null)}
-                  style={{
-                    padding: "8px 16px",
-                    background: "#f3f4f6",
-                    color: "#4b5563",
-                    border: "1px solid #d1d5db",
-                    borderRadius: 6,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingEdit}
-                  style={{
-                    padding: "8px 20px",
-                    background: "#2563eb",
-                    color: "#ffffff",
-                    border: "none",
-                    borderRadius: 6,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  {savingEdit ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search department..."
+              style={{ ...inputStyle, width: 220, height: 34 }}
+            />
           </div>
+
+          {loading ? (
+            <div style={{ padding: 48, textAlign: "center", color: "#64748B", fontSize: 14 }}>
+              Loading EM Report...
+            </div>
+          ) : mergedRows.length === 0 ? (
+            <div style={{ padding: 48, textAlign: "center", color: "#64748B", fontSize: 14 }}>
+              No DPR achievements or HR weekly salaries found between <strong>{dateFrom}</strong> and{" "}
+              <strong>{dateTo}</strong>.
+            </div>
+          ) : (
+            <div style={{ overflow: "auto", maxHeight: "68vh" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+                <thead>
+                  <tr style={{ background: "#F8FAFC", borderBottom: "1px solid #E2E8F0" }}>
+                    <th style={thStyle}>Department</th>
+                    <th style={{ ...thStyle, textAlign: "right" }}>Achievement (CBM)</th>
+                    <th style={{ ...thStyle, textAlign: "center" }}>Operators</th>
+                    <th style={{ ...thStyle, textAlign: "center" }}>Helpers</th>
+                    <th style={{ ...thStyle, textAlign: "center" }}>Contractors</th>
+                    <th style={{ ...thStyle, textAlign: "center" }}>Total Manpower</th>
+                    <th style={{ ...thStyle, textAlign: "right" }}>Salary (₹)</th>
+                    <th style={{ ...thStyle, textAlign: "right" }}>OT Hours</th>
+                    <th style={{ ...thStyle, textAlign: "right" }}>OT Amount (₹)</th>
+                    <th style={{ ...thStyle, textAlign: "right" }}>Total Payout (₹)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mergedRows.map((row) => (
+                    <tr key={row.department} style={{ borderBottom: "1px solid #F1F5F9" }}>
+                      <td style={tdStyle}>
+                        <div style={{ fontWeight: 800, color: "#0F172A" }}>{row.department}</div>
+                        {row.mergedSubDepts.length > 1 && (
+                          <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
+                            Merged: {row.mergedSubDepts.join(" + ")}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#0F766E" }}>
+                        {row.achievementCbm.toFixed(3)}
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 600 }}>{row.operators}</td>
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 600 }}>{row.helpers}</td>
+                      <td style={{ ...tdStyle, textAlign: "center", fontWeight: 600 }}>{row.contractors}</td>
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        <span
+                          style={{
+                            padding: "3px 10px",
+                            borderRadius: 999,
+                            background: "#EFF6FF",
+                            color: "#1D4ED8",
+                            fontWeight: 800,
+                            fontSize: 12.5,
+                          }}
+                        >
+                          {row.totalManpower}
+                        </span>
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600 }}>
+                        {fmtInr(row.salaryAmount)}
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right" }}>
+                        {row.otHours.toLocaleString("en-IN", { maximumFractionDigits: 2 })} hrs
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 600, color: "#B45309" }}>
+                        {fmtInr(row.otAmount)}
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#0F172A" }}>
+                        {fmtInr(row.totalPayout)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr style={{ background: "#F0FDFA", borderTop: "2px solid #99F6E4" }}>
+                    <td style={{ ...tdStyle, fontWeight: 800 }}>GRAND TOTAL</td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#0F766E" }}>
+                      {totals.cbm.toFixed(3)}
+                    </td>
+                    <td style={{ ...tdStyle, textAlign: "center", fontWeight: 800 }}>{totals.operators}</td>
+                    <td style={{ ...tdStyle, textAlign: "center", fontWeight: 800 }}>{totals.helpers}</td>
+                    <td style={{ ...tdStyle, textAlign: "center", fontWeight: 800 }}>{totals.contractors}</td>
+                    <td style={{ ...tdStyle, textAlign: "center", fontWeight: 800, color: "#1D4ED8" }}>
+                      {totals.manpower}
+                    </td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800 }}>{fmtInr(totals.salary)}</td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800 }}>
+                      {totals.otHours.toLocaleString("en-IN", { maximumFractionDigits: 2 })} hrs
+                    </td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#B45309" }}>
+                      {fmtInr(totals.otAmount)}
+                    </td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 800, color: "#0F766E" }}>
+                      {fmtInr(totals.payout)}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          )}
         </div>
-      )}
-    </div>
+      </div>
     </>
   );
 }
+
+const inputStyle: React.CSSProperties = {
+  height: 38,
+  padding: "0 12px",
+  borderRadius: 8,
+  border: "1px solid #CBD5E1",
+  fontSize: 13.5,
+  color: "#0F172A",
+  background: "#FFFFFF",
+  boxSizing: "border-box",
+  outline: "none",
+};
+
+const kpiCard = (bg: string, border: string): React.CSSProperties => ({
+  background: bg,
+  border: `1px solid ${border}`,
+  borderRadius: 12,
+  padding: "16px 18px",
+  boxShadow: "0 1px 4px rgba(15, 23, 42, 0.03)",
+});
+
+const kpiLabel: React.CSSProperties = {
+  fontSize: 11.5,
+  fontWeight: 700,
+  color: "#64748B",
+  textTransform: "uppercase",
+  letterSpacing: "0.03em",
+};
+
+const kpiVal: React.CSSProperties = {
+  fontSize: 22,
+  fontWeight: 800,
+  marginTop: 6,
+};
+
+const thStyle: React.CSSProperties = {
+  padding: "12px 14px",
+  textAlign: "left",
+  fontSize: 11.5,
+  fontWeight: 700,
+  color: "#475569",
+  textTransform: "uppercase",
+  letterSpacing: "0.03em",
+  whiteSpace: "nowrap",
+  position: "sticky",
+  top: 0,
+  zIndex: 6,
+  background: "#F8FAFC",
+  boxShadow: "inset 0 -1px 0 #CBD5E1",
+};
+
+const tdStyle: React.CSSProperties = {
+  padding: "13px 14px",
+  verticalAlign: "middle",
+};

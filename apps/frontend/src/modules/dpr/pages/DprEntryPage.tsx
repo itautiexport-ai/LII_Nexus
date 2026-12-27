@@ -53,6 +53,33 @@ export default function DprEntryPage() {
     manpowerDepartmentId: "",
   });
 
+  const [manufacturingActivities, setManufacturingActivities] = useState<
+    Array<{ detail: string; achievement: string; uom: string }>
+  >([{ detail: "", achievement: "", uom: UOM_OPTIONS[0] || "Pcs" }]);
+
+  const addActivityRow = () => {
+    setManufacturingActivities((prev) => [
+      ...prev,
+      { detail: "", achievement: "", uom: header.uom || UOM_OPTIONS[0] || "Pcs" },
+    ]);
+  };
+
+  const updateActivityRow = (
+    idx: number,
+    field: "detail" | "achievement" | "uom",
+    val: string
+  ) => {
+    setManufacturingActivities((prev) =>
+      prev.map((row, i) => (i === idx ? { ...row, [field]: val } : row))
+    );
+  };
+
+  const removeActivityRow = (idx: number) => {
+    setManufacturingActivities((prev) =>
+      prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev
+    );
+  };
+
   const [note, setNote] = useState("");
 
   const [error, setError] = useState<string | null>(null);
@@ -236,6 +263,17 @@ export default function DprEntryPage() {
 
     setSubmitting(true);
     try {
+      const filledActivities = manufacturingActivities.filter(
+        (a) => a.detail.trim() || String(a.achievement).trim()
+      );
+      const activitySummary =
+        filledActivities.length > 0
+          ? `Manufacturing Activity Record: ${filledActivities
+              .map((a) => `${a.detail.trim() || "-"} — ${a.achievement || "0"} ${a.uom}`)
+              .join(" | ")}`
+          : "";
+      const combinedNote = [note.trim(), activitySummary].filter(Boolean).join("\n") || null;
+
       const payload = {
         entryDate: header.entryDate,
         shiftId: header.shiftId,
@@ -250,7 +288,7 @@ export default function DprEntryPage() {
         totalHelper: Number(manpower.totalHelper) || 0,
         totalContractor: Number(manpower.totalContractor) || 0,
         manpowerDepartmentId: manpower.manpowerDepartmentId || null,
-        note: note.trim() || null,
+        note: combinedNote,
         items: items.map(item => ({
           ...item,
           orderQty: Number(item.orderQty) || 0,
@@ -281,6 +319,10 @@ export default function DprEntryPage() {
         totalContractor: "",
         manpowerDepartmentId: "",
       });
+
+      setManufacturingActivities([
+        { detail: "", achievement: "", uom: header.uom || UOM_OPTIONS[0] || "Pcs" },
+      ]);
 
       setNote("");
 
@@ -341,17 +383,6 @@ export default function DprEntryPage() {
           <p className="dpr-subtitle">Fill daily production data for your shift</p>
         </div>
         <div>
-          <input 
-            type="file" 
-            accept="image/*" 
-            ref={fileInputRef} 
-            style={{ display: "none" }} 
-            onChange={(e) => {
-              if (e.target.files && e.target.files[0]) {
-                setImageFile(e.target.files[0]);
-              }
-            }}
-          />
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <button 
               type="button" 
@@ -373,47 +404,6 @@ export default function DprEntryPage() {
             >
               📄 Download Template
             </button>
-            {imageFile && (
-              <span style={{ fontSize: "13px", color: "#6b7280" }}>{imageFile.name}</span>
-            )}
-            <button 
-              type="button" 
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                backgroundColor: "#1a7f37",
-                color: "#fff",
-                border: "none",
-                padding: "8px 16px",
-                borderRadius: "6px",
-                fontSize: "14px",
-                fontWeight: "600",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-                transition: "background-color 0.2s"
-              }}
-            >
-              📷 {imageFile ? "Change Image" : "Upload Image"}
-            </button>
-            {imageFile && (
-              <button 
-                type="button" 
-                onClick={() => setImageFile(null)}
-                style={{
-                  backgroundColor: "#fee2e2",
-                  color: "#991b1b",
-                  border: "none",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  fontSize: "13px",
-                  fontWeight: "600",
-                  cursor: "pointer",
-                }}
-              >
-                ✕ Remove
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -551,23 +541,6 @@ export default function DprEntryPage() {
                   <span className="card-icon">📦</span> Item-wise Production Details
                 </div>
                 <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
-                  <input 
-                    type="file" 
-                    accept="image/*" 
-                    capture="environment"
-                    ref={scanInputRef}
-                    onChange={handleScanImage}
-                    style={{ display: "none" }}
-                  />
-                  <button
-                    type="button"
-                    className="dpr-add-btn"
-                    onClick={() => scanInputRef.current?.click()}
-                    disabled={isScanning}
-                    style={{ backgroundColor: isScanning ? "#6b7280" : "#2563eb" }}
-                  >
-                    {isScanning ? "Scanning..." : "📸 Scan with Camera"}
-                  </button>
                   <button
                     type="button"
                     className="dpr-add-btn"
@@ -675,6 +648,77 @@ export default function DprEntryPage() {
                           value={item.reworkQty}
                           onChange={(e) => updateItemRow(index, "reworkQty", e.target.value === "" ? "" : (Number(e.target.value) || 0))}
                         />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+        <br/>
+        {/* Manufacturing Activity Record */}
+            <div className="dpr-card">
+              <div className="card-header-flex">
+                <div className="card-header">
+                  <span className="card-icon">🏭</span> Manufacturing Activity Record
+                </div>
+                <button
+                  type="button"
+                  className="dpr-add-btn"
+                  onClick={addActivityRow}
+                >
+                  + Add Activity Row
+                </button>
+              </div>
+              <div className="item-rows-container">
+                {manufacturingActivities.map((act, idx) => (
+                  <div className="item-row" key={idx}>
+                    <div className="item-row-header">
+                      <span className="item-row-number">{idx + 1}</span> Activity Row
+                      {manufacturingActivities.length > 1 && (
+                        <button
+                          type="button"
+                          className="item-delete-btn"
+                          onClick={() => removeActivityRow(idx)}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <div
+                      className="dpr-grid"
+                      style={{ gridTemplateColumns: "2fr 1fr 1fr" }}
+                    >
+                      <div>
+                        <label className="dpr-label">DETAIL</label>
+                        <input
+                          type="text"
+                          className="dpr-input"
+                          placeholder="Enter activity detail"
+                          value={act.detail}
+                          onChange={(e) => updateActivityRow(idx, "detail", e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="dpr-label">ACHIEVEMENT</label>
+                        <input
+                          type="number"
+                          className="dpr-input"
+                          placeholder="Enter achievement"
+                          value={act.achievement}
+                          onChange={(e) => updateActivityRow(idx, "achievement", e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="dpr-label">UOM</label>
+                        <select
+                          className="dpr-select"
+                          value={act.uom}
+                          onChange={(e) => updateActivityRow(idx, "uom", e.target.value)}
+                        >
+                          {UOM_OPTIONS.map((u) => (
+                            <option key={u} value={u}>{u}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   </div>

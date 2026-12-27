@@ -53,7 +53,6 @@ export function MasterDataHubPage() {
     { label: "Module Weights", to: "/admin/module-weights", desc: "Manage scoring weights" },
     { label: "Machine Targets", to: "/admin/machine-targets", desc: "Manage production targets" },
     { label: "Machine Names", to: "/admin/machines-products", desc: "Manage machine configurations" },
-    { label: "Buyers", to: "/admin/buyers", desc: "Manage buyers" },
     { label: "Finish Codes", to: "/admin/finish-codes", desc: "Manage finish codes" },
     { label: "QC Names", to: "/admin/qc-names", desc: "Manage Quality Controller (QC) inspectors" },
   ];

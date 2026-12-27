@@ -53,21 +53,50 @@ export class MasterDataController {
     res.json({ success: true, data });
   }
 
+  private extractBuyerPayload(body: any) {
+    const pick = (...keys: string[]) => {
+      for (const k of keys) {
+        if (body[k] !== undefined && body[k] !== "") return body[k];
+      }
+      return null;
+    };
+    return {
+      name: String(body.name || "").trim(),
+      buyer_code: pick("buyer_code", "buyerCode"),
+      alias_name: pick("alias_name", "aliasName"),
+      country: pick("country"),
+      state: pick("state"),
+      buyer_type: pick("buyer_type", "buyerType"),
+      currency: pick("currency"),
+      payment_terms: pick("payment_terms", "paymentTerms"),
+      contact_person: pick("contact_person", "contactPerson"),
+      mobile_number: pick("mobile_number", "mobileNumber"),
+      buyer_email: pick("buyer_email", "buyerEmail"),
+      shipping_email: pick("shipping_email", "shippingEmail"),
+      address: pick("address"),
+      dc: pick("dc"),
+      pan_number: pick("pan_number", "panNumber"),
+      gst_number: pick("gst_number", "gstNumber"),
+      aadhar_number: pick("aadhar_number", "aadharNumber"),
+      bank_account_number: pick("bank_account_number", "bankAccountNumber"),
+      bank_name: pick("bank_name", "bankName"),
+      bank_address: pick("bank_address", "bankAddress"),
+      account_holder_name: pick("account_holder_name", "accountHolderName"),
+      branch_name: pick("branch_name", "branchName"),
+      ifsc_swift_code: pick("ifsc_swift_code", "ifscSwiftCode"),
+      iban_routing_no: pick("iban_routing_no", "ibanRoutingNo"),
+    };
+  }
+
   async createBuyer(req: Request, res: Response) {
-    const name = req.body.name;
-    const buyerCode = req.body.buyer_code || req.body.buyerCode || null;
-    const aliasName = req.body.alias_name || req.body.aliasName || null;
-    const country = req.body.country || null;
-    const data = await this.service.createBuyer(name, buyerCode, aliasName, country);
+    const payload = this.extractBuyerPayload(req.body);
+    const data = await this.service.createBuyer(payload);
     res.json({ success: true, data });
   }
 
   async updateBuyer(req: Request, res: Response) {
-    const name = req.body.name;
-    const buyerCode = req.body.buyer_code !== undefined ? req.body.buyer_code : (req.body.buyerCode !== undefined ? req.body.buyerCode : null);
-    const aliasName = req.body.alias_name !== undefined ? req.body.alias_name : (req.body.aliasName !== undefined ? req.body.aliasName : null);
-    const country = req.body.country !== undefined ? req.body.country : null;
-    const data = await this.service.updateBuyer(req.params.id, name, buyerCode, aliasName, country);
+    const payload = this.extractBuyerPayload(req.body);
+    const data = await this.service.updateBuyer(req.params.id, payload);
     res.json({ success: true, data });
   }
 
@@ -88,13 +117,48 @@ export class MasterDataController {
     const data = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
 
     let count = 0;
-    for (const row of data as any[]) {
-      const name = row["Name"] || row["name"] || row["Buyer Name"] || row["buyer_name"];
-      const buyerCode = row["Buyer Code"] || row["buyer_code"] || row["Code"] || row["code"] || null;
-      const aliasName = row["Alias Name"] || row["alias_name"] || row["Alias"] || row["alias"] || null;
-      const country = row["Country"] || row["country"] || row["Country Name"] || row["country_name"] || null;
+    for (const rawRow of data as any[]) {
+      const normalized: Record<string, any> = {};
+      for (const [k, v] of Object.entries(rawRow || {})) {
+        normalized[String(k).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "")] = v;
+      }
+      const pick = (...keys: string[]) => {
+        for (const k of keys) {
+          const val = normalized[k];
+          if (val !== undefined && val !== null && String(val).trim() !== "") {
+            return String(val).trim();
+          }
+        }
+        return null;
+      };
+      const name = pick("buyer_name", "name", "party_name", "customer_name", "buyer");
       if (name) {
-        await this.service.createBuyer(name, buyerCode, aliasName, country);
+        await this.service.createBuyer({
+          name,
+          buyer_code: pick("buyer_code", "code", "customer_code"),
+          alias_name: pick("alias_name", "alias", "short_name"),
+          country: pick("country", "country_name"),
+          state: pick("state", "state_name", "province"),
+          buyer_type: pick("buyer_type", "type"),
+          currency: pick("currency", "curr"),
+          payment_terms: pick("payment_terms", "payment_term", "terms"),
+          contact_person: pick("contact_person", "contact_name", "contact"),
+          mobile_number: pick("mobile_number", "mobile", "phone", "phone_number", "contact_no"),
+          buyer_email: pick("buyer_email", "email", "email_id", "mail"),
+          shipping_email: pick("shipping_email", "shipping_mail", "logistics_email"),
+          address: pick("address", "billing_address", "full_address"),
+          dc: pick("dc", "distribution_center", "delivery_code"),
+          pan_number: pick("pan_number", "pan", "pan_no"),
+          gst_number: pick("gst_number", "gst", "gst_no", "gstin"),
+          aadhar_number: pick("aadhar_number", "aadhar", "aadhaar", "aadhar_no"),
+          bank_account_number: pick("bank_account_number", "account_number", "account_no", "bank_ac_no"),
+          bank_name: pick("bank_name", "bank"),
+          bank_address: pick("bank_address"),
+          account_holder_name: pick("account_holder_name", "beneficiary_name", "holder_name"),
+          branch_name: pick("branch_name", "branch"),
+          ifsc_swift_code: pick("ifsc_swift_code", "ifsc_code", "ifsc", "swift_code", "swift", "bic"),
+          iban_routing_no: pick("iban_routing_no", "iban", "routing_no", "routing_number"),
+        });
         count++;
       }
     }

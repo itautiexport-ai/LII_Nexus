@@ -100,11 +100,19 @@ export const SECTIONS: NavSection[] = [
           { label: "Module Weights", to: "/admin/module-weights" },
           { label: "Machine Targets", to: "/admin/machine-targets" },
           { label: "Machine Names", to: "/admin/machines-products" },
-          { label: "Buyers", to: "/admin/buyers" },
           { label: "Finish Codes", to: "/admin/finish-codes" },
           { label: "QC Names", to: "/admin/qc-names" },
         ]
       }
+    ],
+  },
+  {
+    key: "buyer-creation",
+    label: "Buyer Creation",
+    allowedRoles: ["System Admin", "Merchant", "CEO", "HOD"],
+    items: [
+      { label: "Add Buyer", to: "/admin/buyer-creation/add" },
+      { label: "List of Buyers", to: "/admin/buyer-creation/list" },
     ],
   },
   {
@@ -121,6 +129,19 @@ export const SECTIONS: NavSection[] = [
       { label: "Forms",            to: "/admin/resource-center/forms" },
       { label: "Templates",        to: "/admin/resource-center/templates" },
       { label: "Manuals",          to: "/admin/resource-center/manuals" },
+    ],
+  },
+  {
+    key: "sourcewiz",
+    label: "Laxmi Gallery",
+    items: [
+      { label: "Add Products", to: "/admin/sourcewiz/product-details/add" },
+      { label: "List Products", to: "/admin/sourcewiz/list-products" },
+      { label: "Products", to: "/admin/sourcewiz/products" },
+      { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
+      { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
+      { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
+      { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
     ],
   },
   {
@@ -169,24 +190,26 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
-    key: "sourcewiz",
-    label: "Laxmi Gallery",
-    items: [
-      { label: "Add Products", to: "/admin/sourcewiz/product-details/add" },
-      { label: "List Products", to: "/admin/sourcewiz/list-products" },
-      { label: "Products", to: "/admin/sourcewiz/products" },
-      { label: "Manage Products", to: "/admin/sourcewiz/manage-products" },
-      { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
-      { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
-      { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
-    ],
-  },
-  {
-    key: "dpr-management",
-    label: "DPR Management",
+    key: "production",
+    label: "Production",
     allowedRoles: ["System Admin", "DPR Management Access", "DPR Management"],
     items: [
-      { label: "DPR Entry", to: "/admin/dpr-entry" },
+      {
+        label: "Sampling Management",
+        to: "/admin/production/sampling-request",
+        items: [
+          { label: "Sampling Request", to: "/admin/production/sampling-request" },
+          { label: "List of Samples", to: "/admin/production/list-samples" },
+          { label: "Sampling Tracker", to: "/admin/production/sampling-tracker" },
+        ],
+      },
+      {
+        label: "DPR Management",
+        to: "/admin/dpr-entry",
+        items: [
+          { label: "DPR Entry", to: "/admin/dpr-entry" },
+        ],
+      },
     ],
   },
   {
@@ -329,8 +352,10 @@ export const SECTIONS: NavSection[] = [
     allowedRoles: ["System Admin", "HR", "CEO", "HOD", "HR Admin", "Help Ticket Access"],
     items: [
       { label: "Manpower Details", to: "/admin/hr/manpower-details" },
+      { label: "Salaries", to: "/admin/hr/salaries" },
       { label: "Attendance Calculator", to: "/admin/hr/attendance-calculator" },
       { label: "Weekly Payroll", to: "/admin/hr/weekly-payroll" },
+      { label: "View Salary", to: "/admin/hr/salary-records" },
       { label: "Monthly Salary Sheet", to: "/admin/hr/monthly-salary-sheet" },
       { label: "Notices", to: "/admin/hr/notices" },
       { label: "Annual Training Planner", to: "/admin/hr/annual-training-planner" },
@@ -448,7 +473,7 @@ export const SECTIONS: NavSection[] = [
         label: "Production",
         items: [
           { label: "Daily Report", to: "/admin/reports/daily-report" },
-          { label: "Production Report", to: "/admin/reports/daily-production" },
+          { label: "EM Report", to: "/admin/reports/daily-production" },
           { label: "Detailed DPR", to: "/admin/reports/detailed-production" },
         ]
       },
