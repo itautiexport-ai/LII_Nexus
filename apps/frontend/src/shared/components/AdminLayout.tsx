@@ -1,3 +1,4 @@
+import { InitialPageLoad } from "./InitialPageLoad";
 import { isModuleCrudConfigured, resolveModuleCrudAccess, expandLegacyMenuRoles } from "../utils/moduleCrud";
 import { LoadStatus } from "./LoadStatus";
 import { RouteErrorBoundary } from "./RouteErrorBoundary";
@@ -980,7 +981,7 @@ export default function AdminLayout() {
         </div>
         <div className="content-inner" data-crud-module={crudModule}>
           {crudModule && !deniedModuleRead && isModuleCrudConfigured(user?.roles || [],crudModule) && !resolveModuleCrudAccess(user,crudModule).canWrite && !resolveModuleCrudAccess(user,crudModule).canEdit && <div role="status" style={{padding:12,marginBottom:12,background:"#eff6ff"}}>Read-only access for {crudModule}.</div>}
-          <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadStatus loading label="Loading page…" />}>{deniedModuleRead ? <div role="alert">Read permission is required for {crudModule}. Contact your administrator.</div> : <Outlet />}</Suspense></RouteErrorBoundary>
+          <RouteErrorBoundary key={location.pathname}><Suspense fallback={<LoadStatus loading label="Loading page…" />}>{deniedModuleRead ? <div role="alert">Read permission is required for {crudModule}. Contact your administrator.</div> : <InitialPageLoad key={location.pathname} path={location.pathname}><Outlet /></InitialPageLoad>}</Suspense></RouteErrorBoundary>
         </div>
       </main>
       {/* Kiki assistant is available in the topbar and /admin/jarvis. */}

@@ -21,7 +21,7 @@ axiosInstance.interceptors.request.use((config) => {
   if (denial) throw new axios.AxiosError(denial, "ERR_MODULE_ACCESS", config, undefined, {
     data: { message: denial, error: { message: denial } }, status: 403, statusText: "Forbidden", headers: {}, config
   });
-  (config as typeof config & { nexusRequestId?: number }).nexusRequestId = beginRequest(config.url);
+  (config as typeof config & { nexusRequestId?: number }).nexusRequestId = beginRequest(config.url,config.method);
   const token = useAuthStore.getState().accessToken;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

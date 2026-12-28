@@ -1,6 +1,6 @@
 type Sample = { endpoint: string; durationMs: number; status: number; outcome: "success" | "error" | "cancelled" };
 let nextId = 0;
-const active = new Map<number, { started: number; endpoint: string }>();
+const active = new Map<number, { started: number; endpoint: string; dataRead:boolean }>();
 const listeners = new Set<() => void>();
 const samples: Sample[] = [];
 const local = typeof location !== "undefined" && ["localhost", "127.0.0.1", "::1"].includes(location.hostname);
@@ -8,6 +8,8 @@ export const diagnosticsEnabled = local && (import.meta.env.DEV || import.meta.e
 const emit = () => listeners.forEach(listener => listener());
 export const subscribeActivity = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const getPendingRequests = () => active.size;
+export const getLastRequestId = () => nextId;
+export const getPendingDataRequestsSince = (since:number) => [...active].filter(([id,item])=>id>since&&item.dataRead).length;
 
 // Fixed endpoint labels only. Never retain URLs, query values, headers, bodies or identities.
 function label(url: string) {
@@ -17,9 +19,10 @@ function label(url: string) {
   }
   return "/other";
 }
-export function beginRequest(url = "") {
+export function beginRequest(url = "", method = "GET") {
   const id = ++nextId;
-  active.set(id, { started: performance.now(), endpoint: label(url) }); emit(); return id;
+  const background = /(?:^|\/)(auth|notifications|me|table-freeze-settings|jarvis)(?:\/|\?|$)/.test(url);
+  active.set(id, { started: performance.now(), endpoint: label(url), dataRead:!background && (method.toUpperCase()==="GET" || (method.toUpperCase()==="POST" && /\/(reports\/run|costing\/calculate-cft|kpi-engine\/validate-formula|catalogue\/public-records)(?:\/|\?|$)/.test(url))) }); emit(); return id;
 }
 export function finishRequest(id: number | undefined, status = 0, cancelled = false) {
   if (id === undefined) return;

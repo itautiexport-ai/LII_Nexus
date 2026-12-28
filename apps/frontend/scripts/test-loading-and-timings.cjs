@@ -3,7 +3,10 @@ const ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=req
 function compile(file,extra={}){
  const source=fs.readFileSync(path.join(__dirname,'../src',file),'utf8').replace(/import\.meta\.env\.DEV/g,'true').replace(/import\.meta\.env\.VITE_LOCAL_PERFORMANCE/g,'"true"');
  const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}}).outputText;
- const exports={};vm.runInNewContext(code,{exports,require,performance,location:{hostname:'127.0.0.1'},...extra});return exports;
+ const exports={};vm.runInNewContext(code,{exports,require:name=>{
+  if(name.startsWith('.')){const base=path.resolve(path.join(__dirname,'../src',path.dirname(file)),name);return compile(path.relative(path.join(__dirname,'../src'),fs.existsSync(base+'.tsx')?base+'.tsx':base+'.ts'),extra);}
+  return require(name);
+ },performance,location:{hostname:'127.0.0.1'},...extra});return exports;
 }
 const {LoadStatus}=compile('shared/components/LoadStatus.tsx');
 assert.match(renderToStaticMarkup(React.createElement(LoadStatus,{loading:true,label:'Loading orders…'})),/role="status"/);

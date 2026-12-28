@@ -1,7 +1,9 @@
 import { useCatalogueRefresh } from "../hooks/useCatalogueRefresh";
 import { CatalogueCardImage } from "../components/CatalogueCardImage";
 import { getProductCardImageUrl } from "../utils/productImages";
-import { useProductBatch, ProductBatchMore } from "../hooks/useProductBatch";
+import { useInfiniteProductBatch, AutoProductBatch } from "../hooks/useInfiniteProductBatch";
+import { useWindowedProductGrid, PRODUCT_CARD_HEIGHT } from "../hooks/useWindowedProductGrid";
+import { LoadingSkeleton, LoadingSpinner } from "../../../shared/components/LoadingSkeleton";
 import { useReadOnlyLoad } from "../../../shared/hooks/useReadOnlyLoad";
 import { formatProductPrice } from "../utils/productValues";
 import React, { useState, useEffect, useCallback } from "react";
@@ -560,7 +562,9 @@ export default function SourcewizProductsPage() {
     return list;
   }, [filteredProducts, sortOrder]);
 
-  const productBatch = useProductBatch(displayedProducts, JSON.stringify([searchQuery,categoryFilter,subCategoryFilter,collectionFilter,materialFilter,stockFilter,sortOrder]));
+  const batchKey = JSON.stringify([activeMainTab,searchQuery,categoryFilter,subCategoryFilter,collectionFilter,materialFilter,stockFilter,sortOrder]);
+  const productBatch = useInfiniteProductBatch(displayedProducts,batchKey);
+  const productWindow = useWindowedProductGrid(productBatch.visible.length,batchKey);
   const selectedProducts = products.filter((p) => selectedIds.includes(p.id));
 
   const handleSelectProduct = (id: string) => {
@@ -675,7 +679,7 @@ try {
 
   return (
     <div style={{ padding: "20px 32px 60px", maxWidth: "1440px", margin: "0 auto", fontFamily: "var(--sw-font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)", color: "#111827" }}>
-      {productsLoading && <p role="status">Loading shared catalogue…</p>}
+      {productsLoading && products.length > 0 && <LoadingSpinner label="Refreshing catalogue…"/>}
       {productsError && <div role="alert">{productsError} <button type="button" onClick={() => void loadProducts()}>Retry</button></div>}
       {bulkUploadSuccessMsg && (
         <div
@@ -1293,7 +1297,7 @@ try {
           </div>
 
           {/* PRODUCT CARDS 4-COLUMN GRID */}
-          {productsLoading || productsError ? null : displayedProducts.length === 0 ? (
+          {productsLoading && !products.length ? <LoadingSkeleton variant="cards" label="Loading products…"/> : productsError ? null : displayedProducts.length === 0 ? (
             <div
               style={{
                 textAlign: "center",
@@ -1335,19 +1339,23 @@ try {
               </button>
             </div>
           ) : (
-            <div
+            <div ref={productWindow.grid} role="list" aria-label="Product gallery"
               style={{
                 display: "grid",
                 gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
                 gap: "20px",
               }}
             >
-              {productBatch.visible.map((product) => {
+              {productWindow.top > 0 && <div aria-hidden="true" style={{gridColumn:"1 / -1",height:productWindow.top}}/>}
+              {productBatch.visible.slice(productWindow.start,productWindow.end).map((product,windowIndex) => {
                 const isSelected = selectedIds.includes(product.id);
                 return (
                   <div
                     key={product.id}
+                    data-product-card={product.id}
+                    role="listitem" aria-posinset={productWindow.start+windowIndex+1} aria-setsize={displayedProducts.length}
                     style={{
+                      height: PRODUCT_CARD_HEIGHT, boxSizing:"border-box",
                       background: "#ffffff",
                       border: isSelected ? "1.5px solid #0f766e" : "1px solid #e5e7eb",
                       borderRadius: "14px",
@@ -1494,7 +1502,7 @@ try {
 
                     {/* Bottom Metadata Info */}
                     <div style={{ marginTop: "14px", borderTop: "1px solid #f3f4f6", paddingTop: "12px" }}>
-                      <div style={{ fontSize: "15px", fontWeight: 700, color: "#111827", letterSpacing: "-0.01em" }}>
+                      <div title={product.sku || product.fullDetails?.productId || ""} style={{ fontSize: "15px", fontWeight: 700, color: "#111827", letterSpacing: "-0.01em", whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis" }}>
                         ID : {product.sku || product.fullDetails?.productId || "—"}
                       </div>
                       <div style={{ fontSize: "12.5px", color: "#6b7280", marginTop: "4px" }}>
@@ -1504,7 +1512,8 @@ try {
                   </div>
                 );
               })}
-<ProductBatchMore remaining={productBatch.remaining} more={productBatch.more} />
+{productWindow.bottom > 0 && <div aria-hidden="true" style={{gridColumn:"1 / -1",height:productWindow.bottom}}/>}
+<AutoProductBatch remaining={productBatch.remaining} more={productBatch.more} loading={productBatch.loadingMore} />
             </div>
           )}
         </>

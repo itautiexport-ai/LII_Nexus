@@ -1,6 +1,7 @@
+import { InitialPageLoad } from "../../shared/components/InitialPageLoad";
 import { lazy, Suspense } from "react";
 import { LoadStatus } from "../../shared/components/LoadStatus";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 
 
@@ -491,8 +492,9 @@ const ListBuyersPage = lazy(() => import("../../modules/buyercreation/pages/List
 const EmProductionReportPage = lazy(() => import("../../modules/reports/pages/EmProductionReportPage"));
 
 export default function AppRouter() {
+  const loadingLocation = useLocation();
   return (
-    <Suspense fallback={<LoadStatus loading label="Loading page…" />}><Routes>
+    <Suspense fallback={<LoadStatus loading label="Loading page…" />}><InitialPageLoad key={loadingLocation.pathname} path={loadingLocation.pathname} disabled={loadingLocation.pathname.startsWith("/admin")}><Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/view-deck/:token" element={<SharedDeckViewerPage />} />
       <Route path="/catalogue/:token" element={<SharedDeckViewerPage />} />
@@ -808,6 +810,6 @@ export default function AppRouter() {
       </Route>
 
       <Route path="*" element={<Navigate to="/admin" replace />} />
-    </Routes></Suspense>
+    </Routes></InitialPageLoad></Suspense>
   );
 }
