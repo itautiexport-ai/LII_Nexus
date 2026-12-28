@@ -153,23 +153,6 @@ export default function ListBuyersPage() {
           >
             {importing ? "Importing..." : "Import Excel"}
           </button>
-
-          <button
-            type="button"
-            onClick={() => navigate("/admin/buyer-creation/add")}
-            style={{
-              padding: "9px 16px",
-              borderRadius: 8,
-              border: "none",
-              background: "#0f172a",
-              color: "#ffffff",
-              fontWeight: 700,
-              fontSize: 13,
-              cursor: "pointer",
-            }}
-          >
-            + Add Buyer
-          </button>
         </div>
       </div>
 

@@ -342,8 +342,8 @@ export const SECTIONS: NavSection[] = [
     allowedRoles: ["System Admin", "CEO"],
     items: [
       { label: "Office EM", to: "/admin/reports/office-em" },
-      { label: "Production EM", to: "/admin/reports/production-em" },
-      { label: "EM List", to: "/admin/reports/office-em-list" }
+      { label: "Production EM", to: "/admin/reports/daily-production" },
+      { label: "EM List", to: "/admin/reports/office-em-list" },
     ],
   },
   {
@@ -473,7 +473,6 @@ export const SECTIONS: NavSection[] = [
         label: "Production",
         items: [
           { label: "Daily Report", to: "/admin/reports/daily-report" },
-          { label: "EM Report", to: "/admin/reports/daily-production" },
           { label: "Detailed DPR", to: "/admin/reports/detailed-production" },
         ]
       },

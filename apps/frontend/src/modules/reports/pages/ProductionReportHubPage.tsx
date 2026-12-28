@@ -7,7 +7,6 @@ export function ProductionReportHubPage() {
   const isSystemAdmin = userRoles.includes("System Admin");
 
   const allItems = [
-    { label: "EM Report", to: "/admin/reports/daily-production", desc: "Department-wise weekly CBM achievement, manpower & HR salary EM report" },
     { label: "Detailed DPR", to: "/admin/reports/detailed-production", desc: "View detailed DPR reports" },
   ];
 
