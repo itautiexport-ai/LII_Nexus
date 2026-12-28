@@ -34,7 +34,7 @@ export function FmsAttachments({ data }: {data: unknown}) {
 }
 export function validateFmsFile(file: Pick<File, "name" | "size">): string {
   if (!/\.(png|jpe?g|webp|gif|heic|heif|pdf|xlsx?|csv)$/i.test(file.name)) return "Select an image, PDF, Excel or CSV file.";
-  return file.size > 10 * 1024 * 1024 ? "Each file must be 10 MB or smaller." : "";
+  return file.size > 30 * 1024 * 1024 ? "Each file must be 30 MB or smaller." : "";
 }
 export function FmsAttachmentUpload({formData, setFormData, setUploadingFields}: {
  formData: Record<string, any>; setFormData: React.Dispatch<React.SetStateAction<Record<string, any>>>;
@@ -59,7 +59,7 @@ export function FmsAttachmentUpload({formData, setFormData, setUploadingFields}:
    finally {setBusy(false);setUploadingFields(previous => ({...previous,[key]:false}));}
  };
  return <section className="fms-attachments">
-   <label>Additional attachments — images, PDF, Excel / CSV (10 MB each)
+   <label>Additional attachments — images, PDF, Excel / CSV (30 MB each)
      <input type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.heic,.heif,.pdf,.xls,.xlsx,.csv" disabled={busy} onChange={event => {const selected=Array.from(event.target.files || []);event.target.value="";void upload(selected);}} />
    </label>
    {busy && <p role="status">Uploading… Please wait before saving.</p>}
