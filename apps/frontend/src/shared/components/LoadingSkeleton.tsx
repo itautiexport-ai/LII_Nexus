@@ -17,3 +17,9 @@ export function skeletonForPath(path:string):SkeletonVariant {
  if (/users|permissions|list|records|history|report/.test(path)) return "table";
  return "page";
 }
+
+// Shimmer is opt-in only on the gallery's product and catalogue screens.
+export function isGalleryLoadingPath(path:string):boolean {
+ return /^\/admin\/(?:sourcewiz\/)?(?:products|manage-products|create-catalogue|catalogue-history)\/?$/.test(path)
+  || /^\/admin\/sourcewiz\/edit-catalogue\/[^/]+\/?$/.test(path);
+}

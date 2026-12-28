@@ -1,3 +1,4 @@
+import { ProductImageZoom } from "../components/ProductImageZoom";
 import { formatProductPrice } from "../utils/productValues";
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -428,7 +429,7 @@ export default function SourcewizProductDetailPage() {
                 padding: "12px",
               }}
             >
-              <img loading="lazy" decoding="async"
+              <ProductImageZoom loading="lazy" decoding="async"
                 src={activeImage}
                 alt={product.name || `Product ${product.sku}`}
                 style={{

@@ -434,7 +434,7 @@ export default function DetailedProductionReportPage() {
                                   fontSize: 12,
                                   fontWeight: 600,
                                 }}
-                                title="Delete DPR Item / Entry (Admin Only)"
+                                title="Delete DPR Item Row (Admin Only)"
                               >
                                 🗑️ Delete
                               </button>
@@ -732,9 +732,9 @@ export default function DetailedProductionReportPage() {
                   🗑️
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 18, color: "#111827", fontWeight: 700 }}>Delete DPR Record</h3>
+                  <h3 style={{ margin: 0, fontSize: 18, color: "#111827", fontWeight: 700 }}>Delete DPR Item Row</h3>
                   <p style={{ margin: "2px 0 0", fontSize: 13, color: "#6b7280" }}>
-                    Admin deletion options
+                    Confirm item row deletion
                   </p>
                 </div>
               </div>
@@ -746,7 +746,7 @@ export default function DetailedProductionReportPage() {
               </div>
 
               <p style={{ fontSize: 13, color: "#4b5563", marginBottom: 16, lineHeight: 1.5 }}>
-                Select whether you want to delete only this individual item row or the entire DPR Entry:
+                Delete this selected item row? Other item rows will remain unchanged.
               </p>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -781,37 +781,7 @@ export default function DetailedProductionReportPage() {
                   {deleting ? "Deleting..." : "Delete This Item Row Only"}
                 </button>
 
-                <button
-                  type="button"
-                  disabled={deleting}
-                  onClick={async () => {
-                    if (!window.confirm("Are you sure you want to delete the entire DPR entry and ALL its items?")) return;
-                    setDeleting(true);
-                    try {
-                      await dprApi.remove(deleteModalItem.dprEntryId);
-                      setDeleteModalItem(null);
-                      await loadReport();
-                      alert("Entire DPR Entry deleted successfully.");
-                    } catch (err: any) {
-                      alert(err?.response?.data?.error?.message || "Failed to delete DPR entry.");
-                    } finally {
-                      setDeleting(false);
-                    }
-                  }}
-                  style={{
-                    padding: "10px 16px",
-                    background: "#991b1b",
-                    color: "#fff",
-                    border: "none",
-                    borderRadius: 6,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    textAlign: "center",
-                  }}
-                >
-                  {deleting ? "Deleting..." : "Delete Entire DPR Entry (All Items)"}
-                </button>
+
 
                 <button
                   type="button"

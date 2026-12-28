@@ -1,3 +1,4 @@
+import { isGalleryLoadingPath } from "../../shared/components/LoadingSkeleton";
 import { InitialPageLoad } from "../../shared/components/InitialPageLoad";
 import { lazy, Suspense } from "react";
 import { LoadStatus } from "../../shared/components/LoadStatus";
@@ -494,7 +495,7 @@ const EmProductionReportPage = lazy(() => import("../../modules/reports/pages/Em
 export default function AppRouter() {
   const loadingLocation = useLocation();
   return (
-    <Suspense fallback={<LoadStatus loading label="Loading page…" />}><InitialPageLoad key={loadingLocation.pathname} path={loadingLocation.pathname} disabled={loadingLocation.pathname.startsWith("/admin")}><Routes>
+    <Suspense fallback={<LoadStatus loading skeleton={isGalleryLoadingPath(loadingLocation.pathname)} label="Loading page…" />}><InitialPageLoad key={loadingLocation.pathname} path={loadingLocation.pathname} disabled={loadingLocation.pathname.startsWith("/admin")}><Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/view-deck/:token" element={<SharedDeckViewerPage />} />
       <Route path="/catalogue/:token" element={<SharedDeckViewerPage />} />

@@ -1563,7 +1563,7 @@ try {
                       cursor: "pointer",
                     }}
                   >
-                    <CatalogueCardImage fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
+                    <CatalogueCardImage shimmer fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
                       src={imgUrl}
                       alt={product.name || `Product ${product.id}`}
                       style={{

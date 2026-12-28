@@ -777,7 +777,7 @@ try {
           </thead>
           <tbody>
             {recordsLoading || recordsError ? (
-              <tr><td colSpan={5}><LoadStatus loading={recordsLoading} error={recordsError} retry={reloadRecords} label="Loading catalogues…" /></td></tr>
+              <tr><td colSpan={5}><LoadStatus skeleton loading={recordsLoading} error={recordsError} retry={reloadRecords} label="Loading catalogues…" /></td></tr>
             ) : displayedRecords.length === 0 ? (
               <tr>
                 <td colSpan={5} style={{ textAlign: "center", padding: "56px 24px", color: "#6b7280" }}>

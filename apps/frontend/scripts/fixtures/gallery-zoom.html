@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Local Gallery Zoom Test</title></head><body style="margin:0;font-family:system-ui;background:#f7f8fa"><div id="root"></div><script type="module">
+import React,{useEffect,useState} from 'react';import{createRoot}from'react-dom/client';
+import{ProductImageZoom}from'/src/modules/sourcewiz/components/ProductImageZoom.tsx';
+import{CatalogueCardImage}from'/src/modules/sourcewiz/components/CatalogueCardImage.tsx';
+import{InitialPageLoad}from'/src/shared/components/InitialPageLoad.tsx';
+import{beginRequest,finishRequest}from'/src/shared/performance/requestActivity.ts';
+import'/src/shared/styles/loading.css';
+const e=React.createElement;
+const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600"><defs><pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="#cbd5e1" stroke-width="2"/></pattern></defs><rect width="1200" height="600" fill="#f1f5f9"/><rect width="1200" height="600" fill="url(#grid)"/><rect x="100" y="100" width="320" height="400" rx="16" fill="#0f766e"/><circle cx="640" cy="300" r="180" fill="#c084fc"/><path d="M950 100L1150 500H750Z" fill="#f59e0b"/><text x="170" y="315" font-size="60" fill="white">A · 01</text><text x="570" y="315" font-size="60" fill="white">B · 02</text><text x="850" y="400" font-size="60" fill="white">C · 03</text></svg>';
+const picture='data:image/svg+xml,'+encodeURIComponent(svg);
+function SlowRead(){useEffect(()=>{const id=beginRequest('/catalogue/products');const timer=setTimeout(()=>finishRequest(id,200),2200);return()=>{clearTimeout(timer);finishRequest(id,0,true)}},[]);return e('section',null,e('h2',null,'Detail image — hover to magnify'),e('div',{style:{height:400,width:'100%',background:'white',border:'1px solid #ddd'}},e(ProductImageZoom,{src:picture,alt:'Isolated A B C zoom pattern'})),e('h2',null,'Gallery card — click still works'),e('div',{style:{width:260,height:220,background:'white',border:'1px solid #ddd'},onClick:()=>document.getElementById('click-result').textContent='Card click preserved'},e(CatalogueCardImage,{src:picture,shimmer:true,alt:'Isolated gallery card pattern'})),e('p',{id:'click-result'},'No application data or database used'))}
+function App(){const[path,setPath]=useState('/admin/sourcewiz/products'),[cycle,setCycle]=useState(0);return e('main',{style:{maxWidth:1000,margin:'auto',padding:24}},e('h1',null,'Isolated local zoom / loading check'),e('p',null,'Synthetic pattern only — no product records'),e('nav',{style:{display:'flex',gap:8}},...['products','manage-products','create-catalogue','other-page'].map(page=>e('button',{key:page,onClick:()=>{setPath(page==='other-page'?'/admin/users':'/admin/sourcewiz/'+page);setCycle(c=>c+1)}},page))),e('p',null,'Route: '+path),e(InitialPageLoad,{key:path+cycle,path},e(SlowRead)))}
+createRoot(document.getElementById('root')).render(e(App));
+</script></body></html>

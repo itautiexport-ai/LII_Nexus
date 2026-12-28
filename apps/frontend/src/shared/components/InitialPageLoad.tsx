@@ -1,9 +1,10 @@
 import {ReactNode,useCallback,useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {getLastRequestId,getPendingDataRequestsSince,subscribeActivity} from "../performance/requestActivity";
-import {LoadingSkeleton,skeletonForPath} from "./LoadingSkeleton";
+import {LoadingSkeleton,skeletonForPath,isGalleryLoadingPath} from "./LoadingSkeleton";
 
 // Only the first read cycle of this route can cover the page. Refreshes/saves keep content visible.
 export function InitialPageLoad({children,path,disabled=false}:{children:ReactNode;path:string;disabled?:boolean}) {
+ disabled = disabled || !isGalleryLoadingPath(path);
  const [since]=useState(getLastRequestId);
  const read=useCallback(()=>disabled?0:getPendingDataRequestsSince(since),[since,disabled]);
  const pending=useSyncExternalStore(subscribeActivity,read,()=>0);

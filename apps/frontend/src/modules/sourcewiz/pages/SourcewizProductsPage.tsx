@@ -1485,7 +1485,7 @@ try {
                         background: "#ffffff",
                       }}
                     >
-                      <CatalogueCardImage fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
+                      <CatalogueCardImage shimmer fallbackSrc={getProductImageUrls(product)[0]} loading="lazy" decoding="async"
                         src={getProductCardImageUrl(product) || FALLBACK_IMG}
                         alt={product.name || `Product ${product.id}`}
                         style={{

@@ -2680,7 +2680,7 @@ export default function SourcewizManageProductsPage() {
 
       {/* 4-Column Product Selection Grid */}
       {productsLoading || productsError ? (
-        <LoadStatus loading={productsLoading} error={productsError} retry={syncFromDatabase} label="Loading products…" />
+        <LoadStatus skeleton loading={productsLoading} error={productsError} retry={syncFromDatabase} label="Loading products…" />
       ) : displayedProducts.length === 0 ? (
         <div
           style={{
@@ -2765,7 +2765,7 @@ export default function SourcewizManageProductsPage() {
                     overflow: "hidden",
                   }}
                 >
-                  <CatalogueCardImage fallbackSrc={extractProductGalleryUrls(product)[0]} loading="lazy" decoding="async"
+                  <CatalogueCardImage shimmer fallbackSrc={extractProductGalleryUrls(product)[0]} loading="lazy" decoding="async"
                     src={primaryCardImg}
                     alt={product.name || String(product.sku || product.id)}
                     style={{
@@ -5854,7 +5854,7 @@ export default function SourcewizManageProductsPage() {
                     padding: "8px 20px",
                   }}
                 >
-                  <img loading="lazy" decoding="async"
+                  <CatalogueCardImage loading="lazy" decoding="async"
                     src={quickViewImages[quickViewImgIdx] || quickViewImages[0] || FALLBACK_IMG}
                     alt={quickViewProduct.name || String(quickViewProduct.sku || quickViewProduct.id)}
                     style={{
