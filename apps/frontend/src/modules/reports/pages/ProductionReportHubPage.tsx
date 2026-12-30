@@ -8,7 +8,6 @@ export function ProductionReportHubPage() {
 
   const allItems = [
     { label: "Daily Report", to: "/admin/reports/daily-production", desc: "View existing daily production totals and filters" },
-    { label: "EM Report", to: "/admin/reports/em-production", desc: "Department-wise weekly CBM achievement, manpower & HR salary EM report" },
     { label: "Detailed DPR", to: "/admin/reports/detailed-production", desc: "View detailed DPR reports" },
   ];
 

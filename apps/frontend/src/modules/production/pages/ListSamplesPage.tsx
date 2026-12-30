@@ -7,17 +7,27 @@ export interface SampleRecord {
   sampleNo: string;
   buyerId: string | null;
   buyerName: string;
+  aliasName?: string;
   sampleName: string;
   sampleSize: string;
+  material?: string;
   quantity: number;
   completionDate: string;
+  woodFinish?: string;
+  metalFinish?: string;
   notes: string;
   images: string[];
-  status: "Not Started Yet" | "Planned" | "Under Production" | "Completed";
+  status: "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved";
   createdAt?: string;
 }
 
 function statusBadgeStyle(status: string): React.CSSProperties {
+  if (status === "Approved") {
+    return { background: "#F5F3FF", color: "#6D28D9", border: "1px solid #DDD6FE" };
+  }
+  if (status === "Not Approved") {
+    return { background: "#FEF2F2", color: "#DC2626", border: "1px solid #FECACA" };
+  }
   if (status === "Completed") {
     return { background: "#ECFDF5", color: "#047857", border: "1px solid #A7F3D0" };
   }
@@ -143,8 +153,12 @@ export default function ListSamplesPage() {
                   <th style={thStyle}>Image</th>
                   <th style={thStyle}>Sample No</th>
                   <th style={thStyle}>Buyer Name</th>
+                  <th style={thStyle}>Alias Name</th>
                   <th style={thStyle}>Sample Name</th>
                   <th style={thStyle}>Sample Size</th>
+                  <th style={thStyle}>Material</th>
+                  <th style={thStyle}>Wood Finish</th>
+                  <th style={thStyle}>Metal Finish</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>Qty</th>
                   <th style={thStyle}>Completion Date</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>Status</th>
@@ -206,8 +220,12 @@ export default function ListSamplesPage() {
                     </td>
                     <td style={{ ...tdStyle, fontWeight: 700, color: "#0F766E" }}>{s.sampleNo}</td>
                     <td style={{ ...tdStyle, fontWeight: 600 }}>{s.buyerName}</td>
+                    <td style={tdStyle}>{s.aliasName || "—"}</td>
                     <td style={{ ...tdStyle, fontWeight: 700, color: "#0F172A" }}>{s.sampleName}</td>
                     <td style={tdStyle}>{s.sampleSize || "—"}</td>
+                    <td style={tdStyle}>{s.material || "—"}</td>
+                    <td style={tdStyle}>{s.woodFinish || "—"}</td>
+                    <td style={tdStyle}>{s.metalFinish || "—"}</td>
                     <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700 }}>{s.quantity}</td>
                     <td style={tdStyle}>{s.completionDate || "—"}</td>
                     <td style={{ ...tdStyle, textAlign: "center" }}>
@@ -355,9 +373,13 @@ export default function ListSamplesPage() {
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 14, marginBottom: 16 }}>
               <DetailBox label="Buyer Name" value={viewing.buyerName} />
+              <DetailBox label="Alias Name" value={viewing.aliasName || "—"} />
               <DetailBox label="Sample Name" value={viewing.sampleName} />
               <DetailBox label="Sample Size" value={viewing.sampleSize || "—"} />
+              <DetailBox label="Material" value={viewing.material || "—"} />
               <DetailBox label="Quantity" value={String(viewing.quantity)} />
+              <DetailBox label="Wood Finish" value={viewing.woodFinish || "—"} />
+              <DetailBox label="Metal Finish" value={viewing.metalFinish || "—"} />
               <DetailBox label="Sample Completion Date" value={viewing.completionDate || "—"} />
               <DetailBox label="Status" value={viewing.status} />
             </div>

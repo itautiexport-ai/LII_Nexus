@@ -6,6 +6,7 @@ import { masterDataApi } from "../../admin/masterdata/api/masterDataApi";
 interface BuyerOption {
   id: string;
   name: string;
+  aliasName: string;
 }
 
 interface SampleDraftRow {
@@ -14,12 +15,16 @@ interface SampleDraftRow {
   extraImages: string[];
   buyerId: string;
   buyerName: string;
+  aliasName: string;
   sampleName: string;
   sampleSize: string;
+  material: string;
   quantity: string;
   completionDate: string;
+  woodFinish: string;
+  metalFinish: string;
   notes: string;
-  status: "Not Started Yet" | "Planned" | "Under Production" | "Completed";
+  status: "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved";
 }
 
 function createEmptyRow(defaults?: Partial<SampleDraftRow>): SampleDraftRow {
@@ -29,12 +34,16 @@ function createEmptyRow(defaults?: Partial<SampleDraftRow>): SampleDraftRow {
     extraImages: [],
     buyerId: "",
     buyerName: "",
+    aliasName: "",
     sampleName: "",
     sampleSize: "",
+    material: "",
     quantity: "",
     completionDate: "",
+    woodFinish: "",
+    metalFinish: "",
     notes: "",
-    status: "Not Started Yet",
+    status: "Not Started",
     ...defaults,
   };
 }
@@ -78,6 +87,7 @@ export default function SamplingRequestPage() {
           .map((b: any) => ({
             id: String(b.id || b.name || ""),
             name: String(b.name || b.buyer_name || b.buyerName || "").trim(),
+            aliasName: String(b.alias_name || b.aliasName || "").trim(),
           }))
           .filter((b) => b.name)
           .sort((a, b) => a.name.localeCompare(b.name));
@@ -102,12 +112,16 @@ export default function SamplingRequestPage() {
             extraImages: imgs.slice(1),
             buyerId: String(d.buyerId || ""),
             buyerName: String(d.buyerName || ""),
+            aliasName: String(d.aliasName || ""),
             sampleName: String(d.sampleName || ""),
             sampleSize: String(d.sampleSize || ""),
+            material: String(d.material || ""),
             quantity: d.quantity !== undefined && d.quantity !== null ? String(d.quantity) : "",
             completionDate: String(d.completionDate || ""),
+            woodFinish: String(d.woodFinish || ""),
+            metalFinish: String(d.metalFinish || ""),
             notes: String(d.notes || ""),
-            status: d.status || "Not Started Yet",
+            status: d.status || "Not Started",
           }),
         ]);
       })
@@ -167,6 +181,7 @@ export default function SamplingRequestPage() {
             imageUrl: u.url,
             buyerId: defBuyer ? defBuyer.id : "",
             buyerName: defaultBuyerName || "",
+            aliasName: defBuyer ? defBuyer.aliasName : "",
             sampleName: cleanFileNameToSampleName(u.fileName),
             completionDate: defaultCompletionDate || "",
           })
@@ -207,6 +222,7 @@ export default function SamplingRequestPage() {
         ...r,
         buyerName: buyerVal,
         buyerId: found ? found.id : "",
+        aliasName: found ? found.aliasName : "",
       }))
     );
   };
@@ -250,10 +266,14 @@ export default function SamplingRequestPage() {
         await axiosInstance.put(`/catalogue/sampling-requests/${encodeURIComponent(editId)}`, {
           buyerId: r.buyerId || null,
           buyerName: r.buyerName.trim(),
+          aliasName: r.aliasName.trim(),
           sampleName: r.sampleName.trim(),
           sampleSize: r.sampleSize.trim(),
+          material: r.material.trim(),
           quantity: Number(r.quantity) || 1,
           completionDate: r.completionDate,
+          woodFinish: r.woodFinish.trim(),
+          metalFinish: r.metalFinish.trim(),
           notes: r.notes.trim(),
           images: allImgs,
           status: r.status,
@@ -268,13 +288,17 @@ export default function SamplingRequestPage() {
           await axiosInstance.post("/catalogue/sampling-requests", {
             buyerId: r.buyerId || null,
             buyerName: r.buyerName.trim(),
+            aliasName: r.aliasName.trim(),
             sampleName: r.sampleName.trim(),
             sampleSize: r.sampleSize.trim(),
+            material: r.material.trim(),
             quantity: Number(r.quantity) || 1,
             completionDate: r.completionDate,
+            woodFinish: r.woodFinish.trim(),
+            metalFinish: r.metalFinish.trim(),
             notes: r.notes.trim(),
             images: allImgs,
-            status: "Not Started Yet",
+            status: "Not Started",
           });
         }
         showToast(`Saved ${rows.length} sampling request${rows.length > 1 ? "s" : ""}!`);
@@ -482,7 +506,18 @@ export default function SamplingRequestPage() {
               {!isEditMode && (
                 <button
                   type="button"
-                  onClick={() => setRows((prev) => [...prev, createEmptyRow({ buyerName: defaultBuyerName, completionDate: defaultCompletionDate })])}
+                  onClick={() => {
+                    const defBuyer = buyers.find((b) => b.name === defaultBuyerName);
+                    setRows((prev) => [
+                      ...prev,
+                      createEmptyRow({
+                        buyerId: defBuyer ? defBuyer.id : "",
+                        buyerName: defaultBuyerName,
+                        aliasName: defBuyer ? defBuyer.aliasName : "",
+                        completionDate: defaultCompletionDate,
+                      }),
+                    ]);
+                  }}
                   style={{
                     height: 36,
                     padding: "0 14px",
@@ -645,6 +680,7 @@ export default function SamplingRequestPage() {
                             updateRow(row.rowKey, {
                               buyerName: val,
                               buyerId: found ? found.id : "",
+                              aliasName: found ? found.aliasName : "",
                             });
                           }}
                           style={{ ...inputStyle, background: "#FFFFFF" }}
@@ -656,6 +692,17 @@ export default function SamplingRequestPage() {
                             </option>
                           ))}
                         </select>
+                      </div>
+
+                      <div>
+                        <label style={labelStyle}>Alias Name</label>
+                        <input
+                          type="text"
+                          placeholder="Auto-filled from Buyer"
+                          value={row.aliasName}
+                          onChange={(e) => updateRow(row.rowKey, { aliasName: e.target.value })}
+                          style={{ ...inputStyle, background: "#F8FAFC" }}
+                        />
                       </div>
 
                       <div>
@@ -674,13 +721,83 @@ export default function SamplingRequestPage() {
                         <label style={labelStyle}>Sample Size</label>
                         <input
                           type="text"
-                          placeholder="e.g. 120 x 60 x 75 cm"
+                          placeholder="Enter sample size"
                           value={row.sampleSize}
                           onChange={(e) => updateRow(row.rowKey, { sampleSize: e.target.value })}
                           style={inputStyle}
                         />
                       </div>
 
+                      <div>
+                        <label style={labelStyle}>Material</label>
+                        <input
+                          type="text"
+                          placeholder="Enter material"
+                          value={row.material}
+                          onChange={(e) => updateRow(row.rowKey, { material: e.target.value })}
+                          style={inputStyle}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Finish Section: Wood Finish & Metal Finish (Before Quantity) */}
+                    <div
+                      style={{
+                        background: "#F8FAFC",
+                        border: "1px solid #E2E8F0",
+                        borderRadius: 10,
+                        padding: "12px 14px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          color: "#0F766E",
+                          textTransform: "uppercase",
+                          letterSpacing: "0.05em",
+                          marginBottom: 10,
+                        }}
+                      >
+                        Finish
+                      </div>
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+                          gap: 12,
+                        }}
+                      >
+                        <div>
+                          <label style={labelStyle}>Wood Finish</label>
+                          <input
+                            type="text"
+                            placeholder="Enter wood finish..."
+                            value={row.woodFinish}
+                            onChange={(e) => updateRow(row.rowKey, { woodFinish: e.target.value })}
+                            style={{ ...inputStyle, background: "#FFFFFF" }}
+                          />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Metal Finish</label>
+                          <input
+                            type="text"
+                            placeholder="Enter metal finish..."
+                            value={row.metalFinish}
+                            onChange={(e) => updateRow(row.rowKey, { metalFinish: e.target.value })}
+                            style={{ ...inputStyle, background: "#FFFFFF" }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+                        gap: 12,
+                      }}
+                    >
                       <div>
                         <label style={labelStyle}>Quantity *</label>
                         <input
@@ -711,7 +828,7 @@ export default function SamplingRequestPage() {
                       <label style={labelStyle}>Notes</label>
                       <input
                         type="text"
-                        placeholder="Enter finish, material, or buyer notes..."
+                        placeholder="Enter notes"
                         value={row.notes}
                         onChange={(e) => updateRow(row.rowKey, { notes: e.target.value })}
                         style={inputStyle}

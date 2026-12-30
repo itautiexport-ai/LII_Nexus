@@ -1802,13 +1802,17 @@ export class ShippingInvoiceController {
         sample_no VARCHAR(64) NOT NULL,
         buyer_id VARCHAR(100) DEFAULT NULL,
         buyer_name VARCHAR(255) NOT NULL,
+        alias_name VARCHAR(255) DEFAULT NULL,
         sample_name VARCHAR(255) NOT NULL,
         sample_size VARCHAR(150) DEFAULT NULL,
+        material VARCHAR(255) DEFAULT NULL,
         quantity INT DEFAULT 1,
         completion_date VARCHAR(30) DEFAULT NULL,
         notes TEXT DEFAULT NULL,
         images_json LONGTEXT DEFAULT NULL,
-        status VARCHAR(40) NOT NULL DEFAULT 'Not Started Yet',
+        wood_finish VARCHAR(255) DEFAULT NULL,
+        metal_finish VARCHAR(255) DEFAULT NULL,
+        status VARCHAR(40) NOT NULL DEFAULT 'Not Started',
         created_by VARCHAR(150) DEFAULT NULL,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1816,6 +1820,20 @@ export class ShippingInvoiceController {
         INDEX idx_sampling_created (created_at)
       )
     `);
+    for (const colSql of [
+      "ALTER TABLE production_sampling_requests ADD COLUMN alias_name VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE production_sampling_requests ADD COLUMN material VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE production_sampling_requests ADD COLUMN wood_finish VARCHAR(255) DEFAULT NULL",
+      "ALTER TABLE production_sampling_requests ADD COLUMN metal_finish VARCHAR(255) DEFAULT NULL",
+    ]) {
+      try {
+        await pool.execute(colSql);
+      } catch (err: any) {
+        if (err?.errno !== 1060) {
+          console.error("Failed to ensure production_sampling_requests finish column:", err?.message || err);
+        }
+      }
+    }
     ShippingInvoiceController.samplingTableEnsured = true;
   };
 
@@ -1832,17 +1850,25 @@ export class ShippingInvoiceController {
       sampleNo: String(r.sample_no || ""),
       buyerId: r.buyer_id ? String(r.buyer_id) : null,
       buyerName: String(r.buyer_name || ""),
+      aliasName: String(r.alias_name || ""),
       sampleName: String(r.sample_name || ""),
       sampleSize: String(r.sample_size || ""),
+      material: String(r.material || ""),
       quantity: Number(r.quantity || 0),
       completionDate: String(r.completion_date || ""),
+      woodFinish: String(r.wood_finish || ""),
+      metalFinish: String(r.metal_finish || ""),
       notes: String(r.notes || ""),
       images,
       status: (
-        r.status === "Planned" || r.status === "Under Production" || r.status === "Completed"
+        r.status === "Planned" ||
+        r.status === "Under Production" ||
+        r.status === "Completed" ||
+        r.status === "Approved" ||
+        r.status === "Not Approved"
           ? r.status
-          : "Not Started Yet"
-      ) as "Not Started Yet" | "Planned" | "Under Production" | "Completed",
+          : "Not Started"
+      ) as "Not Started" | "Planned" | "Under Production" | "Completed" | "Approved" | "Not Approved",
       createdBy: r.created_by ? String(r.created_by) : null,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -1877,19 +1903,18 @@ export class ShippingInvoiceController {
     const id = paramId || String(body.id || "").trim() || uuid();
     const buyerId = body.buyerId ? String(body.buyerId).trim() : null;
     const buyerName = String(body.buyerName || "").trim();
+    const aliasName = String(body.aliasName || "").trim();
     const sampleName = String(body.sampleName || "").trim();
     const sampleSize = String(body.sampleSize || "").trim();
+    const material = String(body.material || "").trim();
     const quantity = Math.max(0, Number(body.quantity || 0) || 0);
     const completionDate = String(body.completionDate || "").trim();
+    const woodFinish = String(body.woodFinish || "").trim();
+    const metalFinish = String(body.metalFinish || "").trim();
     const notes = String(body.notes || "").trim();
     const images: string[] = Array.isArray(body.images)
       ? body.images.map((u: any) => String(u || "").trim()).filter(Boolean)
       : [];
-    const rawStatus = String(body.status || "Not Started Yet").trim();
-    const status =
-      rawStatus === "Planned" || rawStatus === "Under Production" || rawStatus === "Completed"
-        ? rawStatus
-        : "Not Started Yet";
     const createdBy = String(req.user?.sub || req.user?.email || "").trim() || null;
 
     if (!buyerName || !sampleName) {
@@ -1899,11 +1924,20 @@ export class ShippingInvoiceController {
       });
     }
 
-    // Check existing record to preserve sample_no on edit
+    // Check existing record to preserve sample_no and status on edit; new samples always start as "Not Started"
     const [existing] = await pool.query<any[]>(
       `SELECT sample_no, status FROM production_sampling_requests WHERE id = ? LIMIT 1`,
       [id]
     );
+    const existingStatus = existing?.[0]?.status ? String(existing[0].status) : "";
+    const status =
+      existingStatus === "Planned" ||
+      existingStatus === "Under Production" ||
+      existingStatus === "Completed" ||
+      existingStatus === "Approved" ||
+      existingStatus === "Not Approved"
+        ? existingStatus
+        : "Not Started";
     let sampleNo = existing?.[0]?.sample_no ? String(existing[0].sample_no) : "";
     if (!sampleNo) {
       const [cntRows] = await pool.query<any[]>(
@@ -1915,15 +1949,19 @@ export class ShippingInvoiceController {
 
     await pool.execute(
       `INSERT INTO production_sampling_requests
-        (id, sample_no, buyer_id, buyer_name, sample_name, sample_size, quantity, completion_date, notes, images_json, status, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, sample_no, buyer_id, buyer_name, alias_name, sample_name, sample_size, material, quantity, completion_date, wood_finish, metal_finish, notes, images_json, status, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          buyer_id = VALUES(buyer_id),
          buyer_name = VALUES(buyer_name),
+         alias_name = VALUES(alias_name),
          sample_name = VALUES(sample_name),
          sample_size = VALUES(sample_size),
+         material = VALUES(material),
          quantity = VALUES(quantity),
          completion_date = VALUES(completion_date),
+         wood_finish = VALUES(wood_finish),
+         metal_finish = VALUES(metal_finish),
          notes = VALUES(notes),
          images_json = VALUES(images_json),
          status = VALUES(status),
@@ -1933,10 +1971,14 @@ export class ShippingInvoiceController {
         sampleNo,
         buyerId,
         buyerName,
+        aliasName,
         sampleName,
         sampleSize,
+        material,
         quantity,
         completionDate,
+        woodFinish,
+        metalFinish,
         notes,
         JSON.stringify(images),
         status,
@@ -1955,15 +1997,16 @@ export class ShippingInvoiceController {
     await this.ensureSamplingTable();
     const id = String(req.params.id || "").trim();
     const rawStatus = String(req.body?.status || "").trim();
-    if (!["Not Started Yet", "Planned", "Under Production", "Completed"].includes(rawStatus)) {
+    const normalizedStatus = rawStatus === "Not Started Yet" ? "Not Started" : rawStatus;
+    if (!["Not Started", "Planned", "Under Production", "Completed", "Approved", "Not Approved"].includes(normalizedStatus)) {
       return res.status(400).json({
         success: false,
-        error: { message: "Status must be Not Started Yet, Planned, Under Production, or Completed." },
+        error: { message: "Status must be Not Started, Planned, Under Production, Completed, Approved, or Not Approved." },
       });
     }
     await pool.execute(
       `UPDATE production_sampling_requests SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-      [rawStatus, id]
+      [normalizedStatus, id]
     );
     const [saved] = await pool.query<any[]>(
       `SELECT * FROM production_sampling_requests WHERE id = ? LIMIT 1`,

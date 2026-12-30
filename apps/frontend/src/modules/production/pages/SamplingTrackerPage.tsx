@@ -4,11 +4,12 @@ import { SampleRecord } from "./ListSamplesPage";
 
 type SampleStage = "Planned" | "Under Production" | "Completed";
 const STAGES: SampleStage[] = ["Planned", "Under Production", "Completed"];
+type ApprovalStatus = "Approved" | "Not Approved";
 
 export default function SamplingTrackerPage() {
   const [samples, setSamples] = useState<SampleRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [stageFilter, setStageFilter] = useState<"All" | "Not Started Yet" | SampleStage>("All");
+  const [stageFilter, setStageFilter] = useState<"All" | "Not Started" | SampleStage | ApprovalStatus>("All");
   const [search, setSearch] = useState("");
   const [updatingId, setUpdatingId] = useState<string>("");
   const [toast, setToast] = useState("");
@@ -35,20 +36,25 @@ export default function SamplingTrackerPage() {
   }, []);
 
   const handleStageChange = async (sample: SampleRecord, nextStage: SampleStage) => {
-    if (sample.status === nextStage) return;
+    const targetStatus: SampleRecord["status"] =
+      sample.status === nextStage ? "Not Started" : nextStage;
+    await updateSampleStatus(sample, targetStatus);
+  };
+
+  const updateSampleStatus = async (sample: SampleRecord, targetStatus: SampleRecord["status"]) => {
     setUpdatingId(sample.id);
     try {
       const res = await axiosInstance.patch(
         `/catalogue/sampling-requests/${encodeURIComponent(sample.id)}/status`,
-        { status: nextStage }
+        { status: targetStatus }
       );
       const updated = res.data?.data;
       setSamples((prev) =>
         prev.map((item) =>
-          item.id === sample.id ? { ...item, status: updated?.status || nextStage } : item
+          item.id === sample.id ? { ...item, status: updated?.status || targetStatus } : item
         )
       );
-      showToast(`${sample.sampleNo} moved to "${nextStage}"`);
+      showToast(`${sample.sampleNo} moved to "${targetStatus}"`);
     } catch {
       alert("Failed to update sample status.");
     } finally {
@@ -62,6 +68,8 @@ export default function SamplingTrackerPage() {
       planned: samples.filter((s) => s.status === "Planned").length,
       underProduction: samples.filter((s) => s.status === "Under Production").length,
       completed: samples.filter((s) => s.status === "Completed").length,
+      approved: samples.filter((s) => s.status === "Approved").length,
+      notApproved: samples.filter((s) => s.status === "Not Approved").length,
     }),
     [samples]
   );
@@ -154,11 +162,11 @@ export default function SamplingTrackerPage() {
         </button>
       </div>
 
-      {/* 4 KPI Summary Cards */}
+      {/* KPI Summary Cards */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
           gap: 14,
           marginBottom: 22,
         }}
@@ -178,6 +186,14 @@ export default function SamplingTrackerPage() {
         <div style={kpiCard("#ECFDF5", "#A7F3D0", "#047857")}>
           <div style={kpiLabel}>Completed</div>
           <div style={kpiVal}>{counts.completed}</div>
+        </div>
+        <div style={kpiCard("#F5F3FF", "#DDD6FE", "#6D28D9")}>
+          <div style={kpiLabel}>Approved</div>
+          <div style={kpiVal}>{counts.approved}</div>
+        </div>
+        <div style={kpiCard("#FEF2F2", "#FECACA", "#DC2626")}>
+          <div style={kpiLabel}>Not Approved</div>
+          <div style={kpiVal}>{counts.notApproved}</div>
         </div>
       </div>
 
@@ -204,7 +220,7 @@ export default function SamplingTrackerPage() {
           }}
         >
           <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-            {(["All", "Not Started Yet", ...STAGES] as const).map((st) => {
+            {(["All", "Not Started", ...STAGES, "Approved", "Not Approved"] as const).map((st) => {
               const active = stageFilter === st;
               return (
                 <button
@@ -268,6 +284,7 @@ export default function SamplingTrackerPage() {
                   <th style={{ ...thStyle, textAlign: "center" }}>Planned</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>Under Production</th>
                   <th style={{ ...thStyle, textAlign: "center" }}>Completed</th>
+                  <th style={{ ...thStyle, textAlign: "center" }}>Approved</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,6 +359,51 @@ export default function SamplingTrackerPage() {
                         </td>
                       );
                     })}
+                    <td style={{ ...tdStyle, textAlign: "center" }}>
+                      <select
+                        disabled={updatingId === s.id}
+                        value={s.status === "Approved" || s.status === "Not Approved" ? s.status : ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === "Approved" || val === "Not Approved") {
+                            updateSampleStatus(s, val);
+                          } else {
+                            updateSampleStatus(s, "Completed");
+                          }
+                        }}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: 8,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: updatingId === s.id ? "wait" : "pointer",
+                          outline: "none",
+                          border: `1px solid ${
+                            s.status === "Approved"
+                              ? "#7C3AED"
+                              : s.status === "Not Approved"
+                                ? "#DC2626"
+                                : "#CBD5E1"
+                          }`,
+                          background:
+                            s.status === "Approved"
+                              ? "#F5F3FF"
+                              : s.status === "Not Approved"
+                                ? "#FEF2F2"
+                                : "#FFFFFF",
+                          color:
+                            s.status === "Approved"
+                              ? "#6D28D9"
+                              : s.status === "Not Approved"
+                                ? "#DC2626"
+                                : "#475569",
+                        }}
+                      >
+                        <option value="">Select...</option>
+                        <option value="Approved">Approved</option>
+                        <option value="Not Approved">Not Approved</option>
+                      </select>
+                    </td>
                   </tr>
                 ))}
               </tbody>
