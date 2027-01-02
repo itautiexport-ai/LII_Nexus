@@ -50,11 +50,19 @@ export function MasterDataHubPage() {
       desc: "Manage shipping and dispatch master data configurations",
       isSubModule: true,
     },
+    {
+      label: "Inventory and Procurement",
+      to: "/admin/master-data/inventory-procurement",
+      desc: "Manage inventory and procurement master data configurations",
+      isSubModule: true,
+    },
     { label: "Module Weights", to: "/admin/module-weights", desc: "Manage scoring weights" },
     { label: "Machine Targets", to: "/admin/machine-targets", desc: "Manage production targets" },
     { label: "Machine Names", to: "/admin/machines-products", desc: "Manage machine configurations" },
     { label: "Finish Codes", to: "/admin/finish-codes", desc: "Manage finish codes" },
     { label: "QC Names", to: "/admin/qc-names", desc: "Manage Quality Controller (QC) inspectors" },
+    { label: "Contractor Name", to: "/admin/master-data/contractors", desc: "Manage contractors for Job Order Planning" },
+    { label: "Company Manpower", to: "/admin/master-data/company-manpower", desc: "Manage company manpower for Job Order Planning" },
   ];
 
   const items = allItems.filter((item) => {

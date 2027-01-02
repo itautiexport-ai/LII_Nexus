@@ -2042,4 +2042,113 @@ export class ShippingInvoiceController {
     await pool.execute(`DELETE FROM production_sampling_requests WHERE id = ?`, [id]);
     return res.json({ success: true, data: { deleted: true } });
   };
+
+  // ========================
+  // Laxmi Gallery: Product Technical Library
+  // ========================
+  private static technicalLibraryEnsured = false;
+
+  private ensureTechnicalLibraryTable = async () => {
+    if (ShippingInvoiceController.technicalLibraryEnsured) return;
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS product_technical_library (
+        product_id VARCHAR(120) PRIMARY KEY,
+        technical_drawing_url LONGTEXT DEFAULT NULL,
+        technical_drawing_name VARCHAR(255) DEFAULT NULL,
+        cutting_list_url LONGTEXT DEFAULT NULL,
+        cutting_list_name VARCHAR(255) DEFAULT NULL,
+        qc_points_url LONGTEXT DEFAULT NULL,
+        qc_points_name VARCHAR(255) DEFAULT NULL,
+        callout_points_url LONGTEXT DEFAULT NULL,
+        callout_points_name VARCHAR(255) DEFAULT NULL,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      )
+    `);
+    ShippingInvoiceController.technicalLibraryEnsured = true;
+  };
+
+  listTechnicalLibrary = async (_req: Request, res: Response) => {
+    await this.ensureTechnicalLibraryTable();
+    const [rows] = await pool.query<any[]>(`SELECT * FROM product_technical_library`);
+    const map: Record<string, any> = {};
+    for (const r of rows || []) {
+      map[String(r.product_id)] = {
+        productId: String(r.product_id),
+        technical_drawing: r.technical_drawing_url
+          ? { url: String(r.technical_drawing_url), name: String(r.technical_drawing_name || "Technical Drawing") }
+          : null,
+        cutting_list: r.cutting_list_url
+          ? { url: String(r.cutting_list_url), name: String(r.cutting_list_name || "Cutting List") }
+          : null,
+        qc_points: r.qc_points_url
+          ? { url: String(r.qc_points_url), name: String(r.qc_points_name || "QC Points") }
+          : null,
+        callout_points: r.callout_points_url
+          ? { url: String(r.callout_points_url), name: String(r.callout_points_name || "Call Out Points") }
+          : null,
+        updatedAt: r.updated_at,
+      };
+    }
+    return res.json({ success: true, data: map });
+  };
+
+  updateTechnicalLibraryDoc = async (req: Request, res: Response) => {
+    await this.ensureTechnicalLibraryTable();
+    const productId = String(req.params.productId || "").trim();
+    const docType = String(req.body?.docType || "").trim();
+    const url = req.body?.url ? String(req.body.url).trim() : null;
+    const fileName = req.body?.fileName ? String(req.body.fileName).trim() : null;
+
+    const columnMap: Record<string, { urlCol: string; nameCol: string }> = {
+      technical_drawing: { urlCol: "technical_drawing_url", nameCol: "technical_drawing_name" },
+      cutting_list: { urlCol: "cutting_list_url", nameCol: "cutting_list_name" },
+      qc_points: { urlCol: "qc_points_url", nameCol: "qc_points_name" },
+      callout_points: { urlCol: "callout_points_url", nameCol: "callout_points_name" },
+    };
+
+    const cols = columnMap[docType];
+    if (!productId || !cols) {
+      return res.status(400).json({
+        success: false,
+        error: { message: "Valid productId and docType (technical_drawing, cutting_list, qc_points, callout_points) are required." },
+      });
+    }
+
+    await pool.execute(
+      `INSERT INTO product_technical_library (product_id, ${cols.urlCol}, ${cols.nameCol})
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         ${cols.urlCol} = VALUES(${cols.urlCol}),
+         ${cols.nameCol} = VALUES(${cols.nameCol}),
+         updated_at = CURRENT_TIMESTAMP`,
+      [productId, url, fileName]
+    );
+
+    const [rows] = await pool.query<any[]>(
+      `SELECT * FROM product_technical_library WHERE product_id = ? LIMIT 1`,
+      [productId]
+    );
+    const r = rows?.[0];
+    return res.json({
+      success: true,
+      data: r
+        ? {
+            productId: String(r.product_id),
+            technical_drawing: r.technical_drawing_url
+              ? { url: String(r.technical_drawing_url), name: String(r.technical_drawing_name || "Technical Drawing") }
+              : null,
+            cutting_list: r.cutting_list_url
+              ? { url: String(r.cutting_list_url), name: String(r.cutting_list_name || "Cutting List") }
+              : null,
+            qc_points: r.qc_points_url
+              ? { url: String(r.qc_points_url), name: String(r.qc_points_name || "QC Points") }
+              : null,
+            callout_points: r.callout_points_url
+              ? { url: String(r.callout_points_url), name: String(r.callout_points_name || "Call Out Points") }
+              : null,
+            updatedAt: r.updated_at,
+          }
+        : null,
+    });
+  };
 }

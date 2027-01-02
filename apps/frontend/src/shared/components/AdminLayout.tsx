@@ -97,22 +97,55 @@ export const SECTIONS: NavSection[] = [
               { label: "Authorized Signatory", to: "/admin/master-data/shipping-dispatch/authorized-signatory" },
             ]
           },
+          {
+            label: "Inventory and Procurement",
+            to: "/admin/master-data/inventory-procurement",
+            items: [
+              { label: "Store Creation", to: "/admin/master-data/inventory-procurement/stores" },
+              { label: "Group Creation", to: "/admin/master-data/inventory-procurement/groups" },
+              { label: "SubGroup", to: "/admin/master-data/inventory-procurement/sub-groups" },
+            ]
+          },
           { label: "Module Weights", to: "/admin/module-weights" },
           { label: "Machine Targets", to: "/admin/machine-targets" },
           { label: "Machine Names", to: "/admin/machines-products" },
           { label: "Finish Codes", to: "/admin/finish-codes" },
           { label: "QC Names", to: "/admin/qc-names" },
+          { label: "Contractor Name", to: "/admin/master-data/contractors" },
+          { label: "Company Manpower", to: "/admin/master-data/company-manpower" },
         ]
       }
     ],
   },
   {
-    key: "buyer-creation",
-    label: "Buyer Creation",
+    key: "business-partner-management",
+    label: "Business Partner Management",
     allowedRoles: ["System Admin", "Merchant", "CEO", "HOD"],
     items: [
-      { label: "Add Buyer", to: "/admin/buyer-creation/add" },
-      { label: "List of Buyers", to: "/admin/buyer-creation/list" },
+      {
+        label: "Buyer Creation",
+        to: "/admin/buyer-creation/add",
+        items: [
+          { label: "Add Buyer", to: "/admin/buyer-creation/add" },
+          { label: "List of Buyers", to: "/admin/buyer-creation/list" },
+        ],
+      },
+      {
+        label: "Supplier Creation",
+        to: "/admin/business-partner/suppliers/add",
+        items: [
+          { label: "Add Supplier", to: "/admin/business-partner/suppliers/add" },
+          { label: "List of Suppliers", to: "/admin/business-partner/suppliers/list" },
+        ],
+      },
+      {
+        label: "Vendor Creation",
+        to: "/admin/business-partner/vendors/add",
+        items: [
+          { label: "Add Vendor", to: "/admin/business-partner/vendors/add" },
+          { label: "List of Vendors", to: "/admin/business-partner/vendors/list" },
+        ],
+      },
     ],
   },
   {
@@ -142,6 +175,7 @@ export const SECTIONS: NavSection[] = [
       { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
       { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
       { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
+      { label: "Product Technical Library", to: "/admin/sourcewiz/technical-library" },
     ],
   },
   {
@@ -187,12 +221,71 @@ export const SECTIONS: NavSection[] = [
           },
         ]
       },
+      {
+        label: "Executive Meetings",
+        to: "/admin/reports/office-em",
+        items: [
+          { label: "Office EM", to: "/admin/reports/office-em" },
+          { label: "Production EM", to: "/admin/reports/daily-production" },
+          { label: "EM List", to: "/admin/reports/office-em-list" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "procurement-inventory",
+    label: "Procurement and Inventory Management",
+    allowedRoles: ["System Admin", "CEO", "HOD", "Material Inward Access"],
+    items: [
+      {
+        label: "Purchase",
+        to: "/admin/purchase/item-creation",
+        items: [
+          { label: "Item Creation", to: "/admin/purchase/item-creation" },
+          { label: "List of Items", to: "/admin/purchase/list-items" },
+          { label: "List of Indent", to: "/admin/purchase/list-indents" },
+          { label: "PO Creation", to: "/admin/purchase/po-creation" },
+          { label: "List of PO", to: "/admin/purchase/list-po" },
+        ],
+      },
+      {
+        label: "Store",
+        to: "/admin/material-inward/store/1",
+        items: [
+          {
+            label: "Material Inward",
+            to: "/admin/material-inward/store/1",
+            items: [
+              { label: "Store 1 - Material Inward", to: "/admin/material-inward/store/1" },
+              { label: "Store 2 - Material Inward", to: "/admin/material-inward/store/2" },
+              { label: "Store 3 - Material Inward", to: "/admin/material-inward/store/3" },
+              { label: "Store 4 - Material Inward", to: "/admin/material-inward/store/4" },
+              { label: "Store 5 - Material Inward", to: "/admin/material-inward/store/5" },
+              { label: "Store 6 - Material Inward", to: "/admin/material-inward/store/6" },
+              { label: "Store 7 - Material Inward", to: "/admin/material-inward/store/7" },
+              { label: "List of Materials", to: "/admin/material-inward/list" },
+            ],
+          },
+          { label: "Material Issue", to: "/admin/store/material-issue" },
+          { label: "Scan Label", to: "/admin/store/scan-label" },
+          { label: "Indent Creation", to: "/admin/purchase/indent" },
+        ],
+      },
+      {
+        label: "Inventory",
+        to: "/admin/inventory/stock-list",
+        items: [
+          { label: "Stock List (IMS)", to: "/admin/inventory/stock-list" },
+          { label: "For Indent", to: "/admin/inventory/for-indent" },
+          { label: "Contractor Debit Note", to: "/admin/inventory/debit-note" },
+        ],
+      },
     ],
   },
   {
     key: "production",
     label: "Production",
-    allowedRoles: ["System Admin", "DPR Management Access", "DPR Management"],
+    allowedRoles: ["System Admin", "DPR Management Access", "DPR Management", "CEO", "HOD", "Production Manager", "Manager"],
     items: [
       {
         label: "Sampling Management",
@@ -201,6 +294,24 @@ export const SECTIONS: NavSection[] = [
           { label: "Sampling Request", to: "/admin/production/sampling-request" },
           { label: "List of Samples", to: "/admin/production/list-samples" },
           { label: "Sampling Tracker", to: "/admin/production/sampling-tracker" },
+        ],
+      },
+      {
+        label: "PPIC",
+        to: "/admin/production/ppic",
+        items: [
+          { label: "BOM", to: "/admin/production/ppic/bom" },
+          { label: "Material Planning", to: "/admin/production/ppic/material-planning" },
+          { label: "Job Order Planning", to: "/admin/production/ppic/job-order-planning" },
+          { label: "JOB Order", to: "/admin/production/ppic/job-order" },
+        ],
+      },
+      {
+        label: "Production Planning",
+        to: "/admin/production-planning/plan",
+        items: [
+          { label: "List of Orders", to: "/admin/production-planning/orders-list" },
+          { label: "Production Plan", to: "/admin/production-planning/plan" },
         ],
       },
       {
@@ -288,6 +399,7 @@ export const SECTIONS: NavSection[] = [
     items: [
       { label: "Dashboard", to: "/admin/shipping-dispatch" },
       { label: "Documentation", to: "/admin/shipping-dispatch/documentation" },
+      { label: "Order Flow", to: "/admin/order-management/order-flow" },
     ],
   },
   {
@@ -326,26 +438,7 @@ export const SECTIONS: NavSection[] = [
       { label: "Production Tracker", to: "/admin/manufacturing/live-manufacturing" }
     ],
   },
-  {
-    key: "material-inward",
-    label: "Material Inward",
-    allowedRoles: ["System Admin", "Material Inward Access"],
-    items: [
-      { label: "Material Inward Form", to: "/admin/material-inward/form" },
-      { label: "List of Materials", to: "/admin/material-inward/list" }
-    ]
-  },
 
-  {
-    key: "executive-meetings",
-    label: "Executive Meetings",
-    allowedRoles: ["System Admin", "CEO"],
-    items: [
-      { label: "Office EM", to: "/admin/reports/office-em" },
-      { label: "Production EM", to: "/admin/reports/daily-production" },
-      { label: "EM List", to: "/admin/reports/office-em-list" },
-    ],
-  },
   {
     key: "hr-module",
     label: "HR",
@@ -434,16 +527,6 @@ export const SECTIONS: NavSection[] = [
       { label: "Buyer Dashboard", to: "/admin/order-management/buyers" },
       { label: "Add Order", to: "/admin/order-management/new" },
       { label: "List of Orders", to: "/admin/order-management/orders-list" },
-      { label: "Order Flow", to: "/admin/order-management/order-flow" },
-    ],
-  },
-  {
-    key: "production-planning",
-    label: "Production Planning",
-    allowedRoles: ["System Admin", "CEO", "HOD", "Production Manager", "Manager"],
-    items: [
-      { label: "List of Orders", to: "/admin/production-planning/orders-list" },
-      { label: "Production Plan", to: "/admin/production-planning/plan" },
     ],
   },
   {
@@ -725,6 +808,7 @@ export default function AdminLayout() {
               <button
                 type="button"
                 className={"sidebar-section-header" + (isSectionActive ? " active" : "")}
+                style={{ textAlign: "left", lineHeight: 1.35 }}
                 onClick={() => {
                   const landingPath =
                     section.key === "jarvis"

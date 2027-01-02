@@ -247,18 +247,19 @@ export default function ProductionPlanningPage() {
                 <th style={{ textAlign: "right" }}>Total Qty</th>
                 <th style={{ textAlign: "right" }}>Total CBM</th>
                 <th style={{ textAlign: "center" }}>Action</th>
+                <th style={{ textAlign: "center", minWidth: 175 }}>Factory</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={12} style={{ textAlign: "center", padding: "44px 20px", color: "#64748b" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "44px 20px", color: "#64748b" }}>
                     Loading production plan...
                   </td>
                 </tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={12} style={{ textAlign: "center", padding: "48px 20px", color: "#64748b" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "48px 20px", color: "#64748b" }}>
                     <div style={{ fontSize: 14.5, fontWeight: 600, color: "#1e293b", marginBottom: 4 }}>
                       No orders scheduled in Production Plan yet
                     </div>
@@ -388,6 +389,26 @@ export default function ProductionPlanningPage() {
                             ↩
                           </button>
                         </div>
+                      </td>
+                      <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                        {order.productionFactory ? (
+                          <span
+                            style={{
+                              display: "inline-block",
+                              padding: "4px 10px",
+                              borderRadius: 6,
+                              background: "#F0FDFA",
+                              border: "1px solid #99F6E4",
+                              color: "#0F766E",
+                              fontSize: 12,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {order.productionFactory}
+                          </span>
+                        ) : (
+                          <span style={{ color: "#94A3B8" }}>—</span>
+                        )}
                       </td>
                     </tr>
                   );

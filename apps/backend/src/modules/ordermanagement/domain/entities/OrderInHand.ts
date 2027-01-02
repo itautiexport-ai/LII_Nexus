@@ -42,6 +42,7 @@ export interface OrderInHand {
   erpNumber: string | null;
   productionDate: string | null;
   planningMonth: string | null;
+  productionFactory: string | null;
   exFactoryDate: string | null;
   marketplace: 'Etsy' | 'Shopify' | 'Wholesale' | 'Amazon' | 'Website' | null;
   poNumber: string | null;

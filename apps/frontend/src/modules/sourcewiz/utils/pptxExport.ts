@@ -453,7 +453,166 @@ export interface PptExportOptions {
   deckTitle?: string;
   includePricing?: boolean;
   fields?: Partial<PresentationFieldsConfig>;
+  selectedAttributes?: string[];
   onProgress?: (current: number, total: number, message: string) => void;
+}
+
+interface DetailLine {
+  text: string;
+  isTitle?: boolean;
+}
+
+function truncateText(val: string, maxLen = 140): string {
+  const s = val.replace(/\s+/g, " ").trim();
+  if (s.length <= maxLen) return s;
+  return `${s.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+function buildProductDetailLines(
+  p: CatalogProductItem,
+  fields: PresentationFieldsConfig,
+  selectedAttributes?: string[]
+): DetailLine[] {
+  const fd = p.fullDetails || {};
+  const hasSelectedList = Array.isArray(selectedAttributes) && selectedAttributes.length > 0;
+  const attrSet = hasSelectedList ? new Set(selectedAttributes) : null;
+  const hasAttr = (name: string) => (attrSet ? attrSet.has(name) : false);
+
+  const lines: DetailLine[] = [];
+
+  if (fields.includeSku !== false) {
+    lines.push({
+      text: `ITEM CODE:- ${String(p.sku || p.id || "-").trim()}`,
+      isTitle: true,
+    });
+  }
+
+  if (fields.includeDimensions) {
+    const rawSize = String(p.sizeCm || p.dimensions || fd.sizeCm || "").trim();
+    const formattedSize = rawSize
+      ? /cm\.?$/i.test(rawSize)
+        ? rawSize
+        : `${rawSize}cm.`
+      : "-";
+    lines.push({ text: `SIZE:- ${formattedSize}` });
+  }
+
+  if (hasAttr("Product Name")) {
+    const nameVal = String(p.name || fd.productName || "").trim();
+    if (nameVal) lines.push({ text: `NAME:- ${nameVal}` });
+  }
+
+  if (fields.includeMaterial) {
+    const materialLine = String(p.material || fd.material || "").trim().toUpperCase();
+    if (materialLine) lines.push({ text: materialLine });
+  }
+
+  const woodFin = fields.includeWoodFinish
+    ? String(p.woodFinish || fd.woodFinish || "").trim()
+    : "";
+  const metalFin = fields.includeMetalFinish
+    ? String(p.metalFinish || fd.metalFinish || "").trim()
+    : "";
+  const finishParts = [woodFin, metalFin].filter(
+    (v) => v && v.toLowerCase() !== "n/a" && v.toLowerCase() !== "none"
+  );
+  if (finishParts.length > 0) {
+    lines.push({ text: finishParts.join(" / ") });
+  }
+
+  if (hasAttr("Color")) {
+    const colorVal = String(p.color || fd.color || "").trim();
+    if (colorVal) lines.push({ text: `COLOR:- ${colorVal}` });
+  }
+
+  if (fields.includeCbm) {
+    const cbmRaw = p.cbm != null && p.cbm !== 0 ? p.cbm : fd.cbm;
+    const cbmNum = Number(cbmRaw || 0);
+    lines.push({ text: `CBM:- ${Number.isFinite(cbmNum) ? cbmNum.toFixed(3) : "0.000"}` });
+  }
+
+  if (fields.includePricing) {
+    const priceRaw = p.fobPriceUsd != null && p.fobPriceUsd !== 0 ? p.fobPriceUsd : fd.sellingPriceVal;
+    const priceNum = Number(priceRaw || 0);
+    lines.push({
+      text: priceNum > 0 ? `PRICE: ${priceNum.toFixed(2)} USD` : "PRICE: —",
+    });
+  }
+
+  if (fields.includeMoq) {
+    const moqRaw = p.moq != null && p.moq !== 0 ? p.moq : fd.moq;
+    const moqNum = Number(moqRaw || 0);
+    lines.push({
+      text: moqNum > 0 ? `MOQ: ${moqNum}` : "MOQ: —",
+    });
+  }
+
+  if (fields.includeCollection) {
+    const collectionVal = String(p.collectionName || fd.collectionName || "").trim();
+    if (collectionVal) lines.push({ text: collectionVal });
+  }
+
+  if (fields.includeAssembly) {
+    const assemblyVal = String(p.assembledKd || fd.assembledKd || "").trim();
+    if (assemblyVal) lines.push({ text: assemblyVal });
+  }
+
+  if (fields.includeContainerQty) {
+    if (!hasSelectedList || hasAttr("40'ft GP")) {
+      const gp40Raw = p.gp40ft != null && p.gp40ft !== 0 ? p.gp40ft : fd.ft40Gp;
+      const gp40Num = Number(gp40Raw || 0);
+      if (gp40Num > 0) lines.push({ text: `40ft GP: ${gp40Num}` });
+    }
+    if (!hasSelectedList || hasAttr("Loadability (40'ft HC)")) {
+      const hc40Val = String(p.loadability40hc || fd.loadability40ftHc || fd.loadability40hc || "").trim();
+      if (hc40Val) lines.push({ text: `40ft HC: ${hc40Val}` });
+    }
+    if (!hasSelectedList || hasAttr("20'ft")) {
+      const ft20Val = String(p.container20ft || fd.ft20 || fd.container20ft || "").trim();
+      if (ft20Val) lines.push({ text: `20ft: ${ft20Val}` });
+    }
+  }
+
+  if (hasAttr("Production Technique")) {
+    const val = String(p.productionTechnique || fd.productionTechnique || "").trim();
+    if (val) lines.push({ text: `TECHNIQUE: ${val}` });
+  }
+  if (hasAttr("Sampling Time")) {
+    const val = String(p.samplingTime || fd.samplingTime || "").trim();
+    if (val) lines.push({ text: `SAMPLING: ${val}` });
+  }
+  if (hasAttr("Production Time")) {
+    const val = String(p.productionTime || fd.productionTime || "").trim();
+    if (val) lines.push({ text: `PRODUCTION: ${val}` });
+  }
+  if (hasAttr("Remarks")) {
+    const val = String(p.remarks || fd.remarks || "").trim();
+    if (val) lines.push({ text: `REMARKS: ${truncateText(val, 140)}` });
+  }
+  if (hasAttr("Buyer session notes")) {
+    const val = String(p.buyerSessionNotes || fd.buyerSessionNotes || "").trim();
+    if (val) lines.push({ text: `NOTES: ${truncateText(val, 140)}` });
+  }
+
+  return lines;
+}
+
+function estimateBlockHeightInches(
+  lines: DetailLine[],
+  widthIn: number,
+  bodyFontPt: number,
+  titleFontPt: number,
+  lineSpacingPt: number
+): number {
+  let totalPts = 0;
+  for (const line of lines) {
+    const fontPt = line.isTitle ? titleFontPt : bodyFontPt;
+    const charsPerLine = Math.max(10, Math.floor((widthIn * 72) / (fontPt * 0.62)));
+    const wrappedLines = Math.max(1, Math.ceil(line.text.length / charsPerLine));
+    const perLinePts = Math.max(lineSpacingPt, fontPt * 1.28);
+    totalPts += wrappedLines * perLinePts;
+  }
+  return totalPts / 72 + 0.14;
 }
 
 /**
@@ -863,16 +1022,21 @@ export async function generateProductPptx(
       });
     }
 
+    // Build detail lines first so secondary image & text areas scale safely inside borders
+    const detailLines = buildProductDetailLines(p, fields, options.selectedAttributes);
+    const secImgH = detailLines.length > 10 ? 1.52 : detailLines.length > 6 ? 1.72 : 1.92;
+    const secImgY = 0.42;
+
     // 2. Top-Right Secondary Photo (Position #2) & Detail Photo (Position #3)
     if (img2Base64 && img3Base64) {
       try {
         pSlide.addImage({
           data: img2Base64,
-          x: 4.68,
-          y: 0.72,
-          w: 3.08,
-          h: 1.95,
-          sizing: { type: "contain", w: 3.08, h: 1.95 },
+          x: 4.72,
+          y: secImgY,
+          w: 2.80,
+          h: secImgH,
+          sizing: { type: "contain", w: 2.80, h: secImgH },
         });
       } catch {
         // ignore
@@ -880,11 +1044,11 @@ export async function generateProductPptx(
       try {
         pSlide.addImage({
           data: img3Base64,
-          x: 7.84,
-          y: 0.72,
-          w: 1.92,
-          h: 1.95,
-          sizing: { type: "contain", w: 1.92, h: 1.95 },
+          x: 7.62,
+          y: secImgY,
+          w: 1.90,
+          h: secImgH,
+          sizing: { type: "contain", w: 1.90, h: secImgH },
         });
       } catch {
         // ignore
@@ -893,113 +1057,147 @@ export async function generateProductPptx(
       try {
         pSlide.addImage({
           data: img2Base64,
-          x: 4.85,
-          y: 0.72,
-          w: 4.55,
-          h: 2.00,
-          sizing: { type: "contain", w: 4.55, h: 2.00 },
+          x: 4.82,
+          y: secImgY,
+          w: 4.60,
+          h: secImgH,
+          sizing: { type: "contain", w: 4.60, h: secImgH },
         });
       } catch {
         // ignore
       }
     }
 
-    // 3. Lower-Right Product Details Block (Exact 5-line Laxmi Ideal Interiors Format)
-    const rawSize = String(p.sizeCm || p.dimensions || "").trim();
-    const formattedSize = rawSize
-      ? /cm\.?$/i.test(rawSize)
-        ? rawSize
-        : `${rawSize}cm.`
-      : "-";
-    const materialLine = String(p.material || "").trim().toUpperCase();
-    const woodFin = String(p.woodFinish || "").trim();
-    const metalFin = String(p.metalFinish || "").trim();
-    const finishParts = [woodFin, metalFin].filter(
-      (v) => v && v.toLowerCase() !== "n/a" && v.toLowerCase() !== "none"
-    );
-    const finishLine = finishParts.join(" / ");
-    const cbmLine = `CBM:- ${Number(p.cbm || 0).toFixed(3)}`;
+    // 3. Lower-Right Product Details Block (Strictly inside y=0.28..5.34 borders & clear of logo)
+    const SAFE_TEXT_BOTTOM_Y = 5.18;
+    const textTopY = img2Base64 ? secImgY + secImgH + 0.14 : 0.85;
+    const availableH = Math.max(1.2, SAFE_TEXT_BOTTOM_Y - textTopY);
 
-    const detailRuns: Array<{ text: string; options: Record<string, any> }> = [
-      {
-        text: `ITEM CODE:- ${p.sku || p.id || "-"}`,
-        options: {
-          bold: true,
-          fontSize: 13.5,
-          color: "000000",
-          fontFace: "Century Gothic",
-          breakLine: true,
-        },
-      },
-      {
-        text: `SIZE:- ${formattedSize}`,
-        options: {
-          bold: false,
-          fontSize: 12,
-          color: "1A1A1A",
-          fontFace: "Century Gothic",
-          breakLine: true,
-        },
-      },
+    const singleColW = 3.35; // x=5.05..8.40, strictly clear of bottom-right logo at x=8.50
+    const singleColScales = [
+      { title: 13.5, body: 11.5, spacing: 18 },
+      { title: 12.5, body: 10.5, spacing: 15.5 },
+      { title: 11.5, body: 9.5, spacing: 13.5 },
+      { title: 10.5, body: 8.8, spacing: 12 },
     ];
 
-    if (materialLine) {
-      detailRuns.push({
-        text: materialLine,
+    const matchedSingleScale = singleColScales.find(
+      (s) => estimateBlockHeightInches(detailLines, singleColW, s.body, s.title, s.spacing) <= availableH
+    );
+
+    const makeTextRuns = (lines: DetailLine[], bodyPt: number, titlePt: number) =>
+      lines.map((line, i) => ({
+        text: line.text,
         options: {
-          bold: false,
-          fontSize: 12,
-          color: "1A1A1A",
+          bold: Boolean(line.isTitle),
+          fontSize: line.isTitle ? titlePt : bodyPt,
+          color: line.isTitle ? "000000" : "1A1A1A",
           fontFace: "Century Gothic",
-          breakLine: true,
+          breakLine: i < lines.length - 1,
         },
-      });
-    }
+      }));
 
-    if (finishLine) {
-      detailRuns.push({
-        text: finishLine,
-        options: {
-          bold: false,
+    if (matchedSingleScale || detailLines.length <= 2) {
+      const scale = matchedSingleScale || singleColScales[singleColScales.length - 1];
+      pSlide.addText(makeTextRuns(detailLines, scale.body, scale.title), {
+        x: 5.05,
+        y: textTopY,
+        w: singleColW,
+        h: availableH,
+        valign: "top",
+        align: "left",
+        lineSpacing: scale.spacing,
+        margin: 2,
+        fit: "shrink",
+        wrap: true,
+      });
+    } else {
+      // Automatic 2-column fallback for many selected details / long text
+      const titleLine = detailLines.find((l) => l.isTitle);
+      const bodyLines = detailLines.filter((l) => !l.isTitle);
+      let colTopY = textTopY;
+
+      if (titleLine) {
+        pSlide.addText(titleLine.text, {
+          x: 4.78,
+          y: textTopY,
+          w: 4.68,
+          h: 0.30,
+          bold: true,
           fontSize: 12,
-          color: "1A1A1A",
+          color: "000000",
           fontFace: "Century Gothic",
-          breakLine: true,
-        },
+          valign: "top",
+          align: "left",
+          margin: 2,
+          fit: "shrink",
+          wrap: true,
+        });
+        colTopY = textTopY + 0.30;
+      }
+
+      const leftH = Math.max(1.2, SAFE_TEXT_BOTTOM_Y - colTopY);
+      const rightH = Math.max(1.2, 4.54 - colTopY); // Stay strictly above logo at y=4.64
+      const leftW = 2.32;
+      const rightW = 2.30;
+      const splitIdx = Math.max(1, Math.ceil(bodyLines.length * 0.6));
+      const leftLines = bodyLines.slice(0, splitIdx);
+      const rightLines = bodyLines.slice(splitIdx);
+
+      const twoColScales = [
+        { body: 10, spacing: 14 },
+        { body: 9, spacing: 12.5 },
+        { body: 8.2, spacing: 11 },
+        { body: 7.5, spacing: 10 },
+        { body: 7, spacing: 9.2 },
+      ];
+
+      const matchedTwoScale =
+        twoColScales.find(
+          (s) =>
+            estimateBlockHeightInches(leftLines, leftW, s.body, s.body, s.spacing) <= leftH &&
+            estimateBlockHeightInches(rightLines, rightW, s.body, s.body, s.spacing) <= rightH
+        ) || twoColScales[twoColScales.length - 1];
+
+      pSlide.addText(makeTextRuns(leftLines, matchedTwoScale.body, matchedTwoScale.body), {
+        x: 4.78,
+        y: colTopY,
+        w: leftW,
+        h: leftH,
+        valign: "top",
+        align: "left",
+        lineSpacing: matchedTwoScale.spacing,
+        margin: 2,
+        fit: "shrink",
+        wrap: true,
       });
+
+      if (rightLines.length > 0) {
+        pSlide.addText(makeTextRuns(rightLines, matchedTwoScale.body, matchedTwoScale.body), {
+          x: 7.18,
+          y: colTopY,
+          w: rightW,
+          h: rightH,
+          valign: "top",
+          align: "left",
+          lineSpacing: matchedTwoScale.spacing,
+          margin: 2,
+          fit: "shrink",
+          wrap: true,
+        });
+      }
     }
-
-    detailRuns.push({
-      text: cbmLine,
-      options: {
-        bold: false,
-        fontSize: 12,
-        color: "1A1A1A",
-        fontFace: "Century Gothic",
-        breakLine: false,
-      },
-    });
-
-    pSlide.addText(detailRuns, {
-      x: 5.75,
-      y: img2Base64 ? 3.02 : 2.15,
-      w: 3.70,
-      h: 1.75,
-      valign: "top",
-      align: "left",
-      lineSpacing: 20,
-    });
 
     // 4. Bottom-Right Laxmi Ideal Interiors Logo
     if (laxmiLogoBase64) {
       try {
         pSlide.addImage({
           data: laxmiLogoBase64,
-          x: 8.48,
+          x: 8.50,
           y: 4.64,
-          w: 1.04,
-          h: 0.62,
-          sizing: { type: "contain", w: 1.04, h: 0.62 },
+          w: 1.00,
+          h: 0.60,
+          sizing: { type: "contain", w: 1.00, h: 0.60 },
         });
       } catch {
         // ignore logo failure

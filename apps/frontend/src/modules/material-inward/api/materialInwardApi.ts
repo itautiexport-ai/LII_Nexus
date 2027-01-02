@@ -3,6 +3,8 @@ import { axiosInstance } from "../../../services/api/axiosInstance";
 export interface MaterialInwardRecord {
   id: string;
   inwardNo: string;
+  storeName?: string | null;
+  itemCode?: string | null;
   inwardDate: string;
   supplierName: string;
   poNumber: string | null;

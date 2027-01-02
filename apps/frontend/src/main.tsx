@@ -9,9 +9,16 @@ initTableEnhancer();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Non-blocking if SW unavailable (e.g. plain HTTP non-localhost)
-    });
+    if (import.meta.env.DEV) {
+      // Unregister stale SW in local dev so Safari never caches dev errors
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister());
+      }).catch(() => {});
+    } else {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Non-blocking if SW unavailable (e.g. plain HTTP non-localhost)
+      });
+    }
   });
 }
 

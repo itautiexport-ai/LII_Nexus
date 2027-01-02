@@ -242,3 +242,30 @@ export function CostingMasterHubPage() {
   );
 }
 
+export function InventoryAndProcurementMasterHubPage() {
+  return (
+    <MasterDataSubHub
+      title="Inventory and Procurement"
+      subtitle="Manage inventory, item groups, stores, and procurement master configurations."
+      subModuleLabel="Inventory and Procurement"
+      allItems={[
+        {
+          label: "Store Creation",
+          to: "/admin/master-data/inventory-procurement/stores",
+          desc: "Create and manage store locations, codes, and store in-charge details",
+        },
+        {
+          label: "Group Creation",
+          to: "/admin/master-data/inventory-procurement/groups",
+          desc: "Create and manage material groups for inventory and purchase items",
+        },
+        {
+          label: "SubGroup",
+          to: "/admin/master-data/inventory-procurement/sub-groups",
+          desc: "Create and manage item subgroups linked to parent material groups",
+        },
+      ]}
+    />
+  );
+}
+

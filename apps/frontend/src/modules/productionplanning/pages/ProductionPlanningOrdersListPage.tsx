@@ -6,6 +6,7 @@ import {
   orderInHandApi,
   OrderInHandRecord,
 } from "../../ordermanagement/api/orderInHandApi";
+import { masterDataApi } from "../../admin/masterdata/api/masterDataApi";
 import { getAssetUrl } from "../../../shared/utils/urlHelper";
 
 export const MONTH_OPTIONS = [
@@ -413,6 +414,8 @@ export default function ProductionPlanningOrdersListPage() {
   }, []);
 
   const [orders, setOrders] = useState<OrderInHandRecord[]>([]);
+  const [factories, setFactories] = useState<string[]>([]);
+  const [savingFactoryId, setSavingFactoryId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
@@ -444,13 +447,42 @@ export default function ProductionPlanningOrdersListPage() {
   async function loadOrders() {
     try {
       setLoading(true);
-      const data = await orderInHandApi.getAll();
+      const [data, factoryList] = await Promise.all([
+        orderInHandApi.getAll(),
+        masterDataApi.getFactories().catch(() => []),
+      ]);
       setOrders(data);
+      const activeNames = Array.from(
+        new Set<string>(
+          (Array.isArray(factoryList) ? factoryList : [])
+            .filter((f) => !f.status || f.status.toLowerCase() === "active")
+            .map((f) => String(f.name || "").trim())
+            .filter(Boolean)
+        )
+      ).sort((a, b) => a.localeCompare(b));
+      setFactories(activeNames);
     } catch (err) {
       console.error("Failed to load orders:", err);
       alert("Failed to load orders");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleFactoryChange(orderId: string, factoryName: string) {
+    const val = factoryName.trim() || null;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, productionFactory: val } : o))
+    );
+    setSavingFactoryId(orderId);
+    try {
+      await orderInHandApi.update(orderId, { productionFactory: val });
+    } catch (err: any) {
+      console.error("Failed to update factory:", err);
+      alert("Failed to save Factory selection.");
+      await loadOrders();
+    } finally {
+      setSavingFactoryId(null);
     }
   }
 
@@ -764,18 +796,19 @@ export default function ProductionPlanningOrdersListPage() {
                 <th style={{ textAlign: "right" }}>Total Qty</th>
                 <th style={{ textAlign: "right" }}>Total CBM</th>
                 <th style={{ textAlign: "center" }}>Action</th>
+                <th style={{ textAlign: "center", minWidth: 175 }}>Factory</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={12} style={{ textAlign: "center", padding: "44px 20px", color: "#64748b" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "44px 20px", color: "#64748b" }}>
                     Loading unplanned orders...
                   </td>
                 </tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={12} style={{ textAlign: "center", padding: "48px 20px", color: "#64748b" }}>
+                  <td colSpan={13} style={{ textAlign: "center", padding: "48px 20px", color: "#64748b" }}>
                     <div style={{ fontSize: 14.5, fontWeight: 600, color: "#1e293b", marginBottom: 4 }}>
                       No unplanned orders pending
                     </div>
@@ -914,6 +947,42 @@ export default function ProductionPlanningOrdersListPage() {
                             )}
                           </div>
                         </div>
+                      </td>
+                      <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                        <select
+                          data-no-enhance="true"
+                          disabled={savingFactoryId === order.id}
+                          value={order.productionFactory || ""}
+                          onChange={(e) => handleFactoryChange(order.id, e.target.value)}
+                          style={{
+                            height: 32,
+                            minWidth: 155,
+                            padding: "0 8px",
+                            borderRadius: 7,
+                            border: order.productionFactory
+                              ? "1px solid #0F766E"
+                              : "1px solid #CBD5E1",
+                            background: order.productionFactory ? "#F0FDFA" : "#FFFFFF",
+                            color: order.productionFactory ? "#0F766E" : "#334155",
+                            fontSize: 12.5,
+                            fontWeight: order.productionFactory ? 700 : 500,
+                            outline: "none",
+                          }}
+                        >
+                          <option value="">-- Select Factory --</option>
+                          {Array.from(
+                            new Set([
+                              ...factories,
+                              ...(order.productionFactory ? [order.productionFactory] : []),
+                            ])
+                          )
+                            .sort((a, b) => a.localeCompare(b))
+                            .map((fName) => (
+                              <option key={fName} value={fName}>
+                                {fName}
+                              </option>
+                            ))}
+                        </select>
                       </td>
                     </tr>
                   );
