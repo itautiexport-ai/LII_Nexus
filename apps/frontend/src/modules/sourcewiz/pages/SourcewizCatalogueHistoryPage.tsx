@@ -382,6 +382,7 @@ export default function SourcewizCatalogueHistoryPage() {
         deckTitle: rec.catalogueName || "Product Catalogue",
         includePricing: customFields ? customFields.includePricing : true,
         fields: customFields,
+        selectedAttributes: rec.selectedAttributes,
       });
       showToast(`PPT downloaded for "${rec.catalogueName}"`);
     } catch (err: any) {

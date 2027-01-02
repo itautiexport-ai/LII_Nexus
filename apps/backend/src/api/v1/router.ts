@@ -49,6 +49,7 @@ import { orderInHandRoutes } from "../../modules/ordermanagement/presentation/ro
 import cartonOrderRoutes from "../../modules/ordermanagement/presentation/routes/cartonOrder.routes";
 import taskCenterRoutes from "../../modules/taskcenter/presentation/routes/taskcenter.routes";
 import catalogueRoutes from "../../modules/catalogue/presentation/routes/catalogue.routes";
+import purchaseRoutes from "../../modules/purchase/presentation/routes/purchase.routes";
 const router = Router();
 
 router.use("/training", trainingRoutes);
@@ -63,6 +64,7 @@ router.use("/maintenance", maintenanceRoutes);
 
 router.use("/auth", authRoutes);
 router.use("/catalogue", catalogueRoutes);
+router.use("/purchase", purchaseRoutes);
 router.use("/users", userRoutes);
 router.use("/", masterDataRoutes); // exposes /wood-types, /priorities
 router.use("/", rbacRoutes); // exposes /roles, /permissions, /users/:userId/roles, /me/permissions

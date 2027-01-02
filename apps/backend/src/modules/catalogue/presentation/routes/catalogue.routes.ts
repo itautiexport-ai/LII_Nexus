@@ -71,6 +71,10 @@ router.put("/product-approvals/:productId", authMiddleware, requireGalleryAction
 // Laxmi Gallery: Photo Offer Excel Export (with embedded product images & logo)
 router.post("/export-photo-offer-excel", authMiddleware, asyncHandler(invoiceController.exportPhotoOfferExcel));
 
+// Laxmi Gallery: Product Technical Library (Technical Drawing, Cutting List, QC Points, Call Out Points)
+router.get("/technical-library", authMiddleware, asyncHandler(invoiceController.listTechnicalLibrary));
+router.put("/technical-library/:productId", authMiddleware, asyncHandler(invoiceController.updateTechnicalLibraryDoc));
+
 // Production: Sampling Management (Requests, List of Samples, Sampling Tracker)
 router.get("/sampling-requests", authMiddleware, asyncHandler(invoiceController.listSamplingRequests));
 router.get("/sampling-requests/:id", authMiddleware, asyncHandler(invoiceController.getSamplingRequest));

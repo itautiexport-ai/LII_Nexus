@@ -1,17 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { materialInwardApi, MaterialInwardRecord } from "../api/materialInwardApi";
 import { useHasPermission } from "../../auth/hooks/usePermissions";
 import { employeesApi, EmployeeRecord } from "../../admin/organization/employees/api/employeesApi";
+import { axiosInstance } from "../../../services/api/axiosInstance";
 
 export default function MaterialInwardListPage() {
+  const [searchParams] = useSearchParams();
   const [records, setRecords] = useState<MaterialInwardRecord[]>([]);
   const [employees, setEmployees] = useState<EmployeeRecord[]>([]);
+  const [masterStores, setMasterStores] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [storeFilter, setStoreFilter] = useState<string>(() => searchParams.get("store") || "All");
 
   // Selection for detailed view modal
   const [selectedRecord, setSelectedRecord] = useState<MaterialInwardRecord | null>(null);
@@ -25,12 +30,20 @@ export default function MaterialInwardListPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [list, empList] = await Promise.all([
+      const [list, empList, lookupsRes] = await Promise.all([
         materialInwardApi.list(),
-        employeesApi.list().catch(() => [])
+        employeesApi.list().catch(() => []),
+        axiosInstance.get("/purchase/lookups").catch(() => ({ data: { data: [] } })),
       ]);
       setRecords(list);
       setEmployees(empList);
+      const lks = Array.isArray(lookupsRes.data?.data) ? lookupsRes.data.data : [];
+      setMasterStores(
+        lks
+          .filter((l: any) => l.category === "store_location")
+          .map((l: any) => String(l.name || "").trim())
+          .filter(Boolean)
+      );
     } catch (err: any) {
       console.error("Failed to load list", err);
       setError("Failed to fetch material inward records. Ensure you have permissions.");
@@ -72,11 +85,22 @@ export default function MaterialInwardListPage() {
   };
 
 
+  const storeFilterOptions = useMemo(() => {
+    const defaults = Array.from({ length: 7 }, (_, i) => `Store ${i + 1}`);
+    const set = new Set<string>([...defaults, ...masterStores]);
+    records.forEach((r) => {
+      if (r.storeName?.trim()) set.add(r.storeName.trim());
+    });
+    return Array.from(set);
+  }, [masterStores, records]);
+
   // Filtered records
   const filteredRecords = records.filter((r) => {
     const searchLower = searchQuery.toLowerCase();
     const matchesSearch =
       r.inwardNo.toLowerCase().includes(searchLower) ||
+      (r.storeName && r.storeName.toLowerCase().includes(searchLower)) ||
+      (r.itemCode && r.itemCode.toLowerCase().includes(searchLower)) ||
       r.materialName.toLowerCase().includes(searchLower) ||
       r.supplierName.toLowerCase().includes(searchLower) ||
       (r.purchasedBy && r.purchasedBy.toLowerCase().includes(searchLower)) ||
@@ -84,8 +108,11 @@ export default function MaterialInwardListPage() {
       (r.invoiceChallanNo && r.invoiceChallanNo.toLowerCase().includes(searchLower));
 
     const matchesStatus = statusFilter === "All" || r.status === statusFilter;
+    const matchesStore =
+      storeFilter === "All" ||
+      String(r.storeName || "").trim().toLowerCase() === storeFilter.trim().toLowerCase();
 
-    return matchesSearch && matchesStatus;
+    return matchesSearch && matchesStatus && matchesStore;
   });
 
   const getEmployeeName = (empId: string | null) => {
@@ -139,6 +166,23 @@ export default function MaterialInwardListPage() {
           />
         </div>
 
+        {/* Store Filter */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 14, color: "#475569", fontWeight: 500 }}>Store:</span>
+          <select
+            value={storeFilter}
+            onChange={(e) => setStoreFilter(e.target.value)}
+            style={{ padding: "10px 14px", border: "1px solid #cbd5e1", borderRadius: 8, fontSize: 14, backgroundColor: "#fff" }}
+          >
+            <option value="All">All Stores</option>
+            {storeFilterOptions.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Status Filter */}
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 14, color: "#475569", fontWeight: 500 }}>Status:</span>
@@ -172,6 +216,8 @@ export default function MaterialInwardListPage() {
               <thead>
                 <tr style={{ backgroundColor: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Inward No</th>
+                  <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Store</th>
+                  <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Item Code</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Material Name</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Quantity</th>
                   <th style={{ padding: "14px 16px", fontWeight: 600, color: "#475569" }}>Supplier Name</th>
@@ -186,6 +232,8 @@ export default function MaterialInwardListPage() {
                 {filteredRecords.map((record) => (
                   <tr key={record.id} style={{ borderBottom: "1px solid #e2e8f0", verticalAlign: "middle" }}>
                     <td style={{ padding: "14px 16px", fontWeight: 600, color: "#0f172a" }}>{record.inwardNo}</td>
+                    <td style={{ padding: "14px 16px", fontWeight: 700, color: "#1d4ed8" }}>{record.storeName || "—"}</td>
+                    <td style={{ padding: "14px 16px", fontFamily: "monospace", fontWeight: 700, color: "#0f766e" }}>{record.itemCode || "—"}</td>
                     <td style={{ padding: "14px 16px", color: "#334155" }}>{record.materialName}</td>
                     <td style={{ padding: "14px 16px", color: "#334155" }}>
                       {parseFloat(record.quantityReceived.toString()).toLocaleString()} {record.uom}
@@ -310,6 +358,10 @@ export default function MaterialInwardListPage() {
               <div>
                 <h4 style={{ margin: "0 0 12px 0", fontSize: 15, fontWeight: 600, color: "#475569", textTransform: "uppercase" }}>Information</h4>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div>
+                    <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Store</span>
+                    <span style={{ fontSize: 14, fontWeight: 700, color: "#1d4ed8" }}>{selectedRecord.storeName || "—"}</span>
+                  </div>
                   <div>
                     <span style={{ fontSize: 13, color: "#64748b", display: "block" }}>Material Name</span>
                     <span style={{ fontSize: 14, fontWeight: 500, color: "#0f172a" }}>{selectedRecord.materialName}</span>

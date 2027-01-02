@@ -15,6 +15,8 @@ export class MaterialInwardService {
     return this.repo.create({
       id,
       inwardNo,
+      storeName: data.storeName || null,
+      itemCode: data.itemCode || null,
       inwardDate: data.inwardDate || new Date(),
       supplierName: data.supplierName,
       poNumber: data.poNumber,

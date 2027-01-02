@@ -9,6 +9,8 @@ const repo = new MySqlMaterialInwardRepository();
 const service = new MaterialInwardService(repo);
 
 export const createMaterialInwardSchema = z.object({
+  storeName: z.string().nullable().optional(),
+  itemCode: z.string().nullable().optional(),
   inwardDate: z.string().nullable().optional().transform((v) => (v ? new Date(v) : new Date())),
   supplierName: z.string().min(1),
   poNumber: z.string().nullable().optional().transform((v) => (v && v.trim() ? v.trim() : null)),
@@ -29,6 +31,8 @@ export const createMaterialInwardSchema = z.object({
 });
 
 export const updateMaterialInwardSchema = z.object({
+  storeName: z.string().nullable().optional(),
+  itemCode: z.string().nullable().optional(),
   inwardDate: z.string().optional().transform((v) => (v ? new Date(v) : undefined)),
   supplierName: z.string().optional(),
   poNumber: z.string().nullable().optional(),

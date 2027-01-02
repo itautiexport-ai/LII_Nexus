@@ -6,6 +6,8 @@ function mapMaterialInward(row: any): MaterialInwardRecord {
   return {
     id: row.id,
     inwardNo: row.inward_no,
+    storeName: row.store_name ?? null,
+    itemCode: row.item_code ?? null,
     inwardDate: row.inward_date ? new Date(row.inward_date) : new Date(),
     supplierName: row.supplier_name,
     poNumber: row.po_number,
@@ -35,6 +37,8 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
   private async ensureExtraColumns(): Promise<void> {
     if (this.extraColumnsEnsured) return;
     for (const stmt of [
+      "ALTER TABLE material_inwards ADD COLUMN store_name VARCHAR(150) NULL",
+      "ALTER TABLE material_inwards ADD COLUMN item_code VARCHAR(120) NULL",
       "ALTER TABLE material_inwards ADD COLUMN purchased_by VARCHAR(150) NULL",
       "ALTER TABLE material_inwards ADD COLUMN invoice_number VARCHAR(120) NULL",
     ]) {
@@ -53,14 +57,16 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
     await this.ensureExtraColumns();
     await pool.query(
       `INSERT INTO material_inwards (
-        id, inward_no, inward_date, supplier_name, po_number, invoice_number,
+        id, inward_no, store_name, item_code, inward_date, supplier_name, po_number, invoice_number,
         invoice_challan_no, invoice_challan_date, vehicle_number, 
         driver_name, driver_contact, material_name, quantity_received, 
         uom, purchased_by, received_by, remarks, photo_url, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         data.id,
         data.inwardNo,
+        data.storeName ?? null,
+        data.itemCode ?? null,
         data.inwardDate,
         data.supplierName,
         data.poNumber,
@@ -118,6 +124,8 @@ export class MySqlMaterialInwardRepository implements IMaterialInwardRepository 
 
     // Map JS camelCase to SQL snake_case
     const dbMappings: Record<string, string> = {
+      storeName: "store_name",
+      itemCode: "item_code",
       inwardDate: "inward_date",
       supplierName: "supplier_name",
       poNumber: "po_number",

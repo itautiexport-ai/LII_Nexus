@@ -2,7 +2,7 @@ import {pool} from "../../infrastructure/database/mysql/connection";
 import {apiCrudRule} from "../utils/moduleCrudRoutes";
 import {CRUD_ACTIONS, CrudAction, ModuleAccessBaseline, isCrudSystemAdmin, isModuleCrudConfigured, resolveModuleCrudAccess, expandLegacyMenuRoles} from "../utils/moduleCrud";
 
-export const MODULE_LABELS = ["Kiki AI","Administration","Buyer Creation","Resource Center","Task Center","Laxmi Gallery","Production","Machine Shop","Finishing","Sales & CRM","Shipping & Dispatch","QMS","Costing & Estimation","Manufacturing Insight","Material Inward","Executive Meetings","HR","Maintenance","Order Management","Production Planning","Performance Evaluation","Reports"];
+export const MODULE_LABELS = ["Kiki AI","Administration","Buyer Creation","Business Partner Management","Procurement and Inventory Management","Resource Center","Task Center","Laxmi Gallery","Production","Machine Shop","Finishing","Sales & CRM","Shipping & Dispatch","QMS","Costing & Estimation","Manufacturing Insight","Material Inward","Executive Meetings","HR","Maintenance","Order Management","Production Planning","Performance Evaluation","Reports"];
 interface Guard {kind:"permission"|"admin"|"system"; key?:string}
 export interface AccessRoute {module:string; actions:CrudAction[]; guards:Guard[]}
 export interface LegacyUser {id:string;email:string;roles:string[];permissions:string[];designations:string[]}

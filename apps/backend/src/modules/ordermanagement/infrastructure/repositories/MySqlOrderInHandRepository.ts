@@ -16,7 +16,8 @@ export class MySqlOrderInHandRepository {
       "ALTER TABLE orders_in_hand ADD COLUMN factory_items LONGTEXT NULL",
       "ALTER TABLE orders_in_hand ADD COLUMN order_punching_date DATE NULL",
       "ALTER TABLE orders_in_hand ADD COLUMN production_date DATE NULL",
-      "ALTER TABLE orders_in_hand ADD COLUMN planning_month VARCHAR(50) NULL"
+      "ALTER TABLE orders_in_hand ADD COLUMN planning_month VARCHAR(50) NULL",
+      "ALTER TABLE orders_in_hand ADD COLUMN production_factory VARCHAR(255) NULL"
     ];
     for (const sql of alterStatements) {
       try {
@@ -181,6 +182,7 @@ export class MySqlOrderInHandRepository {
       erpNumber: 'erp_number',
       productionDate: 'production_date',
       planningMonth: 'planning_month',
+      productionFactory: 'production_factory',
       exFactoryDate: 'ex_factory_date',
       marketplace: 'marketplace',
       poNumber: 'po_number',
@@ -268,6 +270,7 @@ export class MySqlOrderInHandRepository {
       erpNumber: row.erp_number,
       productionDate: row.production_date instanceof Date ? row.production_date.toISOString().split('T')[0] : (row.production_date ?? null),
       planningMonth: row.planning_month ?? null,
+      productionFactory: row.production_factory ?? null,
       exFactoryDate: row.ex_factory_date instanceof Date ? row.ex_factory_date.toISOString().split('T')[0] : row.ex_factory_date,
       marketplace: row.marketplace,
       poNumber: row.po_number,

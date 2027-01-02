@@ -87,6 +87,15 @@ export const SECTIONS: NavSection[] = [
               { label: "Authorized Signatory", to: "/admin/master-data/shipping-dispatch/authorized-signatory" },
             ]
           },
+          {
+            label: "Inventory and Procurement",
+            to: "/admin/master-data/inventory-procurement",
+            items: [
+              { label: "Store Creation", to: "/admin/master-data/inventory-procurement/stores" },
+              { label: "Group Creation", to: "/admin/master-data/inventory-procurement/groups" },
+              { label: "SubGroup", to: "/admin/master-data/inventory-procurement/sub-groups" },
+            ]
+          },
           { label: "Module Weights", to: "/admin/module-weights" },
           { label: "Machine Targets", to: "/admin/machine-targets" },
           { label: "Machine Names", to: "/admin/machines-products" },
@@ -94,6 +103,8 @@ export const SECTIONS: NavSection[] = [
           { label: "QC Names", to: "/admin/qc-names" },
           { label: "Weights", to: "/admin/module-weights" },
           { label: "PPT Themes & Front Pages", to: "/admin/ppt-themes" },
+          { label: "Contractor Name", to: "/admin/master-data/contractors" },
+          { label: "Company Manpower", to: "/admin/master-data/company-manpower" },
         ]
       }
     ],
@@ -105,6 +116,29 @@ export const SECTIONS: NavSection[] = [
     items: [
       { label: "Add Buyer", to: "/admin/buyer-creation/add" },
       { label: "List of Buyers", to: "/admin/buyer-creation/list" },
+    ],
+  },
+  {
+    key: "business-partner-management",
+    label: "Business Partner Management",
+    allowedRoles: ["System Admin", "Merchant", "CEO", "HOD"],
+    items: [
+      {
+        label: "Supplier Creation",
+        to: "/admin/business-partner/suppliers/add",
+        items: [
+          { label: "Add Supplier", to: "/admin/business-partner/suppliers/add" },
+          { label: "List of Suppliers", to: "/admin/business-partner/suppliers/list" },
+        ],
+      },
+      {
+        label: "Vendor Creation",
+        to: "/admin/business-partner/vendors/add",
+        items: [
+          { label: "Add Vendor", to: "/admin/business-partner/vendors/add" },
+          { label: "List of Vendors", to: "/admin/business-partner/vendors/list" },
+        ],
+      },
     ],
   },
   {
@@ -134,6 +168,7 @@ export const SECTIONS: NavSection[] = [
       { label: "Catalogues", to: "/admin/sourcewiz/catalogue-history" },
       { label: "Create Catalogues", to: "/admin/sourcewiz/create-catalogue" },
       { label: "Invoices & Quotations", to: "/admin/sourcewiz/quotations" },
+      { label: "Product Technical Library", to: "/admin/sourcewiz/technical-library" },
     ],
   },
   {
@@ -182,6 +217,56 @@ export const SECTIONS: NavSection[] = [
     ],
   },
   {
+    key: "procurement-inventory",
+    label: "Procurement and Inventory Management",
+    allowedRoles: ["System Admin", "CEO", "HOD", "Material Inward Access"],
+    items: [
+      {
+        label: "Purchase",
+        to: "/admin/purchase/item-creation",
+        items: [
+          { label: "Item Creation", to: "/admin/purchase/item-creation" },
+          { label: "List of Items", to: "/admin/purchase/list-items" },
+          { label: "List of Indent", to: "/admin/purchase/list-indents" },
+          { label: "PO Creation", to: "/admin/purchase/po-creation" },
+          { label: "List of PO", to: "/admin/purchase/list-po" },
+        ],
+      },
+      {
+        label: "Store",
+        to: "/admin/material-inward/store/1",
+        items: [
+          {
+            label: "Material Inward",
+            to: "/admin/material-inward/store/1",
+            items: [
+              { label: "Store 1 - Material Inward", to: "/admin/material-inward/store/1" },
+              { label: "Store 2 - Material Inward", to: "/admin/material-inward/store/2" },
+              { label: "Store 3 - Material Inward", to: "/admin/material-inward/store/3" },
+              { label: "Store 4 - Material Inward", to: "/admin/material-inward/store/4" },
+              { label: "Store 5 - Material Inward", to: "/admin/material-inward/store/5" },
+              { label: "Store 6 - Material Inward", to: "/admin/material-inward/store/6" },
+              { label: "Store 7 - Material Inward", to: "/admin/material-inward/store/7" },
+              { label: "List of Materials", to: "/admin/material-inward/list" },
+            ],
+          },
+          { label: "Material Issue", to: "/admin/store/material-issue" },
+          { label: "Scan Label", to: "/admin/store/scan-label" },
+          { label: "Indent Creation", to: "/admin/purchase/indent" },
+        ],
+      },
+      {
+        label: "Inventory",
+        to: "/admin/inventory/stock-list",
+        items: [
+          { label: "Stock List (IMS)", to: "/admin/inventory/stock-list" },
+          { label: "For Indent", to: "/admin/inventory/for-indent" },
+          { label: "Contractor Debit Note", to: "/admin/inventory/debit-note" },
+        ],
+      },
+    ],
+  },
+  {
     key: "production",
     label: "Production",
     allowedRoles: ["System Admin", "DPR Management Access", "DPR Management"],
@@ -193,6 +278,16 @@ export const SECTIONS: NavSection[] = [
           { label: "Sampling Request", to: "/admin/production/sampling-request" },
           { label: "List of Samples", to: "/admin/production/list-samples" },
           { label: "Sampling Tracker", to: "/admin/production/sampling-tracker" },
+        ],
+      },
+      {
+        label: "PPIC",
+        to: "/admin/production/ppic",
+        items: [
+          { label: "BOM", to: "/admin/production/ppic/bom" },
+          { label: "Material Planning", to: "/admin/production/ppic/material-planning" },
+          { label: "Job Order Planning", to: "/admin/production/ppic/job-order-planning" },
+          { label: "JOB Order", to: "/admin/production/ppic/job-order" },
         ],
       },
       {
@@ -320,6 +415,17 @@ export const SECTIONS: NavSection[] = [
       { label: "Production Insight", to: "/admin/manufacturing/production-insight" }
     ],
   },
+
+  {
+    key: "executive-meetings",
+    label: "Executive Meetings",
+    allowedRoles: ["System Admin", "CEO"],
+    items: [
+      { label: "Office EM", to: "/admin/reports/office-em" },
+      { label: "Production EM", to: "/admin/reports/em-production" },
+      { label: "EM List", to: "/admin/reports/office-em-list" },
+    ],
+  },
   {
     key: "material-inward",
     label: "Material Inward",
@@ -331,13 +437,12 @@ export const SECTIONS: NavSection[] = [
   },
 
   {
-    key: "executive-meetings",
-    label: "Executive Meetings",
-    allowedRoles: ["System Admin", "CEO"],
+    key: "production-planning",
+    label: "Production Planning",
+    allowedRoles: ["System Admin", "CEO", "HOD", "Production Manager", "Manager"],
     items: [
-      { label: "Office EM", to: "/admin/reports/office-em" },
-      { label: "Production EM", to: "/admin/reports/em-production" },
-      { label: "EM List", to: "/admin/reports/office-em-list" },
+      { label: "List of Orders", to: "/admin/production-planning/orders-list" },
+      { label: "Production Plan", to: "/admin/production-planning/plan" },
     ],
   },
   {
@@ -429,15 +534,6 @@ export const SECTIONS: NavSection[] = [
       { label: "Add Order", to: "/admin/order-management/new" },
       { label: "List of Orders", to: "/admin/order-management/orders-list" },
       { label: "Order Flow", to: "/admin/order-management/order-flow" },
-    ],
-  },
-  {
-    key: "production-planning",
-    label: "Production Planning",
-    allowedRoles: ["System Admin", "CEO", "HOD", "Production Manager", "Manager"],
-    items: [
-      { label: "List of Orders", to: "/admin/production-planning/orders-list" },
-      { label: "Production Plan", to: "/admin/production-planning/plan" },
     ],
   },
   {
@@ -575,6 +671,8 @@ function findActiveSectionKey(pathname: string): string | null {
 }
 
 function pageCrudModule(path: string): string | undefined {
+  // Store shortcuts must retain the original Material Inward action restrictions.
+  if (path === "/admin/material-inward" || path.startsWith("/admin/material-inward/")) return "Material Inward";
   const matches: Array<{path:string; label:string}> = [];
   const walk = (items: NavItem[], label: string) => items.forEach(item => {
     if (item.to && (path === item.to || path.startsWith(item.to + "/"))) matches.push({path:item.to,label});
@@ -727,6 +825,7 @@ export default function AdminLayout() {
               <button
                 type="button"
                 className={"sidebar-section-header" + (isSectionActive ? " active" : "")}
+                style={{ textAlign: "left", lineHeight: 1.35 }}
                 onClick={() => {
                   toggleSection(section.key);
                   if (section.key === 'jarvis') {

@@ -1,5 +1,5 @@
 // LII Performance Nexus — Lightweight Network-First Service Worker for PWA Installability
-const CACHE_NAME = "lii-nexus-pwa-v1";
+const CACHE_NAME = "lii-nexus-pwa-v2";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -15,7 +15,9 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith("lii-nexus-pwa-") && k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      .then(() => self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1"
+        ? self.registration.unregister()
+        : self.clients.claim())
   );
 });
 

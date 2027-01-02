@@ -634,6 +634,7 @@ export default function SourcewizEditCataloguePage() {
         deckTitle: catalogueName || "Product Catalogue",
         includePricing: fields.includePricing,
         fields,
+        selectedAttributes,
       });
       showToast("Presentation (.pptx) downloaded!");
     } catch (err: any) {

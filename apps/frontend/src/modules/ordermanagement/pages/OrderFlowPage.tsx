@@ -15,6 +15,7 @@ export default function OrderFlowPage() {
   const [search, setSearch] = useState("");
   const [unitFilter, setUnitFilter] = useState("");
   const [orderFilter, setOrderFilter] = useState("");
+  const [viewingRow, setViewingRow] = useState<SkuFlowRow | null>(null);
 
   useEffect(() => {
     loadOrders();
@@ -67,19 +68,29 @@ export default function OrderFlowPage() {
     );
   };
 
-  // Persist SKU changes to backend on blur
-  const saveSkuFields = async (orderId: string, itemIndex: number) => {
+  // Persist SKU changes to backend on blur (accepts optional override patch for instant save)
+  const saveSkuFields = async (
+    orderId: string,
+    itemIndex: number,
+    overridePatch?: Partial<FactoryListItem>
+  ) => {
     const targetOrder = orders.find((o) => o.id === orderId);
     if (!targetOrder) return;
-    const rowKey = `${orderId}__${targetOrder.factoryItems?.[itemIndex]?.id || itemIndex}`;
+    const nextItems = (targetOrder.factoryItems || []).map((it, idx) =>
+      idx === itemIndex && overridePatch ? { ...it, ...overridePatch } : it
+    );
+    const rowKey = `${orderId}__${nextItems?.[itemIndex]?.id || itemIndex}`;
+    if (overridePatch) {
+      updateLocalSkuField(orderId, itemIndex, overridePatch);
+    }
     setSavingKey(rowKey);
     try {
       await orderInHandApi.update(orderId, {
-        factoryItems: targetOrder.factoryItems || [],
+        factoryItems: nextItems,
       });
     } catch (err) {
       console.error("Failed to save SKU quantities:", err);
-      alert("Failed to save quantity update");
+      alert("Failed to save update");
     } finally {
       setSavingKey(null);
     }
@@ -135,8 +146,57 @@ export default function OrderFlowPage() {
     [orders]
   );
 
+  const availablePoNumbers = useMemo(() => {
+    const set = new Set<string>();
+    orders.forEach((o) => {
+      if (o.poNumber && o.poNumber.trim()) set.add(o.poNumber.trim());
+    });
+    return Array.from(set).sort();
+  }, [orders]);
+
+  // Find upcoming/newer orders in Order Management containing the same SKU where Shut Out Qty can be shipped
+  const getUpcomingShipmentsForRow = (current: SkuFlowRow): SkuFlowRow[] => {
+    const curCode = String(current.item.itemCode || "").trim().toLowerCase();
+    const curDesc = String(current.item.description || "").trim().toLowerCase();
+    if (!curCode && !curDesc) return [];
+
+    const parseDateMs = (d?: string | null) => {
+      if (!d) return null;
+      const ms = Date.parse(d);
+      return Number.isFinite(ms) ? ms : null;
+    };
+    const curDateMs = parseDateMs(current.order.exFactoryDate);
+
+    return skuRows
+      .filter((cand) => {
+        if (cand.order.id === current.order.id) return false;
+        const candCode = String(cand.item.itemCode || "").trim().toLowerCase();
+        const candDesc = String(cand.item.description || "").trim().toLowerCase();
+        const skuMatch = curCode
+          ? candCode === curCode
+          : Boolean(curDesc && candDesc === curDesc);
+        if (!skuMatch) return false;
+
+        const candDateMs = parseDateMs(cand.order.exFactoryDate);
+        if (curDateMs !== null && candDateMs !== null) {
+          return candDateMs >= curDateMs;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aMs = parseDateMs(a.order.exFactoryDate) ?? Number.MAX_SAFE_INTEGER;
+        const bMs = parseDateMs(b.order.exFactoryDate) ?? Number.MAX_SAFE_INTEGER;
+        return aMs - bMs;
+      });
+  };
+
   return (
     <div style={pageWrapper}>
+      <datalist id="order-flow-po-list">
+        {availablePoNumbers.map((po) => (
+          <option key={po} value={po} />
+        ))}
+      </datalist>
       <style>{`
         .no-spinner::-webkit-outer-spin-button,
         .no-spinner::-webkit-inner-spin-button {
@@ -244,24 +304,28 @@ export default function OrderFlowPage() {
                 <th style={{ ...thStyle, textAlign: "center" }}>CBM</th>
                 <th style={{ ...thStyle, textAlign: "center", width: 140 }}>Dispatch Quantity</th>
                 <th style={{ ...thStyle, textAlign: "center", width: 140 }}>Shut Out Quantity</th>
+                <th style={{ ...thStyle, textAlign: "center", width: 130 }}>Next Shipment</th>
+                <th style={{ ...thStyle, textAlign: "center", minWidth: 210 }}>Plan Shut Out (PO No)</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: "center", padding: 36, color: "#64748b" }}>
+                  <td colSpan={11} style={{ textAlign: "center", padding: 36, color: "#64748b" }}>
                     Loading order flow...
                   </td>
                 </tr>
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ textAlign: "center", padding: 40, color: "#64748b" }}>
+                  <td colSpan={11} style={{ textAlign: "center", padding: 40, color: "#64748b" }}>
                     No SKU items found.
                   </td>
                 </tr>
               ) : (
-                filteredRows.map(({ rowKey, order, item, itemIndex }, idx) => {
+                filteredRows.map((row, idx) => {
+                  const { rowKey, order, item, itemIndex } = row;
                   const isSaving = savingKey === rowKey;
+                  const upcomingMatches = getUpcomingShipmentsForRow(row);
                   const itemName =
                     item.description && item.itemCode
                       ? `${item.itemCode} — ${item.description}`
@@ -342,6 +406,58 @@ export default function OrderFlowPage() {
                           {(Number(item.qty) || 0) - (Number(item.dispatchQty) || 0)}
                         </div>
                       </td>
+                      <td style={{ ...tdStyle, textAlign: "center", whiteSpace: "nowrap" }}>
+                        <button
+                          type="button"
+                          onClick={() => setViewingRow(row)}
+                          style={{
+                            padding: "6px 12px",
+                            borderRadius: 7,
+                            border: upcomingMatches.length > 0 ? "none" : "1px solid #cbd5e1",
+                            background: upcomingMatches.length > 0 ? "#0f766e" : "#ffffff",
+                            color: upcomingMatches.length > 0 ? "#ffffff" : "#334155",
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {upcomingMatches.length > 0 ? `View (${upcomingMatches.length})` : "View"}
+                        </button>
+                      </td>
+                      <td style={{ ...tdStyle, textAlign: "center" }}>
+                        <input
+                          type="text"
+                          list="order-flow-po-list"
+                          placeholder="Enter PO No for Shut Out"
+                          value={item.shutOutPlanPo ?? ""}
+                          onChange={(e) =>
+                            updateLocalSkuField(order.id, itemIndex, {
+                              shutOutPlanPo: e.target.value,
+                            })
+                          }
+                          onBlur={() => saveSkuFields(order.id, itemIndex)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          style={{
+                            width: "100%",
+                            minWidth: 180,
+                            padding: "6px 10px",
+                            borderRadius: 6,
+                            border: item.shutOutPlanPo?.trim()
+                              ? "1px solid #2563eb"
+                              : "1px solid #cbd5e1",
+                            background: item.shutOutPlanPo?.trim() ? "#eff6ff" : "#ffffff",
+                            color: item.shutOutPlanPo?.trim() ? "#1d4ed8" : "#0f172a",
+                            fontSize: 12.5,
+                            fontWeight: item.shutOutPlanPo?.trim() ? 700 : 500,
+                            outline: "none",
+                            boxSizing: "border-box",
+                          }}
+                        />
+                      </td>
                     </tr>
                   );
                 })
@@ -365,12 +481,261 @@ export default function OrderFlowPage() {
                   <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, color: "#991b1b" }}>
                     {totals.shutOutQty}
                   </td>
+                  <td style={tdStyle} />
+                  <td style={tdStyle} />
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
       </div>
+
+      {/* Upcoming Shipments / Shut Out Transfer Modal */}
+      {viewingRow && (() => {
+        const upcoming = getUpcomingShipmentsForRow(viewingRow);
+        const curQty = Number(viewingRow.item.qty) || 0;
+        const curDisp = Number(viewingRow.item.dispatchQty) || 0;
+        const curShutOut = curQty - curDisp;
+        const skuLabel =
+          viewingRow.item.itemCode && viewingRow.item.description
+            ? `${viewingRow.item.itemCode} — ${viewingRow.item.description}`
+            : viewingRow.item.itemCode || viewingRow.item.description || "-";
+
+        return (
+          <div
+            onClick={() => setViewingRow(null)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(15, 23, 42, 0.55)",
+              zIndex: 1300,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 20,
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: "#ffffff",
+                borderRadius: 14,
+                width: "100%",
+                maxWidth: 940,
+                maxHeight: "88vh",
+                overflowY: "auto",
+                padding: "24px 28px",
+                boxShadow: "0 24px 60px rgba(15, 23, 42, 0.28)",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: 12,
+                  borderBottom: "1px solid #e2e8f0",
+                  paddingBottom: 14,
+                  marginBottom: 18,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0f766e", textTransform: "uppercase" }}>
+                    Next Shipment & Shut Out Planning
+                  </div>
+                  <h2 style={{ margin: "4px 0 0", fontSize: 20, fontWeight: 800, color: "#0f172a" }}>
+                    {skuLabel}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingRow(null)}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 8,
+                    border: "1px solid #cbd5e1",
+                    background: "#ffffff",
+                    color: "#334155",
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+
+              {/* Current Order & Shut Out Summary */}
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
+                  gap: 12,
+                  background: "#f8fafc",
+                  border: "1px solid #e2e8f0",
+                  borderRadius: 10,
+                  padding: "14px 16px",
+                  marginBottom: 20,
+                }}
+              >
+                <div>
+                  <div style={kpiLabel}>Current Factory List</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#1d4ed8", marginTop: 3 }}>
+                    {viewingRow.order.factoryList || viewingRow.order.orderId}
+                  </div>
+                </div>
+                <div>
+                  <div style={kpiLabel}>Current Order No</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a", marginTop: 3 }}>
+                    {viewingRow.order.poNumber || "-"}
+                  </div>
+                </div>
+                <div>
+                  <div style={kpiLabel}>Buyer</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a", marginTop: 3 }}>
+                    {viewingRow.order.customerName || "-"}
+                  </div>
+                </div>
+                <div>
+                  <div style={kpiLabel}>Current Ex-Factory</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#0f172a", marginTop: 3 }}>
+                    {viewingRow.order.exFactoryDate || "-"}
+                  </div>
+                </div>
+                <div>
+                  <div style={kpiLabel}>Dispatched / Order</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 700, color: "#166534", marginTop: 3 }}>
+                    {curDisp} / {curQty}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ ...kpiLabel, color: "#b91c1c" }}>Shut Out Qty</div>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: "#b91c1c", marginTop: 2 }}>
+                    {curShutOut}
+                  </div>
+                </div>
+              </div>
+
+              {/* Upcoming Matching Shipments */}
+              <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", marginBottom: 10 }}>
+                Upcoming Orders for Same SKU ({upcoming.length})
+              </div>
+
+              {upcoming.length === 0 ? (
+                <div
+                  style={{
+                    padding: "32px 20px",
+                    textAlign: "center",
+                    background: "#f8fafc",
+                    border: "1px dashed #cbd5e1",
+                    borderRadius: 10,
+                    color: "#64748b",
+                    fontSize: 13.5,
+                  }}
+                >
+                  No newer order found in <strong>Order Management</strong> for SKU{" "}
+                  <strong>{viewingRow.item.itemCode || viewingRow.item.description}</strong> after{" "}
+                  <strong>{viewingRow.order.exFactoryDate || "this order"}</strong>.
+                </div>
+              ) : (
+                <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 10 }}>
+                  <table data-no-enhance="true" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ background: "#f8fafc", borderBottom: "1px solid #e2e8f0" }}>
+                        <th style={thStyle}>Factory List No</th>
+                        <th style={thStyle}>Order No</th>
+                        <th style={thStyle}>Buyer Name</th>
+                        <th style={thStyle}>Ex-Factory Date</th>
+                        <th style={{ ...thStyle, textAlign: "center" }}>Unit</th>
+                        <th style={{ ...thStyle, textAlign: "center" }}>Order Qty</th>
+                        <th style={{ ...thStyle, textAlign: "center" }}>CBM</th>
+                        <th style={thStyle}>Shut Out Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {upcoming.map((u, uIdx) => (
+                        <tr
+                          key={u.rowKey}
+                          style={{
+                            borderBottom: "1px solid #f1f5f9",
+                            background: uIdx === 0 ? "#f0fdf4" : "#ffffff",
+                          }}
+                        >
+                          <td style={tdStyle}>
+                            <span style={flBadge}>{u.order.factoryList || u.order.orderId}</span>
+                          </td>
+                          <td style={{ ...tdStyle, fontWeight: 700, color: "#0f172a" }}>
+                            {u.order.poNumber || "-"}
+                          </td>
+                          <td style={tdStyle}>{u.order.customerName || "-"}</td>
+                          <td style={{ ...tdStyle, fontWeight: 700, color: "#0f766e", whiteSpace: "nowrap" }}>
+                            {u.order.exFactoryDate || "-"}
+                          </td>
+                          <td style={{ ...tdStyle, textAlign: "center" }}>{u.order.unit || "-"}</td>
+                          <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700 }}>
+                            {u.item.qty ?? 0}
+                          </td>
+                          <td style={{ ...tdStyle, textAlign: "center", fontWeight: 700, color: "#312e81" }}>
+                            {Number(u.item.totalCbm || 0).toFixed(3)}
+                          </td>
+                          <td style={tdStyle}>
+                            {curShutOut > 0 ? (
+                              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                                <span
+                                  style={{
+                                    display: "inline-block",
+                                    padding: "4px 10px",
+                                    borderRadius: 999,
+                                    background: uIdx === 0 ? "#059669" : "#dcfce7",
+                                    color: uIdx === 0 ? "#ffffff" : "#166534",
+                                    fontSize: 11.5,
+                                    fontWeight: 700,
+                                    whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  {uIdx === 0
+                                    ? `✓ Next Shipment — Can carry ${curShutOut} Shut Out`
+                                    : `Eligible for ${curShutOut} Shut Out`}
+                                </span>
+                                {u.order.poNumber && (
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      await saveSkuFields(viewingRow.order.id, viewingRow.itemIndex, {
+                                        shutOutPlanPo: u.order.poNumber || "",
+                                      });
+                                      setViewingRow(null);
+                                    }}
+                                    style={{
+                                      padding: "4px 10px",
+                                      borderRadius: 6,
+                                      border: "none",
+                                      background: "#2563eb",
+                                      color: "#ffffff",
+                                      fontSize: 11.5,
+                                      fontWeight: 700,
+                                      cursor: "pointer",
+                                      whiteSpace: "nowrap",
+                                    }}
+                                  >
+                                    Send in PO {u.order.poNumber}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span style={{ fontSize: 12, color: "#64748b" }}>No Shut Out Pending</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

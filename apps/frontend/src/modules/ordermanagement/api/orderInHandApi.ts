@@ -26,6 +26,20 @@ export interface FactoryListItem {
   dispatchStatus?: 'Under Process' | 'Dispatched' | null;
   dispatchQty?: number | null;
   shutOutQty?: number | null;
+  shutOutPlanPo?: string | null;
+  contractorName?: string | null;
+  contractorAllocations?: Array<{
+    type?: "Contractor" | "Company Manpower";
+    contractorName: string;
+    qty: number;
+    department?: string;
+    process?: string;
+    targetDate?: string;
+    planned?: boolean;
+    plannedAt?: string;
+  }>;
+  jobOrderPlanned?: boolean;
+  jobOrderPlannedAt?: string | null;
 }
 
 export interface OrderInHandRecord {
@@ -44,6 +58,7 @@ export interface OrderInHandRecord {
   erpNumber?: string | null;
   productionDate?: string | null;
   planningMonth?: string | null;
+  productionFactory?: string | null;
   exFactoryDate?: string | null;
   marketplace?: 'Etsy' | 'Shopify' | 'Wholesale' | 'Amazon' | 'Website' | null;
   poNumber: string | null;

@@ -222,6 +222,7 @@ import {
   HumanResourceMasterHubPage,
   CostingMasterHubPage,
   ShippingDispatchMasterHubPage,
+  InventoryAndProcurementMasterHubPage,
 } from "../../modules/admin/masterdata/pages/MasterDataSubHubPage";
 
 
@@ -492,6 +493,34 @@ const AddBuyerPage = lazy(() => import("../../modules/buyercreation/pages/AddBuy
 const ListBuyersPage = lazy(() => import("../../modules/buyercreation/pages/ListBuyersPage"));
 const EmProductionReportPage = lazy(() => import("../../modules/reports/pages/EmProductionReportPage"));
 
+const PpicPage = lazy(() => import("../../modules/production/pages/PpicPage"));
+const PpicBomPage = lazy(() => import("../../modules/production/pages/PpicBomPage"));
+const PpicMaterialPlanningPage = lazy(() => import("../../modules/production/pages/PpicMaterialPlanningPage"));
+const PpicJobOrderPlanningPage = lazy(() => import("../../modules/production/pages/PpicJobOrderPlanningPage"));
+const PpicJobOrderPage = lazy(() => import("../../modules/production/pages/PpicJobOrderPage"));
+const PurchaseIndentPage = lazy(() => import("../../modules/purchase/pages/PurchaseIndentPage"));
+const ListOfIndentsPage = lazy(() => import("../../modules/purchase/pages/ListOfIndentsPage"));
+const PurchasePoCreationPage = lazy(() => import("../../modules/purchase/pages/PurchasePoCreationPage"));
+const ItemCreationPage = lazy(() => import("../../modules/purchase/pages/ItemCreationPage"));
+const ListItemsPage = lazy(() => import("../../modules/purchase/pages/ListItemsPage"));
+const InventoryStockListPage = lazy(() => import("../../modules/inventory/pages/InventoryStockListPage"));
+const BarcodeReadingPage = lazy(() => import("../../modules/store/pages/BarcodeReadingPage"));
+const ScanLabelPage = lazy(() => import("../../modules/store/pages/ScanLabelPage"));
+const ProductTechnicalLibraryPage = lazy(() => import("../../modules/sourcewiz/pages/ProductTechnicalLibraryPage"));
+const MaterialIssuePage = lazy(() => import("../../modules/store/pages/MaterialIssuePage"));
+const InventoryForIndentPage = lazy(() => import("../../modules/inventory/pages/InventoryForIndentPage"));
+const InventoryDebitNotePage = lazy(() => import("../../modules/inventory/pages/InventoryDebitNotePage"));
+const StoreCreationMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.StoreCreationMasterPage})));
+const GroupCreationMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.GroupCreationMasterPage})));
+const SubGroupMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.SubGroupMasterPage})));
+const ContractorNameMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.ContractorNameMasterPage})));
+const CompanyManpowerMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.CompanyManpowerMasterPage})));
+const SupplierMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.SupplierMasterPage})));
+const ListSuppliersPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.ListSuppliersPage})));
+const VendorMasterPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.VendorMasterPage})));
+const ListVendorsPage = lazy(() => import("../../modules/admin/masterdata/pages/InventoryProcurementMastersPage").then(m => ({default:m.ListVendorsPage})));
+const ListOfPoPage = lazy(() => import("../../modules/purchase/pages/PurchasePoCreationPage").then(m => ({default:m.ListOfPoPage})));
+
 export default function AppRouter() {
   const loadingLocation = useLocation();
   return (
@@ -534,6 +563,20 @@ export default function AppRouter() {
           <Route path="master-data/human-resource" element={<HumanResourceMasterHubPage />} />
           <Route path="master-data/costing" element={<CostingMasterHubPage />} />
           <Route path="master-data/shipping-dispatch" element={<ShippingDispatchMasterHubPage />} />
+          <Route path="master-data/inventory-procurement" element={<InventoryAndProcurementMasterHubPage />} />
+          <Route path="master-data/inventory-procurement/stores" element={<StoreCreationMasterPage />} />
+          <Route path="master-data/inventory-procurement/groups" element={<GroupCreationMasterPage />} />
+          <Route path="master-data/inventory-procurement/sub-groups" element={<SubGroupMasterPage />} />
+          <Route path="master-data/inventory-procurement/suppliers" element={<SupplierMasterPage />} />
+          <Route path="master-data/inventory-procurement/vendors" element={<VendorMasterPage />} />
+          <Route path="business-partner/suppliers/add" element={<SupplierMasterPage />} />
+          <Route path="business-partner/suppliers/edit/:id" element={<SupplierMasterPage />} />
+          <Route path="business-partner/suppliers/list" element={<ListSuppliersPage />} />
+          <Route path="business-partner/vendors/add" element={<VendorMasterPage />} />
+          <Route path="business-partner/vendors/edit/:id" element={<VendorMasterPage />} />
+          <Route path="business-partner/vendors/list" element={<ListVendorsPage />} />
+          <Route path="master-data/contractors" element={<ContractorNameMasterPage />} />
+          <Route path="master-data/company-manpower" element={<CompanyManpowerMasterPage />} />
           <Route path="master-data/shipping-dispatch/invoice-formats" element={<InvoiceFormatsPage />} />
           <Route path="master-data/shipping-dispatch/authorized-signatory" element={<AuthorizedSignatoryPage />} />
           <Route path="factories" element={<FactoriesPage />} />
@@ -551,6 +594,21 @@ export default function AppRouter() {
           <Route path="buyer-creation/add" element={<AddBuyerPage />} />
           <Route path="buyer-creation/edit/:id" element={<AddBuyerPage />} />
           <Route path="buyer-creation/list" element={<ListBuyersPage />} />
+          <Route path="purchase/indent" element={<PurchaseIndentPage />} />
+          <Route path="purchase/indent/:id" element={<PurchaseIndentPage />} />
+          <Route path="purchase/list-indents" element={<ListOfIndentsPage />} />
+          <Route path="purchase/po-creation" element={<PurchasePoCreationPage />} />
+          <Route path="purchase/po-creation/:id" element={<PurchasePoCreationPage />} />
+          <Route path="purchase/list-po" element={<ListOfPoPage />} />
+          <Route path="purchase/item-creation" element={<ItemCreationPage />} />
+          <Route path="purchase/item-creation/:id" element={<ItemCreationPage />} />
+          <Route path="purchase/list-items" element={<ListItemsPage />} />
+          <Route path="inventory/stock-list" element={<InventoryStockListPage />} />
+          <Route path="inventory/for-indent" element={<InventoryForIndentPage />} />
+          <Route path="inventory/debit-note" element={<InventoryDebitNotePage />} />
+          <Route path="store/material-issue" element={<MaterialIssuePage />} />
+          <Route path="store/barcode-reading" element={<BarcodeReadingPage />} />
+          <Route path="store/scan-label" element={<ScanLabelPage />} />
           <Route path="uoms" element={<UomsPage />} />
           <Route path="finish-codes" element={<FinishCodesPage />} />
           <Route path="hods" element={<HodsPage />} />
@@ -593,6 +651,7 @@ export default function AppRouter() {
           <Route path="sourcewiz/product-details/edit/:id/basic" element={<SourcewizProductFormPage />} />
           <Route path="sourcewiz/dashboard" element={<SourcewizHubPage />} />
           <Route path="sourcewiz/quotations" element={<SourcewizQuotationsPage />} />
+          <Route path="sourcewiz/technical-library" element={<ProductTechnicalLibraryPage />} />
           <Route path="sourcewiz/rfqs" element={<SourcewizRfqsPage />} />
 
           <Route path="create-catalogue" element={<SourcewizCreateCataloguePage />} />
@@ -608,6 +667,7 @@ export default function AppRouter() {
 
           {/* Material Inward Routes */}
           <Route path="material-inward/form" element={<MaterialInwardFormPage />} />
+          <Route path="material-inward/store/:storeSlot" element={<MaterialInwardFormPage />} />
           <Route path="material-inward/list" element={<MaterialInwardListPage />} />
           <Route path="fms/forms" element={<FmsFormsHubPage />} />
           <Route path="fms/list-forms" element={<FmsFillListPage />} />
@@ -752,6 +812,11 @@ export default function AppRouter() {
           <Route path="production/sampling-request/:id" element={<SamplingRequestPage />} />
           <Route path="production/list-samples" element={<ListSamplesPage />} />
           <Route path="production/sampling-tracker" element={<SamplingTrackerPage />} />
+          <Route path="production/ppic" element={<PpicPage />} />
+          <Route path="production/ppic/bom" element={<PpicBomPage />} />
+          <Route path="production/ppic/material-planning" element={<PpicMaterialPlanningPage />} />
+          <Route path="production/ppic/job-order-planning" element={<PpicJobOrderPlanningPage />} />
+          <Route path="production/ppic/job-order" element={<PpicJobOrderPage />} />
           <Route path="hr/attendance-calculator" element={<AttendanceCalculatorPage />} />
           <Route path="hr/weekly-payroll" element={<WeeklyPayrollPage />} />
           <Route path="hr/monthly-salary-sheet" element={<MonthlySalarySheetPage />} />

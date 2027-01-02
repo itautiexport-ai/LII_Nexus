@@ -69,9 +69,11 @@ export default function ModuleLandingPage() {
         }}>
           Welcome to {section.label} Module
         </h1>
-        <p style={{ color: "#64748b", fontSize: 16, maxWidth: 600, lineHeight: 1.5 }}>
-          Access all {section.label.toLowerCase()} module tools and features below.
-        </p>
+        {section.key !== "business-partner-management" && (
+          <p style={{ color: "#64748b", fontSize: 16, maxWidth: 600, lineHeight: 1.5 }}>
+            Access all {section.label.toLowerCase()} module tools and features below.
+          </p>
+        )}
       </div>
 
       {visibleItems.length === 0 ? (
