@@ -404,7 +404,7 @@ export class ReportingService {
         de.shift_id,
         sh.name as shift_name,
         SUM(COALESCE(de.total_operator,0) + COALESCE(de.total_helper,0) + COALESCE(de.total_contractor,0)) as total_manpower,
-        de.uom,
+        COALESCE(NULLIF(TRIM(di.uom), ''), de.uom) AS uom,
         SUM(de.total_achievement) as total_achievement,
         SUM(de.total_rework) as total_rework,
         di.product_code,
@@ -421,7 +421,7 @@ export class ReportingService {
        LEFT JOIN master_hods h ON h.id = de.hod_id
        LEFT JOIN shifts sh ON sh.id = de.shift_id
        WHERE ${conditions.join(" AND ")}
-       GROUP BY de.id, di.id, de.entry_date, fd.name, de.shift_id, sh.name, de.uom,
+       GROUP BY de.id, di.id, de.entry_date, fd.name, de.shift_id, sh.name, de.uom, di.uom,
                 di.product_code, di.alias_name, di.wood_type, di.order_qty, di.ok_qty, di.rework_qty, di.qty_as_per_uom
        ORDER BY de.entry_date DESC, fd.name ASC, di.product_code ASC
        LIMIT 2000`,
